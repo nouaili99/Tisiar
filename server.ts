@@ -1,0 +1,399 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import dotenv from 'dotenv';
+import express from 'express';
+import { createServer as createViteServer } from 'vite';
+
+dotenv.config();
+
+const PORT = Number(process.env.PORT) || 3000;
+const SESSION_SECRET =
+  process.env.ADMIN_SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+
+interface ClaimedPinRecord {
+  salt: string;
+  hashHex: string;
+  email: string;
+}
+
+// In-memory first-run fallback when ADMIN_PIN env var is not yet set
+let claimedPin: ClaimedPinRecord | null = null;
+
+// Token revocation list & simple IP rate limiter for PIN attempts
+const revokedTokens = new Set<string>();
+const failedAttempts = new Map<string, { count: number; lockedUntil: number }>();
+
+function hashPin(pin: string, saltHex: string): string {
+  return crypto.scryptSync(pin, saltHex, 64).toString('hex');
+}
+
+function timingSafeCompareText(a: string, b: string): boolean {
+  const hashA = crypto.createHash('sha256').update(a).digest();
+  const hashB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+interface AdminSessionPayload {
+  sub: 'admin';
+  method: 'pin' | 'email';
+  email: string;
+  jti: string;
+  exp: number;
+}
+
+function signAdminToken(method: 'pin' | 'email', email: string): string {
+  const payload: AdminSessionPayload = {
+    sub: 'admin',
+    method,
+    email,
+    jti: crypto.randomUUID(),
+    exp: Date.now() + 8 * 60 * 60 * 1000, // 8 hours
+  };
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(body)
+    .digest('base64url');
+  return `${body}.${sig}`;
+}
+
+function verifyAdminToken(token: string): AdminSessionPayload | null {
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [body, sig] = parts;
+  const expectedSig = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(body)
+    .digest('base64url');
+
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(body, 'base64url').toString('utf8')
+    ) as AdminSessionPayload;
+    if (
+      parsed.sub !== 'admin' ||
+      !parsed.exp ||
+      parsed.exp < Date.now() ||
+      revokedTokens.has(parsed.jti)
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function extractBearerToken(req: express.Request): string | null {
+  const auth = req.headers.authorization;
+  if (!auth || !auth.startsWith('Bearer ')) return null;
+  return auth.slice(7).trim() || null;
+}
+
+function maskEmail(email: string): string {
+  const [local, domain] = email.split('@');
+  if (!local || !domain) return '***';
+  const visible = local.slice(0, 2);
+  return `${visible}***@${domain}`;
+}
+
+function getEffectiveAdminEmail(): string {
+  return (
+    process.env.ADMIN_EMAIL?.trim() ||
+    claimedPin?.email ||
+    'nouailikamel99@gmail.com'
+  );
+}
+
+async function startServer() {
+  const app = express();
+  const httpServer = http.createServer(app);
+  app.set('trust proxy', 1);
+  app.use(express.json({ limit: '1mb' }));
+
+  // Admin auth status (no secrets exposed)
+  app.get('/api/admin/status', (_req, res) => {
+    const envPinSet = Boolean(process.env.ADMIN_PIN && process.env.ADMIN_PIN.trim().length > 0);
+    const pinConfigured = envPinSet || claimedPin !== null;
+    const supabaseConfigured = Boolean(
+      process.env.VITE_SUPABASE_URL && process.env.VITE_SUPABASE_ANON_KEY
+    );
+    const firebaseConfigPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+    const firebaseConfigured = fs.existsSync(firebaseConfigPath);
+    const email = getEffectiveAdminEmail();
+    res.json({
+      pinConfigured,
+      setupRequired: !pinConfigured,
+      supabaseConfigured,
+      firebaseConfigured,
+      adminEmailHint: email ? maskEmail(email) : null,
+    });
+  });
+
+  // First-run atomic PIN claim (only allowed when ADMIN_PIN env var is unset and no claimed PIN exists)
+  app.post('/api/admin/setup-pin', (req, res) => {
+    const envPinSet = Boolean(process.env.ADMIN_PIN && process.env.ADMIN_PIN.trim().length > 0);
+    if (envPinSet || claimedPin !== null) {
+      res.status(409).json({ error: 'PIN_ALREADY_CONFIGURED' });
+      return;
+    }
+
+    const rawPin = typeof req.body?.pin === 'string' ? req.body.pin.trim() : '';
+    const rawEmail =
+      typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+
+    if (rawPin.length < 4 || rawPin.length > 20) {
+      res.status(400).json({ error: 'INVALID_PIN_LENGTH' });
+      return;
+    }
+
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hashHex = hashPin(rawPin, salt);
+    const adminEmail =
+      rawEmail && rawEmail.includes('@') ? rawEmail : getEffectiveAdminEmail();
+
+    claimedPin = { salt, hashHex, email: adminEmail };
+    const token = signAdminToken('pin', adminEmail);
+    res.json({ token, method: 'pin', email: adminEmail });
+  });
+
+  // Verify PIN against server env or claimed scrypt hash
+  app.post('/api/admin/verify-pin', (req, res) => {
+    const clientIp = req.ip || 'unknown';
+    const record = failedAttempts.get(clientIp);
+    if (record && record.lockedUntil > Date.now()) {
+      res.status(429).json({ error: 'TOO_MANY_ATTEMPTS' });
+      return;
+    }
+
+    const rawPin = typeof req.body?.pin === 'string' ? req.body.pin.trim() : '';
+    if (!rawPin) {
+      res.status(400).json({ error: 'PIN_REQUIRED' });
+      return;
+    }
+
+    const envPin = process.env.ADMIN_PIN?.trim();
+    let isValid = false;
+
+    if (envPin && envPin.length > 0) {
+      isValid = timingSafeCompareText(rawPin, envPin);
+    } else if (claimedPin) {
+      const candidateHash = hashPin(rawPin, claimedPin.salt);
+      const candBuf = Buffer.from(candidateHash, 'hex');
+      const storedBuf = Buffer.from(claimedPin.hashHex, 'hex');
+      isValid =
+        candBuf.length === storedBuf.length &&
+        crypto.timingSafeEqual(candBuf, storedBuf);
+    } else {
+      res.status(409).json({ error: 'SETUP_REQUIRED' });
+      return;
+    }
+
+    if (!isValid) {
+      const nextCount = (record?.count ?? 0) + 1;
+      failedAttempts.set(clientIp, {
+        count: nextCount,
+        lockedUntil: nextCount >= 5 ? Date.now() + 5 * 60 * 1000 : 0,
+      });
+      res.status(401).json({ error: 'INVALID_PIN' });
+      return;
+    }
+
+    failedAttempts.delete(clientIp);
+    const email = getEffectiveAdminEmail();
+    const token = signAdminToken('pin', email);
+    res.json({ token, method: 'pin', email });
+  });
+
+  // Exchange verified Firebase Auth ID token for an Admin Bearer session if email matches authorized Admin
+  app.post('/api/admin/verify-firebase-token', async (req, res) => {
+    const idToken =
+      typeof req.body?.idToken === 'string' ? req.body.idToken.trim() : '';
+    const firebaseConfigPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+
+    if (!fs.existsSync(firebaseConfigPath)) {
+      res.status(503).json({ error: 'FIREBASE_NOT_CONFIGURED' });
+      return;
+    }
+    if (!idToken) {
+      res.status(400).json({ error: 'ID_TOKEN_REQUIRED' });
+      return;
+    }
+
+    try {
+      const configRaw = fs.readFileSync(firebaseConfigPath, 'utf8');
+      const config = JSON.parse(configRaw) as { apiKey?: string };
+      if (!config.apiKey) {
+        res.status(503).json({ error: 'FIREBASE_API_KEY_MISSING' });
+        return;
+      }
+
+      const lookupRes = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(config.apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken }),
+        }
+      );
+
+      if (!lookupRes.ok) {
+        res.status(401).json({ error: 'INVALID_FIREBASE_TOKEN' });
+        return;
+      }
+
+      const lookupData = (await lookupRes.json()) as {
+        users?: Array<{ email?: string; emailVerified?: boolean }>;
+      };
+      const verifiedUser = lookupData.users?.[0];
+      const userEmail = verifiedUser?.email?.trim().toLowerCase();
+      const allowedEmail = getEffectiveAdminEmail().toLowerCase();
+
+      if (!verifiedUser?.emailVerified || !userEmail || userEmail !== allowedEmail) {
+        res.status(403).json({ error: 'UNAUTHORIZED_ADMIN_EMAIL' });
+        return;
+      }
+
+      const token = signAdminToken('email', userEmail);
+      res.json({ token, method: 'email', email: userEmail });
+    } catch {
+      res.status(502).json({ error: 'FIREBASE_VERIFICATION_FAILED' });
+    }
+  });
+
+  // Exchange verified Supabase Auth JWT for an Admin Bearer session if email matches authorized Admin
+  app.post('/api/admin/verify-supabase-token', async (req, res) => {
+    const accessToken =
+      typeof req.body?.accessToken === 'string' ? req.body.accessToken.trim() : '';
+    const supabaseUrl = process.env.VITE_SUPABASE_URL?.trim();
+    const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY?.trim();
+
+    if (!supabaseUrl || !supabaseAnonKey) {
+      res.status(503).json({ error: 'SUPABASE_NOT_CONFIGURED' });
+      return;
+    }
+    if (!accessToken) {
+      res.status(400).json({ error: 'ACCESS_TOKEN_REQUIRED' });
+      return;
+    }
+
+    try {
+      const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          apikey: supabaseAnonKey,
+        },
+      });
+      if (!userRes.ok) {
+        res.status(401).json({ error: 'INVALID_SUPABASE_SESSION' });
+        return;
+      }
+      const userData = (await userRes.json()) as { email?: string };
+      const userEmail = userData.email?.trim().toLowerCase();
+      const allowedEmail = getEffectiveAdminEmail().toLowerCase();
+
+      if (!userEmail || userEmail !== allowedEmail) {
+        res.status(403).json({ error: 'UNAUTHORIZED_ADMIN_EMAIL' });
+        return;
+      }
+
+      const token = signAdminToken('email', userEmail);
+      res.json({ token, method: 'email', email: userEmail });
+    } catch {
+      res.status(502).json({ error: 'SUPABASE_VERIFICATION_FAILED' });
+    }
+  });
+
+  // Validate active in-memory session token
+  app.get('/api/admin/session', (req, res) => {
+    const token = extractBearerToken(req);
+    const payload = token ? verifyAdminToken(token) : null;
+    if (!payload) {
+      res.status(401).json({ authenticated: false });
+      return;
+    }
+    res.json({
+      authenticated: true,
+      method: payload.method,
+      email: payload.email,
+    });
+  });
+
+  // Logout & revoke token
+  app.post('/api/admin/logout', (req, res) => {
+    const token = extractBearerToken(req);
+    const payload = token ? verifyAdminToken(token) : null;
+    if (payload) {
+      revokedTokens.add(payload.jti);
+    }
+    res.json({ ok: true });
+  });
+
+  if (process.env.NODE_ENV === 'production') {
+    const distDir = path.resolve(process.cwd(), 'dist');
+    app.use(express.static(distDir));
+    app.use((_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  } else {
+    const isHmrDisabled = process.env.DISABLE_HMR === 'true';
+    const vite = await createViteServer({
+      server: {
+        middlewareMode: true,
+        hmr: isHmrDisabled ? false : { server: httpServer },
+        ws: isHmrDisabled ? false : { server: httpServer },
+      },
+      appType: 'spa',
+    });
+
+    if (isHmrDisabled) {
+      app.get('/@vite/client', async (_req, res, next) => {
+        try {
+          const result = await vite.transformRequest('/@vite/client');
+          if (result?.code) {
+            const sanitized = result.code
+              .replace('await wsTransport.connect(handlers);', 'return;')
+              .replace('await wsTransport.disconnect();', 'return;')
+              .replace('wsTransport.send(data);', 'return;');
+            res.status(200).type('application/javascript').send(sanitized);
+            return;
+          }
+          next();
+        } catch (err) {
+          next(err);
+        }
+      });
+    }
+
+    app.use(vite.middlewares);
+
+    app.use(async (req, res, next) => {
+      if (req.originalUrl.startsWith('/api/')) {
+        next();
+        return;
+      }
+      try {
+        const indexPath = path.resolve(process.cwd(), 'index.html');
+        const template = fs.readFileSync(indexPath, 'utf-8');
+        const html = await vite.transformIndexHtml(req.originalUrl, template);
+        res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
+      } catch (err) {
+        next(err);
+      }
+    });
+  }
+
+  httpServer.listen(PORT, '0.0.0.0', () => {
+    console.log(`Qit'a TN server listening on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer();

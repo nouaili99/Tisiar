@@ -1,0 +1,307 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized platform administrator record keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Verified administrator email address."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "Merchant": {
+      "title": "Merchant",
+      "description": "Verified or pending Tunisian auto spare parts dealer or ferraille.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "nameAr": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "nameFr": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "type": { "type": "string", "enum": ["dealer", "ferraille", "hybrid"] },
+        "governorateId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "districtAr": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "districtFr": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "specialties": { "type": "array" },
+        "phone": { "type": "string", "minLength": 8, "maxLength": 32 },
+        "whatsapp": { "type": "string", "minLength": 8, "maxLength": 24 },
+        "matriculeFiscal": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "verificationStatus": { "type": "string", "enum": ["verified", "pending", "revoked"] },
+        "tier": { "type": "string", "enum": ["pro", "standard"] },
+        "trustScore": { "type": "number" },
+        "completedDeals": { "type": "integer" },
+        "avgResponseMinutes": { "type": "integer" },
+        "joinedDate": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "nameAr",
+        "nameFr",
+        "type",
+        "governorateId",
+        "districtAr",
+        "districtFr",
+        "specialties",
+        "phone",
+        "whatsapp",
+        "matriculeFiscal",
+        "verificationStatus",
+        "tier",
+        "trustScore",
+        "completedDeals",
+        "avgResponseMinutes",
+        "joinedDate",
+        "createdAt"
+      ]
+    },
+    "PartRequest": {
+      "title": "PartRequest",
+      "description": "Buyer or mechanic spare part request across Tunisian governorates.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "referenceCode": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "brandId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "model": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "year": { "type": "integer" },
+        "fuelType": { "type": "string", "enum": ["essence", "diesel", "hybrid", "electric"] },
+        "engineSpec": { "type": "string", "maxLength": 80 },
+        "partName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 800 },
+        "vin": { "type": "string", "maxLength": 17 },
+        "photoUrl": { "type": "string", "maxLength": 512 },
+        "preferredCondition": { "type": "string", "enum": ["any", "oem_new", "aftermarket_new", "used_ferraille"] },
+        "governorateId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "buyerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "buyerRole": { "type": "string", "enum": ["owner", "mechanic"] },
+        "status": { "type": "string", "enum": ["open", "awarded", "closed"] },
+        "acceptedQuoteId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "referenceCode",
+        "brandId",
+        "model",
+        "year",
+        "fuelType",
+        "engineSpec",
+        "partName",
+        "description",
+        "preferredCondition",
+        "governorateId",
+        "buyerName",
+        "buyerRole",
+        "status",
+        "createdAt"
+      ]
+    },
+    "PartRequestPrivateContact": {
+      "title": "PartRequestPrivateContact",
+      "description": "Isolated PII document storing the buyer WhatsApp phone number for Admin moderation.",
+      "type": "object",
+      "properties": {
+        "buyerPhone": { "type": "string", "minLength": 8, "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["buyerPhone", "createdAt"]
+    },
+    "PartQuote": {
+      "title": "PartQuote",
+      "description": "Structured merchant offer in TND with warranty and delivery terms.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "requestId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "merchantId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "priceTnd": { "type": "integer" },
+        "condition": { "type": "string", "enum": ["oem_new", "aftermarket_new", "used_ferraille"] },
+        "partBrand": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "warrantyDays": { "type": "integer" },
+        "deliveryOption": { "type": "string", "enum": ["nationwide_24h", "same_day_local", "store_pickup"] },
+        "deliveryFeeTnd": { "type": "integer" },
+        "notesAr": { "type": "string", "maxLength": 500 },
+        "notesFr": { "type": "string", "maxLength": 500 },
+        "stockPhotoUrl": { "type": "string", "maxLength": 512 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "requestId",
+        "merchantId",
+        "priceTnd",
+        "condition",
+        "partBrand",
+        "warrantyDays",
+        "deliveryOption",
+        "deliveryFeeTnd",
+        "notesAr",
+        "notesFr",
+        "createdAt"
+      ]
+    },
+    "AdCampaign": {
+      "title": "AdCampaign",
+      "description": "Admin-managed promotional banner or sponsored link.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "titleAr": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "titleFr": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "subtitleAr": { "type": "string", "maxLength": 240 },
+        "subtitleFr": { "type": "string", "maxLength": 240 },
+        "imageUrl": { "type": "string", "minLength": 2, "maxLength": 512 },
+        "targetUrl": { "type": "string", "minLength": 4, "maxLength": 512 },
+        "placement": { "type": "string", "enum": ["buyer_banner", "quotes_banner", "paused"] },
+        "utmCampaign": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "clicks": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "titleAr",
+        "titleFr",
+        "subtitleAr",
+        "subtitleFr",
+        "imageUrl",
+        "targetUrl",
+        "placement",
+        "utmCampaign",
+        "clicks",
+        "createdAt"
+      ]
+    },
+    "MonetizationSettings": {
+      "title": "MonetizationSettings",
+      "description": "Admin-only commercial launch and pricing levers.",
+      "type": "object",
+      "properties": {
+        "isCommercialActive": { "type": "boolean" },
+        "launchGraceDaysRemaining": { "type": "integer" },
+        "proSubscriptionEnabled": { "type": "boolean" },
+        "proMonthlyTnd": { "type": "integer" },
+        "leadCreditEnabled": { "type": "boolean" },
+        "leadFeeTnd": { "type": "number" },
+        "escrowDeliveryEnabled": { "type": "boolean" },
+        "escrowFeeTnd": { "type": "number" },
+        "featuredSpotEnabled": { "type": "boolean" },
+        "featuredWeeklyTnd": { "type": "integer" },
+        "projectedPayingMerchants": { "type": "integer" },
+        "projectedMonthlyOrders": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "isCommercialActive",
+        "launchGraceDaysRemaining",
+        "proSubscriptionEnabled",
+        "proMonthlyTnd",
+        "leadCreditEnabled",
+        "leadFeeTnd",
+        "escrowDeliveryEnabled",
+        "escrowFeeTnd",
+        "featuredSpotEnabled",
+        "featuredWeeklyTnd",
+        "projectedPayingMerchants",
+        "projectedMonthlyOrders",
+        "updatedAt"
+      ]
+    },
+    "MechanicWorkshop": {
+      "title": "MechanicWorkshop",
+      "description": "Verified or pending Tunisian auto mechanic workshop or diagnostic garage.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "workshopNameAr": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "workshopNameFr": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "governorateId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "districtAr": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "districtFr": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "specialtyBrands": { "type": "array" },
+        "services": { "type": "array" },
+        "phone": { "type": "string", "minLength": 8, "maxLength": 32 },
+        "whatsapp": { "type": "string", "minLength": 8, "maxLength": 24 },
+        "matriculeFiscal": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "hasDiagnosticTool": { "type": "boolean" },
+        "emergencyRoadside": { "type": "boolean" },
+        "verificationStatus": { "type": "string", "enum": ["verified", "pending", "revoked"] },
+        "rating": { "type": "number" },
+        "completedInstallations": { "type": "integer" },
+        "joinedDate": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "workshopNameAr",
+        "workshopNameFr",
+        "governorateId",
+        "districtAr",
+        "districtFr",
+        "specialtyBrands",
+        "services",
+        "phone",
+        "whatsapp",
+        "matriculeFiscal",
+        "hasDiagnosticTool",
+        "emergencyRoadside",
+        "verificationStatus",
+        "rating",
+        "completedInstallations",
+        "joinedDate",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Verified administrator allowlist keyed by Firebase Auth UID."
+    },
+    "/merchants/{merchantId}": {
+      "schema": { "$ref": "#/entities/Merchant" },
+      "description": "Tunisian auto parts dealers and ferraille directory."
+    },
+    "/part_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/PartRequest" },
+      "description": "Public buyer and mechanic part requests (no personal phone PII)."
+    },
+    "/part_requests/{requestId}/private/contact": {
+      "schema": { "$ref": "#/entities/PartRequestPrivateContact" },
+      "description": "Isolated private WhatsApp contact number for Admin verification."
+    },
+    "/part_quotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/PartQuote" },
+      "description": "Merchant price offers linked to part requests."
+    },
+    "/ad_campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/AdCampaign" },
+      "description": "Promotional banners and UTM-tracked links managed by Admin."
+    },
+    "/platform_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/MonetizationSettings" },
+      "description": "Admin-only commercial rollout and pricing settings."
+    },
+    "/mechanics/{mechanicId}": {
+      "schema": { "$ref": "#/entities/MechanicWorkshop" },
+      "description": "Tunisian partner mechanics and diagnostic garages directory."
+    }
+  }
+}

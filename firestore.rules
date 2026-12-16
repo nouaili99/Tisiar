@@ -1,0 +1,354 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 2 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email.lower() == 'nouailikamel99@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidMerchant(data) {
+      return data.keys().hasAll([
+        'id', 'nameAr', 'nameFr', 'type', 'governorateId', 'districtAr', 'districtFr',
+        'specialties', 'phone', 'whatsapp', 'matriculeFiscal', 'verificationStatus',
+        'tier', 'trustScore', 'completedDeals', 'avgResponseMinutes', 'joinedDate', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'nameAr', 'nameFr', 'type', 'governorateId', 'districtAr', 'districtFr',
+        'specialties', 'phone', 'whatsapp', 'matriculeFiscal', 'verificationStatus',
+        'tier', 'trustScore', 'completedDeals', 'avgResponseMinutes', 'joinedDate',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.nameAr is string && data.nameAr.size() >= 2 && data.nameAr.size() <= 140
+      && data.nameFr is string && data.nameFr.size() >= 2 && data.nameFr.size() <= 140
+      && data.type in ['dealer', 'ferraille', 'hybrid']
+      && data.governorateId is string && data.governorateId.size() >= 2 && data.governorateId.size() <= 40
+      && data.districtAr is string && data.districtAr.size() >= 2 && data.districtAr.size() <= 120
+      && data.districtFr is string && data.districtFr.size() >= 2 && data.districtFr.size() <= 120
+      && data.specialties is list && data.specialties.size() <= 25
+      && (data.specialties.size() == 0 || data.specialties[0] is string)
+      && data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 32
+      && data.whatsapp is string && data.whatsapp.size() >= 8 && data.whatsapp.size() <= 24
+      && data.matriculeFiscal is string && data.matriculeFiscal.size() >= 5 && data.matriculeFiscal.size() <= 40
+      && data.verificationStatus in ['verified', 'pending', 'revoked']
+      && data.tier in ['pro', 'standard']
+      && data.trustScore is number && data.trustScore >= 0 && data.trustScore <= 5
+      && data.completedDeals is int && data.completedDeals >= 0 && data.completedDeals <= 1000000
+      && data.avgResponseMinutes is int && data.avgResponseMinutes >= 1 && data.avgResponseMinutes <= 1440
+      && data.joinedDate is string && data.joinedDate.size() >= 4 && data.joinedDate.size() <= 20
+      && data.createdAt is timestamp
+      && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidMechanic(data) {
+      return data.keys().hasAll([
+        'id', 'workshopNameAr', 'workshopNameFr', 'governorateId', 'districtAr', 'districtFr',
+        'specialtyBrands', 'services', 'phone', 'whatsapp', 'matriculeFiscal',
+        'hasDiagnosticTool', 'emergencyRoadside', 'verificationStatus', 'rating',
+        'completedInstallations', 'joinedDate', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'workshopNameAr', 'workshopNameFr', 'governorateId', 'districtAr', 'districtFr',
+        'specialtyBrands', 'services', 'phone', 'whatsapp', 'matriculeFiscal',
+        'hasDiagnosticTool', 'emergencyRoadside', 'verificationStatus', 'rating',
+        'completedInstallations', 'joinedDate', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.workshopNameAr is string && data.workshopNameAr.size() >= 2 && data.workshopNameAr.size() <= 140
+      && data.workshopNameFr is string && data.workshopNameFr.size() >= 2 && data.workshopNameFr.size() <= 140
+      && data.governorateId is string && data.governorateId.size() >= 2 && data.governorateId.size() <= 40
+      && data.districtAr is string && data.districtAr.size() >= 2 && data.districtAr.size() <= 120
+      && data.districtFr is string && data.districtFr.size() >= 2 && data.districtFr.size() <= 120
+      && data.specialtyBrands is list && data.specialtyBrands.size() <= 25
+      && (data.specialtyBrands.size() == 0 || data.specialtyBrands[0] is string)
+      && data.services is list && data.services.size() >= 1 && data.services.size() <= 12
+      && data.services[0] is string
+      && data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 32
+      && data.whatsapp is string && data.whatsapp.size() >= 8 && data.whatsapp.size() <= 24
+      && data.matriculeFiscal is string && data.matriculeFiscal.size() >= 5 && data.matriculeFiscal.size() <= 40
+      && data.hasDiagnosticTool is bool
+      && data.emergencyRoadside is bool
+      && data.verificationStatus in ['verified', 'pending', 'revoked']
+      && data.rating is number && data.rating >= 0 && data.rating <= 5
+      && data.completedInstallations is int && data.completedInstallations >= 0 && data.completedInstallations <= 1000000
+      && data.joinedDate is string && data.joinedDate.size() >= 4 && data.joinedDate.size() <= 20
+      && data.createdAt is timestamp
+      && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidPartRequest(data) {
+      return data.keys().hasAll([
+        'id', 'referenceCode', 'brandId', 'model', 'year', 'fuelType', 'engineSpec',
+        'partName', 'description', 'preferredCondition', 'governorateId',
+        'buyerName', 'buyerRole', 'status', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'referenceCode', 'brandId', 'model', 'year', 'fuelType', 'engineSpec',
+        'partName', 'description', 'vin', 'photoUrl', 'preferredCondition', 'governorateId',
+        'buyerName', 'buyerRole', 'status', 'acceptedQuoteId', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.referenceCode is string && data.referenceCode.size() >= 4 && data.referenceCode.size() <= 32
+      && data.brandId is string && data.brandId.size() >= 2 && data.brandId.size() <= 40
+      && data.model is string && data.model.size() >= 1 && data.model.size() <= 80
+      && data.year is int && data.year >= 1975 && data.year <= 2030
+      && data.fuelType in ['essence', 'diesel', 'hybrid', 'electric']
+      && data.engineSpec is string && data.engineSpec.size() <= 80
+      && data.partName is string && data.partName.size() >= 2 && data.partName.size() <= 160
+      && data.description is string && data.description.size() <= 800
+      && (!('vin' in data) || (data.vin is string && data.vin.size() <= 17))
+      && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 512))
+      && data.preferredCondition in ['any', 'oem_new', 'aftermarket_new', 'used_ferraille']
+      && data.governorateId is string && data.governorateId.size() >= 2 && data.governorateId.size() <= 40
+      && data.buyerName is string && data.buyerName.size() >= 2 && data.buyerName.size() <= 100
+      && data.buyerRole in ['owner', 'mechanic']
+      && data.status in ['open', 'awarded', 'closed']
+      && (!('acceptedQuoteId' in data) || isValidId(data.acceptedQuoteId))
+      && data.createdAt is timestamp
+      && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidPrivateContact(data) {
+      return data.keys().hasAll(['buyerPhone', 'createdAt'])
+        && data.keys().hasOnly(['buyerPhone', 'createdAt'])
+        && data.buyerPhone is string && data.buyerPhone.size() >= 8 && data.buyerPhone.size() <= 32
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPartQuote(data) {
+      return data.keys().hasAll([
+        'id', 'requestId', 'merchantId', 'priceTnd', 'condition', 'partBrand',
+        'warrantyDays', 'deliveryOption', 'deliveryFeeTnd', 'notesAr', 'notesFr', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'requestId', 'merchantId', 'priceTnd', 'condition', 'partBrand',
+        'warrantyDays', 'deliveryOption', 'deliveryFeeTnd', 'notesAr', 'notesFr',
+        'stockPhotoUrl', 'createdAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.requestId)
+      && isValidId(data.merchantId)
+      && data.priceTnd is int && data.priceTnd >= 1 && data.priceTnd <= 1000000
+      && data.condition in ['oem_new', 'aftermarket_new', 'used_ferraille']
+      && data.partBrand is string && data.partBrand.size() >= 1 && data.partBrand.size() <= 100
+      && data.warrantyDays is int && data.warrantyDays >= 0 && data.warrantyDays <= 3650
+      && data.deliveryOption in ['nationwide_24h', 'same_day_local', 'store_pickup']
+      && data.deliveryFeeTnd is int && data.deliveryFeeTnd >= 0 && data.deliveryFeeTnd <= 5000
+      && data.notesAr is string && data.notesAr.size() <= 500
+      && data.notesFr is string && data.notesFr.size() <= 500
+      && (!('stockPhotoUrl' in data) || (data.stockPhotoUrl is string && data.stockPhotoUrl.size() <= 512))
+      && data.createdAt is timestamp;
+    }
+
+    function isValidAdCampaign(data) {
+      return data.keys().hasAll([
+        'id', 'titleAr', 'titleFr', 'subtitleAr', 'subtitleFr', 'imageUrl',
+        'targetUrl', 'placement', 'utmCampaign', 'clicks', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'titleAr', 'titleFr', 'subtitleAr', 'subtitleFr', 'imageUrl',
+        'targetUrl', 'placement', 'utmCampaign', 'clicks', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.titleAr is string && data.titleAr.size() >= 2 && data.titleAr.size() <= 180
+      && data.titleFr is string && data.titleFr.size() >= 2 && data.titleFr.size() <= 180
+      && data.subtitleAr is string && data.subtitleAr.size() <= 240
+      && data.subtitleFr is string && data.subtitleFr.size() <= 240
+      && data.imageUrl is string && data.imageUrl.size() >= 2 && data.imageUrl.size() <= 512
+      && data.targetUrl is string && data.targetUrl.size() >= 4 && data.targetUrl.size() <= 512
+      && data.placement in ['buyer_banner', 'quotes_banner', 'paused']
+      && data.utmCampaign is string && data.utmCampaign.size() >= 1 && data.utmCampaign.size() <= 100
+      && data.clicks is int && data.clicks >= 0 && data.clicks <= 100000000
+      && data.createdAt is timestamp
+      && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidMonetizationSettings(data) {
+      return data.keys().hasAll([
+        'isCommercialActive', 'launchGraceDaysRemaining', 'proSubscriptionEnabled',
+        'proMonthlyTnd', 'leadCreditEnabled', 'leadFeeTnd', 'escrowDeliveryEnabled',
+        'escrowFeeTnd', 'featuredSpotEnabled', 'featuredWeeklyTnd',
+        'projectedPayingMerchants', 'projectedMonthlyOrders', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'isCommercialActive', 'launchGraceDaysRemaining', 'proSubscriptionEnabled',
+        'proMonthlyTnd', 'leadCreditEnabled', 'leadFeeTnd', 'escrowDeliveryEnabled',
+        'escrowFeeTnd', 'featuredSpotEnabled', 'featuredWeeklyTnd',
+        'projectedPayingMerchants', 'projectedMonthlyOrders', 'updatedAt'
+      ])
+      && data.isCommercialActive is bool
+      && data.launchGraceDaysRemaining is int && data.launchGraceDaysRemaining >= 0 && data.launchGraceDaysRemaining <= 365
+      && data.proSubscriptionEnabled is bool
+      && data.proMonthlyTnd is int && data.proMonthlyTnd >= 0 && data.proMonthlyTnd <= 10000
+      && data.leadCreditEnabled is bool
+      && data.leadFeeTnd is number && data.leadFeeTnd >= 0 && data.leadFeeTnd <= 1000
+      && data.escrowDeliveryEnabled is bool
+      && data.escrowFeeTnd is number && data.escrowFeeTnd >= 0 && data.escrowFeeTnd <= 1000
+      && data.featuredSpotEnabled is bool
+      && data.featuredWeeklyTnd is int && data.featuredWeeklyTnd >= 0 && data.featuredWeeklyTnd <= 10000
+      && data.projectedPayingMerchants is int && data.projectedPayingMerchants >= 0 && data.projectedPayingMerchants <= 100000
+      && data.projectedMonthlyOrders is int && data.projectedMonthlyOrders >= 0 && data.projectedMonthlyOrders <= 1000000
+      && data.updatedAt is timestamp;
+    }
+
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    match /admins/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    match /merchants/{merchantId} {
+      allow get: if isValidId(merchantId);
+      allow list: if true;
+      allow create: if isAdmin()
+        && isValidId(merchantId)
+        && isValidMerchant(incoming())
+        && incoming().id == merchantId
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(merchantId)
+        && isValidMerchant(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    match /mechanics/{mechanicId} {
+      allow get: if isValidId(mechanicId) && (existing().verificationStatus == 'verified' || isAdmin());
+      allow list: if existing().verificationStatus == 'verified' || isAdmin();
+      allow create: if isValidId(mechanicId)
+        && isValidMechanic(incoming())
+        && incoming().id == mechanicId
+        && incoming().createdAt == request.time
+        && (
+          isAdmin() ||
+          (
+            incoming().verificationStatus == 'pending'
+            && incoming().completedInstallations == 0
+          )
+        );
+      allow update: if isAdmin()
+        && isValidId(mechanicId)
+        && isValidMechanic(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    match /part_requests/{requestId} {
+      allow get: if isValidId(requestId);
+      allow list: if true;
+      allow create: if isValidId(requestId)
+        && isValidPartRequest(incoming())
+        && incoming().id == requestId
+        && incoming().status == 'open'
+        && !('acceptedQuoteId' in incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(requestId)
+        && isValidPartRequest(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status == 'open'
+            && incoming().status == 'awarded'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'acceptedQuoteId', 'updatedAt'])
+            && 'acceptedQuoteId' in incoming()
+            && isValidId(incoming().acceptedQuoteId)
+            && exists(/databases/$(database)/documents/part_quotes/$(incoming().acceptedQuoteId))
+          )
+        );
+      allow delete: if isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(requestId) && docId == 'contact' && isAdmin();
+        allow list: if false;
+        allow create: if isValidId(requestId)
+          && docId == 'contact'
+          && isValidPrivateContact(incoming())
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/part_requests/$(requestId));
+        allow update, delete: if isAdmin() && docId == 'contact';
+      }
+    }
+
+    match /part_quotes/{quoteId} {
+      allow get: if isValidId(quoteId);
+      allow list: if true;
+      allow create: if isValidId(quoteId)
+        && isValidPartQuote(incoming())
+        && incoming().id == quoteId
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/part_requests/$(incoming().requestId))
+        && exists(/databases/$(database)/documents/merchants/$(incoming().merchantId));
+      allow update, delete: if isAdmin();
+    }
+
+    match /ad_campaigns/{campaignId} {
+      allow get: if isValidId(campaignId) && (existing().placement != 'paused' || isAdmin());
+      allow list: if existing().placement != 'paused' || isAdmin();
+      allow create: if isAdmin()
+        && isValidId(campaignId)
+        && isValidAdCampaign(incoming())
+        && incoming().id == campaignId
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(campaignId)
+        && isValidAdCampaign(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isAdmin() && incoming().updatedAt == request.time) ||
+          (
+            existing().placement != 'paused'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['clicks'])
+            && incoming().clicks == existing().clicks + 1
+          )
+        );
+      allow delete: if isAdmin();
+    }
+
+    match /platform_settings/{settingId} {
+      allow get: if settingId == 'monetization' && isAdmin();
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && settingId == 'monetization'
+        && isValidMonetizationSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}
