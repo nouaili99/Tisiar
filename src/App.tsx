@@ -7,7 +7,7 @@ import { MechanicsSpaceView } from './components/MechanicsSpaceView';
 import { MerchantDashboardView } from './components/MerchantDashboardView';
 import { MobileBottomDock } from './components/MobileBottomDock';
 import { OfflineIndicator } from './components/PWAInstallControl';
-import { PWAPopupModal } from './components/PWAPopupModal';
+import { InstallModal } from './components/InstallModal';
 import { QuotesComparisonHub } from './components/QuotesComparisonHub';
 import { RulesModal } from './components/RulesModal';
 import { TopNavBar } from './components/TopNavBar';
@@ -106,7 +106,7 @@ export function App() {
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [showPwaModal, setShowPwaModal] = useState(false);
 
-  // Auto-prompt PWA install on initial visit (unless already in standalone app)
+  // Auto-prompt install modal on initial visit (unless already running in standalone app or dismissed)
   useEffect(() => {
     const isStandalone =
       typeof window !== 'undefined' &&
@@ -115,18 +115,26 @@ export function App() {
     if (isStandalone) return;
 
     try {
-      const alreadyPrompted = sessionStorage.getItem('texiar_pwa_first_prompt');
-      if (!alreadyPrompted) {
-        sessionStorage.setItem('texiar_pwa_first_prompt', '1');
+      const dismissed = localStorage.getItem('texiar_install_dismissed');
+      if (!dismissed) {
         const timer = setTimeout(() => {
           setShowPwaModal(true);
-        }, 1000);
+        }, 700);
         return () => clearTimeout(timer);
       }
     } catch {
       // Ignore
     }
   }, []);
+
+  const handleCloseInstallModal = () => {
+    setShowPwaModal(false);
+    try {
+      localStorage.setItem('texiar_install_dismissed', 'true');
+    } catch {
+      // Ignore
+    }
+  };
 
   const wizardRef = useRef<HTMLDivElement | null>(null);
   const footerTapRef = useRef<{ count: number; lastTap: number }>({
@@ -665,10 +673,10 @@ export function App() {
 
       <MobileBottomDock activeTab={activeTab} t={t} onSelectTab={handleSelectTab} />
       <OfflineIndicator lang={lang} />
-      <PWAPopupModal
+      <InstallModal
         lang={lang}
         isOpen={showPwaModal}
-        onClose={() => setShowPwaModal(false)}
+        onClose={handleCloseInstallModal}
       />
 
       <AdminAuthGateModal

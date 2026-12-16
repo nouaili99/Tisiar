@@ -21,6 +21,7 @@ export function usePWAInstall() {
   const [isInIframe, setIsInIframe] = useState(false);
 
   useEffect(() => {
+    // Check if app is running in standalone mode (already installed and launched from home screen)
     const isStandalone =
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true ||
@@ -46,7 +47,6 @@ export function usePWAInstall() {
       const promptEvent = e as BeforeInstallPromptEvent;
       window.__deferredPWAInstallPrompt = promptEvent;
       setDeferredPrompt(promptEvent);
-      window.dispatchEvent(new Event('texiar_pwa_ready'));
     };
 
     const handleAppInstalled = () => {
@@ -55,20 +55,12 @@ export function usePWAInstall() {
       window.__deferredPWAInstallPrompt = undefined;
     };
 
-    const handlePromptReady = () => {
-      if (window.__deferredPWAInstallPrompt) {
-        setDeferredPrompt(window.__deferredPWAInstallPrompt);
-      }
-    };
-
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     window.addEventListener('appinstalled', handleAppInstalled);
-    window.addEventListener('texiar_pwa_ready', handlePromptReady);
 
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.removeEventListener('appinstalled', handleAppInstalled);
-      window.removeEventListener('texiar_pwa_ready', handlePromptReady);
     };
   }, []);
 
@@ -87,7 +79,7 @@ export function usePWAInstall() {
         return true;
       }
     } catch (err) {
-      console.warn('PWA install prompt error:', err);
+      console.warn('PWA install error:', err);
     }
     return false;
   };

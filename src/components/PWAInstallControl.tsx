@@ -11,22 +11,22 @@ interface PWAInstallControlProps {
 export const PWAInstallControl: React.FC<PWAInstallControlProps> = ({ lang, onOpenModal }) => {
   const { isInstallable, isInstalled, isInIframe, install } = usePWAInstall();
 
-  // If already running inside installed standalone app, hide button
+  // If already running inside installed standalone app, hide completely
   if (isInstalled) {
     return null;
   }
 
   const handleClick = async () => {
-    // If not in iframe and directly installable, trigger native prompt immediately!
+    // If browser supports direct 1-click install (not in iframe and prompt is ready)
     if (!isInIframe && isInstallable) {
       try {
         const success = await install();
         if (success) return;
       } catch (err) {
-        console.warn('Direct install error:', err);
+        console.warn('Direct install trigger error:', err);
       }
     }
-    // Otherwise open the direct install modal
+    // Otherwise open the install modal
     onOpenModal();
   };
 
@@ -35,7 +35,7 @@ export const PWAInstallControl: React.FC<PWAInstallControlProps> = ({ lang, onOp
       type="button"
       onClick={handleClick}
       className="h-9 px-3 sm:px-3.5 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold border border-[#0067C0]/40 dark:border-[#4CC2FF]/45 bg-[#0067C0] text-white dark:bg-[#4CC2FF] dark:text-[#0B192C] hover:bg-[#005A9E] dark:hover:bg-[#70CEFF] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 shadow-xs cursor-pointer"
-      title={lang === 'ar' ? 'تثبيت تطبيق تيكسيار مباشرة' : 'Installer l’application Texiar'}
+      title={lang === 'ar' ? 'تثبيت منصة تيكسيار' : 'Installer l’application Texiar'}
     >
       <Download className="w-3.5 h-3.5 shrink-0" />
       <span>{lang === 'ar' ? 'تثبيت التطبيق' : 'Installer l’App'}</span>
