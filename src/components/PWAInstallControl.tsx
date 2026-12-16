@@ -9,7 +9,7 @@ interface PWAInstallControlProps {
 }
 
 export const PWAInstallControl: React.FC<PWAInstallControlProps> = ({ lang, onOpenModal }) => {
-  const { isInstallable, isInstalled, install } = usePWAInstall();
+  const { isInstallable, isInstalled, isInIframe, install } = usePWAInstall();
 
   // If already running inside installed standalone app, hide button
   if (isInstalled) {
@@ -17,8 +17,8 @@ export const PWAInstallControl: React.FC<PWAInstallControlProps> = ({ lang, onOp
   }
 
   const handleClick = async () => {
-    // Direct native install without any three-dots navigation!
-    if (isInstallable) {
+    // If not in iframe and directly installable, trigger native prompt immediately!
+    if (!isInIframe && isInstallable) {
       try {
         const success = await install();
         if (success) return;
@@ -26,7 +26,7 @@ export const PWAInstallControl: React.FC<PWAInstallControlProps> = ({ lang, onOp
         console.warn('Direct install error:', err);
       }
     }
-    // If not triggered natively, open direct window
+    // Otherwise open the direct install modal
     onOpenModal();
   };
 

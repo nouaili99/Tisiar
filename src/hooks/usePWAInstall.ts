@@ -18,6 +18,7 @@ export function usePWAInstall() {
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
   const [isAndroid, setIsAndroid] = useState(false);
+  const [isInIframe, setIsInIframe] = useState(false);
 
   useEffect(() => {
     const isStandalone =
@@ -34,6 +35,7 @@ export function usePWAInstall() {
 
     setIsIOS(isIOSDevice);
     setIsAndroid(isAndroidDevice);
+    setIsInIframe(window.self !== window.top);
 
     if (window.__deferredPWAInstallPrompt) {
       setDeferredPrompt(window.__deferredPWAInstallPrompt);
@@ -44,6 +46,7 @@ export function usePWAInstall() {
       const promptEvent = e as BeforeInstallPromptEvent;
       window.__deferredPWAInstallPrompt = promptEvent;
       setDeferredPrompt(promptEvent);
+      window.dispatchEvent(new Event('texiar_pwa_ready'));
     };
 
     const handleAppInstalled = () => {
@@ -52,12 +55,20 @@ export function usePWAInstall() {
       window.__deferredPWAInstallPrompt = undefined;
     };
 
+    const handlePromptReady = () => {
+      if (window.__deferredPWAInstallPrompt) {
+        setDeferredPrompt(window.__deferredPWAInstallPrompt);
+      }
+    };
+
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     window.addEventListener('appinstalled', handleAppInstalled);
+    window.addEventListener('texiar_pwa_ready', handlePromptReady);
 
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.removeEventListener('appinstalled', handleAppInstalled);
+      window.removeEventListener('texiar_pwa_ready', handlePromptReady);
     };
   }, []);
 
@@ -86,6 +97,7 @@ export function usePWAInstall() {
     isInstalled,
     isIOS,
     isAndroid,
+    isInIframe,
     install,
   };
 }

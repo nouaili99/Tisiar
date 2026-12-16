@@ -373,6 +373,20 @@ async function startServer() {
       });
     }
 
+    const publicDir = path.resolve(process.cwd(), 'public');
+    app.use(express.static(publicDir));
+
+    app.get(['/manifest.json', '/manifest.webmanifest'], (_req, res) => {
+      const manifestPath = path.resolve(publicDir, 'manifest.json');
+      res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+      res.sendFile(manifestPath);
+    });
+
+    app.get('/sw.js', (req, res, next) => {
+      req.url = '/dev-sw.js?dev-sw';
+      vite.middlewares(req, res, next);
+    });
+
     app.use(vite.middlewares);
 
     app.use(async (req, res, next) => {
