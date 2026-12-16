@@ -17,14 +17,17 @@ export const PWAInstallControl: React.FC<PWAInstallControlProps> = ({ lang, onOp
   }
 
   const handleClick = async () => {
-    onOpenModal();
+    // Direct native install without any three-dots navigation!
     if (isInstallable) {
       try {
-        await install();
+        const success = await install();
+        if (success) return;
       } catch (err) {
-        console.warn('Install error:', err);
+        console.warn('Direct install error:', err);
       }
     }
+    // If not triggered natively, open direct window
+    onOpenModal();
   };
 
   return (
@@ -32,7 +35,7 @@ export const PWAInstallControl: React.FC<PWAInstallControlProps> = ({ lang, onOp
       type="button"
       onClick={handleClick}
       className="h-9 px-3 sm:px-3.5 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold border border-[#0067C0]/40 dark:border-[#4CC2FF]/45 bg-[#0067C0] text-white dark:bg-[#4CC2FF] dark:text-[#0B192C] hover:bg-[#005A9E] dark:hover:bg-[#70CEFF] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 shadow-xs cursor-pointer"
-      title={lang === 'ar' ? 'تثبيت تطبيق تيكسيار (Texiar)' : 'Installer l’application Texiar'}
+      title={lang === 'ar' ? 'تثبيت تطبيق تيكسيار مباشرة' : 'Installer l’application Texiar'}
     >
       <Download className="w-3.5 h-3.5 shrink-0" />
       <span>{lang === 'ar' ? 'تثبيت التطبيق' : 'Installer l’App'}</span>
