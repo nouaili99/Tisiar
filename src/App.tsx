@@ -104,6 +104,29 @@ export function App() {
     nonce: number;
   } | null>(null);
   const [showRulesModal, setShowRulesModal] = useState(false);
+  const [showPwaModal, setShowPwaModal] = useState(false);
+
+  // Auto-prompt PWA install on initial visit (unless already in standalone app)
+  useEffect(() => {
+    const isStandalone =
+      typeof window !== 'undefined' &&
+      (window.matchMedia('(display-mode: standalone)').matches ||
+        (window.navigator as unknown as { standalone?: boolean }).standalone === true);
+    if (isStandalone) return;
+
+    try {
+      const alreadyPrompted = sessionStorage.getItem('texiar_pwa_first_prompt');
+      if (!alreadyPrompted) {
+        sessionStorage.setItem('texiar_pwa_first_prompt', '1');
+        const timer = setTimeout(() => {
+          setShowPwaModal(true);
+        }, 1000);
+        return () => clearTimeout(timer);
+      }
+    } catch {
+      // Ignore
+    }
+  }, []);
 
   const wizardRef = useRef<HTMLDivElement | null>(null);
   const footerTapRef = useRef<{ count: number; lastTap: number }>({
@@ -535,6 +558,7 @@ export function App() {
         onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
         onStartNewRequest={handleStartNewRequest}
         onOpenRulesModal={() => setShowRulesModal(true)}
+        onOpenPwaModal={() => setShowPwaModal(true)}
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 md:pt-8 pb-20 md:pb-8">
@@ -641,7 +665,11 @@ export function App() {
 
       <MobileBottomDock activeTab={activeTab} t={t} onSelectTab={handleSelectTab} />
       <OfflineIndicator lang={lang} />
-      <PWAPopupModal lang={lang} />
+      <PWAPopupModal
+        lang={lang}
+        isOpen={showPwaModal}
+        onClose={() => setShowPwaModal(false)}
+      />
 
       <AdminAuthGateModal
         lang={lang}

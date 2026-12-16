@@ -50,12 +50,6 @@ export function usePWAInstall() {
       setIsInstalled(true);
       setDeferredPrompt(null);
       window.__deferredPWAInstallPrompt = undefined;
-      try {
-        window.localStorage.setItem('texiar_pwa_installed', 'true');
-        window.localStorage.setItem('texiar_pwa_dismissed', 'true');
-      } catch {
-        // Ignore
-      }
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -79,12 +73,6 @@ export function usePWAInstall() {
         setIsInstalled(true);
         setDeferredPrompt(null);
         window.__deferredPWAInstallPrompt = undefined;
-        try {
-          window.localStorage.setItem('texiar_pwa_installed', 'true');
-          window.localStorage.setItem('texiar_pwa_dismissed', 'true');
-        } catch {
-          // Ignore
-        }
         return true;
       }
     } catch (err) {

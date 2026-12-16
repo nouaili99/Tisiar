@@ -15,6 +15,7 @@ interface TopNavBarProps {
   onToggleTheme: () => void;
   onStartNewRequest: () => void;
   onOpenRulesModal: () => void;
+  onOpenPwaModal: () => void;
 }
 
 export const TopNavBar: React.FC<TopNavBarProps> = ({
@@ -27,6 +28,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
   onToggleTheme,
   onStartNewRequest,
   onOpenRulesModal,
+  onOpenPwaModal,
 }) => {
   const navItems: { id: AppTab; label: string }[] = [
     { id: 'buyer', label: t.nav.buyer },
@@ -99,7 +101,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
             {t.rulesModal.aboutBtn}
           </button>
 
-          <PWAInstallControl lang={lang} />
+          <PWAInstallControl lang={lang} onOpenModal={onOpenPwaModal} />
 
           <button
             type="button"
