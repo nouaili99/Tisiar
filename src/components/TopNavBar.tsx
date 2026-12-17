@@ -43,19 +43,19 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
 
   return (
     <header className="sticky top-0 z-40 fluent-acrylic border-b border-[#E2E8F0] dark:border-white/[0.08]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-12 md:h-16 flex items-center justify-between gap-4 sm:gap-8">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 md:h-16 flex items-center justify-between gap-2 sm:gap-4 lg:gap-6">
         {/* Zone 1: Single-line Brand Wordmark */}
         <button
           type="button"
           onClick={() => handleNavClick('buyer')}
-          className="flex items-center gap-3 text-start group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0067C0] dark:focus-visible:ring-[#4CC2FF] rounded-lg px-1.5 py-1 whitespace-nowrap shrink-0"
+          className="flex items-center gap-2.5 sm:gap-3 text-start group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0067C0] dark:focus-visible:ring-[#4CC2FF] rounded-lg px-1 py-1 min-w-0 shrink"
         >
-          <QitaLogoMark className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 drop-shadow-sm" />
-          <div className="flex flex-col">
-            <span className="text-sm sm:text-base font-bold tracking-tight text-[#1B1B1B] dark:text-[#F5F5F5] leading-tight">
+          <QitaLogoMark className="w-8 h-8 sm:w-10 sm:h-10 shrink-0 drop-shadow-sm" />
+          <div className="flex flex-col min-w-0">
+            <span className="text-sm sm:text-base font-bold tracking-tight text-[#1B1B1B] dark:text-[#F5F5F5] leading-tight truncate">
               {t.brandName}
             </span>
-            <span className="text-[10px] sm:text-[11px] font-medium text-[#0067C0] dark:text-[#4CC2FF] leading-none mt-0.5">
+            <span className="hidden sm:block text-[11px] font-medium text-[#0067C0] dark:text-[#4CC2FF] leading-none mt-0.5 truncate">
               {lang === 'ar' ? 'سوق قطع الغيار المستعملة والفيراي · 24 ولاية' : 'Pièces auto d’occasion & Ferraille · 24 gouv.'}
             </span>
           </div>
@@ -64,7 +64,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
         {/* Zone 2: Clean single-line text navigation links (Desktop) */}
         <nav
           aria-label="Primary Navigation"
-          className="hidden md:flex items-center gap-7 text-sm font-medium"
+          className="hidden md:flex items-center gap-5 lg:gap-7 text-sm font-medium shrink-0"
         >
           {navItems.map((item) => {
             const isActive = activeTab === item.id;
@@ -92,7 +92,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
         </nav>
 
         {/* Zone 3: Language, Theme, PWA Install & Primary CTA */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenRulesModal}

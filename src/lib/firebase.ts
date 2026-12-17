@@ -1,10 +1,30 @@
-import { initializeApp } from 'firebase/app';
+import { getApp, getApps, initializeApp } from 'firebase/app';
 import { GoogleAuthProvider, getAuth } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import {
+  Firestore,
+  doc,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+} from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+
+let firestoreDb: Firestore;
+try {
+  firestoreDb = initializeFirestore(
+    app,
+    {
+      experimentalAutoDetectLongPolling: true,
+    },
+    firebaseConfig.firestoreDatabaseId
+  );
+} catch {
+  firestoreDb = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+}
+
+export const db = firestoreDb;
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
@@ -67,14 +87,47 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
+export function isFirestoreUnavailable(error: unknown): boolean {
+  if (!error) return false;
+  const code = (error as { code?: string })?.code;
+  const msg = error instanceof Error ? error.message : String(error);
+  return (
+    code === 'unavailable' ||
+    code === 'deadline-exceeded' ||
+    msg.includes('unavailable') ||
+    msg.includes('the client is offline') ||
+    msg.includes('Could not reach Cloud Firestore backend') ||
+    msg.includes('network')
+  );
+}
+
+export function handleFirestoreOperationError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): void {
+  if (isFirestoreUnavailable(error)) {
+    console.warn(
+      `[Firestore Offline] ${operationType} on ${path}: Backend currently unavailable, operating in offline mode.`
+    );
+    return;
+  }
+  handleFirestoreError(error, operationType, path);
+}
+
 async function testConnection() {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+    if (isFirestoreUnavailable(error)) {
+      console.warn(
+        '[Firestore] Backend currently in offline/polling fallback mode.'
+      );
+      return;
     }
+    console.error('Please check your Firebase configuration:', error);
   }
 }
 
 void testConnection();
+

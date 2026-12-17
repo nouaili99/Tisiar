@@ -24,6 +24,8 @@ let claimedPin: ClaimedPinRecord | null = null;
 // Token revocation list & simple IP rate limiter for PIN attempts
 const revokedTokens = new Set<string>();
 const failedAttempts = new Map<string, { count: number; lockedUntil: number }>();
+const shortLinks = new Map<string, string>();
+let shortLinkCounter = 1;
 
 function hashPin(pin: string, saltHex: string): string {
   return crypto.scryptSync(pin, saltHex, 64).toString('hex');
@@ -335,6 +337,37 @@ async function startServer() {
       revokedTokens.add(payload.jti);
     }
     res.json({ ok: true });
+  });
+
+  // Create ultra-short working redirect link (same-origin paths only)
+  app.post('/api/short-links', (req, res) => {
+    const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '/';
+    let safePath = '/';
+    try {
+      if (rawUrl.startsWith('/') && !rawUrl.startsWith('//')) {
+        safePath = rawUrl;
+      } else if (!rawUrl.startsWith('//')) {
+        const parsed = new URL(rawUrl);
+        safePath = `${parsed.pathname || '/'}${parsed.search || ''}${parsed.hash || ''}`;
+      }
+    } catch {
+      safePath = '/';
+    }
+    if (!safePath.startsWith('/') || safePath.startsWith('//')) {
+      safePath = '/';
+    }
+
+    const code = (shortLinkCounter++).toString(36);
+    shortLinks.set(code, safePath);
+    res.json({ code, path: `/s/${code}`, target: safePath });
+  });
+
+  app.get('/s/:code', (req, res) => {
+    const code = String(req.params.code || '').trim();
+    const target = shortLinks.get(code);
+    const safeTarget =
+      target && target.startsWith('/') && !target.startsWith('//') ? target : '/';
+    res.redirect(302, safeTarget);
   });
 
   if (process.env.NODE_ENV === 'production') {

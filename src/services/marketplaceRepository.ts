@@ -21,7 +21,14 @@ import {
   LEGACY_SEED_QUOTE_IDS,
   LEGACY_SEED_REQUEST_IDS,
 } from '../data/seedData';
-import { OperationType, db, handleFirestoreError, isFirebaseConfigured } from '../lib/firebase';
+import {
+  OperationType,
+  db,
+  handleFirestoreError,
+  handleFirestoreOperationError,
+  isFirebaseConfigured,
+  isFirestoreUnavailable,
+} from '../lib/firebase';
 import {
   AdCampaign,
   AdPlacement,
@@ -377,7 +384,11 @@ export async function fetchFirestoreSnapshot(
         };
       });
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'merchants');
+    if (isFirestoreUnavailable(error)) {
+      console.warn('[Firestore Offline] merchants collection unavailable, using local cache.');
+    } else {
+      handleFirestoreError(error, OperationType.LIST, 'merchants');
+    }
   }
 
   try {
@@ -412,7 +423,11 @@ export async function fetchFirestoreSnapshot(
         };
       });
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'part_requests');
+    if (isFirestoreUnavailable(error)) {
+      console.warn('[Firestore Offline] part_requests collection unavailable, using local cache.');
+    } else {
+      handleFirestoreError(error, OperationType.LIST, 'part_requests');
+    }
   }
 
   try {
@@ -441,7 +456,11 @@ export async function fetchFirestoreSnapshot(
         };
       });
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'part_quotes');
+    if (isFirestoreUnavailable(error)) {
+      console.warn('[Firestore Offline] part_quotes collection unavailable, using local cache.');
+    } else {
+      handleFirestoreError(error, OperationType.LIST, 'part_quotes');
+    }
   }
 
   try {
@@ -472,7 +491,11 @@ export async function fetchFirestoreSnapshot(
         };
       });
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'ad_campaigns');
+    if (isFirestoreUnavailable(error)) {
+      console.warn('[Firestore Offline] ad_campaigns collection unavailable, using local cache.');
+    } else {
+      handleFirestoreError(error, OperationType.LIST, 'ad_campaigns');
+    }
   }
 
   if (isAdminAuthenticated) {
@@ -496,7 +519,13 @@ export async function fetchFirestoreSnapshot(
         };
       }
     } catch (error) {
-      handleFirestoreError(error, OperationType.GET, 'platform_settings/monetization');
+      if (isFirestoreUnavailable(error)) {
+        console.warn(
+          '[Firestore Offline] platform_settings/monetization unavailable, using local cache.'
+        );
+      } else {
+        handleFirestoreError(error, OperationType.GET, 'platform_settings/monetization');
+      }
     }
   }
 
@@ -536,7 +565,11 @@ export async function fetchFirestoreSnapshot(
       };
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'mechanics');
+    if (isFirestoreUnavailable(error)) {
+      console.warn('[Firestore Offline] mechanics collection unavailable, using local cache.');
+    } else {
+      handleFirestoreError(error, OperationType.LIST, 'mechanics');
+    }
   }
 
   return { merchants, mechanics, requests, quotes, adCampaigns, monetization };
@@ -567,7 +600,7 @@ export async function syncCreateMerchantToFirestore(m: Merchant): Promise<void> 
       createdAt: serverTimestamp(),
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
+    handleFirestoreOperationError(error, OperationType.CREATE, path);
   }
 }
 
@@ -596,7 +629,7 @@ export async function syncCreateMechanicToFirestore(m: MechanicWorkshop): Promis
       createdAt: serverTimestamp(),
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
+    handleFirestoreOperationError(error, OperationType.CREATE, path);
   }
 }
 
@@ -612,7 +645,7 @@ export async function syncMechanicStatusToFirestore(
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
+    handleFirestoreOperationError(error, OperationType.UPDATE, path);
   }
 }
 
@@ -649,7 +682,7 @@ export async function syncRequestToFirestore(req: PartRequest): Promise<void> {
     });
     await batch.commit();
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
+    handleFirestoreOperationError(error, OperationType.CREATE, path);
   }
 }
 
@@ -676,7 +709,7 @@ export async function syncQuoteToFirestore(quote: PartQuote): Promise<void> {
 
     await setDoc(doc(db, 'part_quotes', quote.id), payload);
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
+    handleFirestoreOperationError(error, OperationType.CREATE, path);
   }
 }
 
@@ -693,7 +726,7 @@ export async function syncAcceptQuoteToFirestore(
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
+    handleFirestoreOperationError(error, OperationType.UPDATE, path);
   }
 }
 
@@ -709,7 +742,7 @@ export async function syncMerchantStatusToFirestore(
     if (patch.tier) payload.tier = patch.tier;
     await updateDoc(doc(db, 'merchants', merchantId), payload);
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
+    handleFirestoreOperationError(error, OperationType.UPDATE, path);
   }
 }
 
@@ -741,7 +774,7 @@ export async function syncAdCampaignToFirestore(
       });
     }
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    handleFirestoreOperationError(error, OperationType.WRITE, path);
   }
 }
 
@@ -753,7 +786,7 @@ export async function syncTrackAdClickToFirestore(campaignId: string): Promise<v
       clicks: increment(1),
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
+    handleFirestoreOperationError(error, OperationType.UPDATE, path);
   }
 }
 
@@ -768,7 +801,7 @@ export async function syncMonetizationToFirestore(
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    handleFirestoreOperationError(error, OperationType.WRITE, path);
   }
 }
 
@@ -792,6 +825,6 @@ export async function purgeLegacySeedDataFromFirestore(): Promise<void> {
     });
     await batch.commit();
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, 'purge_legacy_seed_data');
+    handleFirestoreOperationError(error, OperationType.DELETE, 'purge_legacy_seed_data');
   }
 }

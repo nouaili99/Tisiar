@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
 import {
-  Download,
-  X,
-  ShieldCheck,
-  Zap,
-  Sparkles,
-  Share,
+  AlertCircle,
   Check,
+  Copy,
+  Download,
   ExternalLink,
+  Share,
+  ShieldCheck,
+  Smartphone,
+  X,
+  Zap,
 } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { Language } from '../types/marketplace';
@@ -24,29 +26,51 @@ export const InstallModal: React.FC<InstallModalProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { isInstallable, isInstalled, isIOS, isInIframe, install } = usePWAInstall();
+  const { isInstalled, isIOS, isInIframe, install } = usePWAInstall();
   const [isInstalling, setIsInstalling] = useState(false);
   const [installedSuccess, setInstalledSuccess] = useState(false);
-  const [iosNotice, setIosNotice] = useState(false);
+  const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
-  // If already installed as a standalone PWA, completely unmount and remove
   if (!isOpen || isInstalled) {
     return null;
   }
 
+  const cleanAppUrl =
+    typeof window !== 'undefined' ? window.location.origin : '/';
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(cleanAppUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    }
+  };
+
   const handleInstallClick = async () => {
     setIsInstalling(true);
-    setIosNotice(false);
+    setStatusFeedback(null);
 
-    // If inside an iframe, browsers block beforeinstallprompt
     if (isInIframe) {
       setIsInstalling(false);
+      setStatusFeedback(
+        lang === 'ar'
+          ? 'المتصفح يمنع التثبيت المباشر من داخل نافذة المعاينة. افتح الرابط في المتصفح الخارجي لتثبيت التطبيق بنقرة واحدة.'
+          : 'L’installation directe est bloquée dans l’aperçu. Ouvrez le lien dans votre navigateur externe pour installer en 1 clic.'
+      );
       return;
     }
 
     if (isIOS) {
       setIsInstalling(false);
-      setIosNotice(true);
+      setStatusFeedback(
+        lang === 'ar'
+          ? 'على أجهزة آيفون (iOS): اضغط زر المشاركة في Safari ثم اختر «إضافة إلى الشاشة الرئيسية».'
+          : 'Sur iPhone (iOS) : appuyez sur Partager dans Safari puis « Sur l’écran d’accueil ».'
+      );
       return;
     }
 
@@ -57,9 +81,20 @@ export const InstallModal: React.FC<InstallModalProps> = ({
         setTimeout(() => {
           onClose();
         }, 1200);
+      } else {
+        setStatusFeedback(
+          lang === 'ar'
+            ? 'المتصفح لم يطلق نافذة التثبيت التلقائي بعد. يمكنك فتح الرابط في نافذة Chrome جديدة أو نسخه.'
+            : 'Le navigateur n’a pas encore déclenché l’invite automatique. Vous pouvez ouvrir le lien dans une nouvelle fenêtre ou le copier.'
+        );
       }
     } catch (err) {
       console.warn('Install trigger error:', err);
+      setStatusFeedback(
+        lang === 'ar'
+          ? 'تعذر إطلاق التثبيت التلقائي. يرجى فتح الرابط في المتصفح الخارجي.'
+          : 'Échec de l’invite automatique. Veuillez ouvrir le lien dans votre navigateur externe.'
+      );
     } finally {
       setIsInstalling(false);
     }
@@ -70,157 +105,189 @@ export const InstallModal: React.FC<InstallModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="pwa-install-title"
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-fade-in"
+      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md my-auto rounded-3xl bg-white dark:bg-[#1E1E1E] border border-[#CBD5E1] dark:border-white/[0.12] shadow-2xl overflow-hidden transition-all text-[#1B1B1B] dark:text-[#F5F5F5]"
+        className="w-full max-w-md my-auto fluent-card rounded-2xl bg-white dark:bg-[#242424] border border-[#E2E8F0] dark:border-white/[0.08] p-6 space-y-5 shadow-2xl text-[#1B1B1B] dark:text-[#F5F5F5]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header Hero */}
-        <div className="relative bg-gradient-to-br from-[#0067C0] via-[#005A9E] to-[#0A2540] dark:from-[#0B192C] dark:via-[#16325B] dark:to-[#1E427B] p-5 sm:p-6 text-white text-center">
+        {/* Header matching RulesModal & AdminAuthGateModal */}
+        <div className="flex items-start justify-between gap-3 border-b border-[#E2E8F0] dark:border-white/[0.08] pb-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-[#0067C0]/10 dark:bg-[#4CC2FF]/15 border border-[#0067C0]/15 dark:border-[#4CC2FF]/20 flex items-center justify-center p-2 shrink-0">
+              <QitaLogoMark className="w-full h-full" />
+            </div>
+            <div className="min-w-0">
+              <h2
+                id="pwa-install-title"
+                className="text-base sm:text-lg font-bold text-[#1B1B1B] dark:text-[#F5F5F5] truncate"
+              >
+                {lang === 'ar' ? 'تثبيت تطبيق تيكسيار (Texiar)' : 'Installer l’application Texiar'}
+              </h2>
+              <p className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3] mt-0.5 truncate">
+                {lang === 'ar'
+                  ? 'وصول مباشر من شاشة جهازك · 24 ولاية تونسية'
+                  : 'Accès direct depuis l’écran d’accueil · 24 gouvernorats'}
+              </p>
+            </div>
+          </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={lang === 'ar' ? 'إغلاق' : 'Fermer'}
-            className="absolute top-3.5 end-3.5 w-8 h-8 rounded-full bg-black/25 hover:bg-black/40 flex items-center justify-center text-white transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-lg inline-flex items-center justify-center hover:bg-black/[0.06] dark:hover:bg-white/[0.08] text-[#5C5C5C] dark:text-[#A3A3A3] shrink-0 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
-
-          <div className="mx-auto w-16 h-16 rounded-2xl bg-white dark:bg-[#151515] shadow-xl flex items-center justify-center mb-2.5 p-2.5 border border-white/20">
-            <QitaLogoMark className="w-full h-full drop-shadow-sm" />
-          </div>
-
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-xs text-[11px] font-semibold text-white/95 mb-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-[#E5BD4B]" />
-            <span>{lang === 'ar' ? 'تثبيت مباشر بنقرة واحدة' : 'Installation directe en 1 clic'}</span>
-          </div>
-
-          <h2 id="pwa-install-title" className="text-xl sm:text-2xl font-bold tracking-tight">
-            {lang === 'ar' ? 'تثبيت منصة تيكسيار (Texiar)' : 'Installer l’application Texiar'}
-          </h2>
-          <p className="text-xs text-white/85 mt-1 font-medium max-w-xs mx-auto">
-            {lang === 'ar'
-              ? 'سوق قطع غيار السيارات المستعملة والفيراي · 24 ولاية تونسية'
-              : 'Pièces auto d’occasion & Ferraille · 24 gouvernorats'}
-          </p>
         </div>
 
-        {/* Modal Body */}
-        <div className="p-5 sm:p-6 space-y-4">
-          {installedSuccess ? (
-            <div className="py-6 text-center space-y-3">
-              <div className="w-14 h-14 mx-auto rounded-full bg-[#107C41]/15 text-[#107C41] dark:text-[#6CCB5F] flex items-center justify-center">
-                <Check className="w-8 h-8" />
-              </div>
-              <h3 className="text-base font-bold text-[#107C41] dark:text-[#6CCB5F]">
-                {lang === 'ar' ? 'تم التثبيت بنجاح!' : 'Application installée avec succès !'}
-              </h3>
-              <p className="text-xs text-[#525252] dark:text-[#A3A3A3]">
-                {lang === 'ar'
-                  ? 'أصبحت المنصة متوفرة الآن كتطبيق مستقل على شاشة جهازك.'
-                  : 'Texiar est installée et accessible sur votre écran d’accueil.'}
-              </p>
+        {/* Body */}
+        {installedSuccess ? (
+          <div className="py-5 text-center space-y-2.5">
+            <div className="w-12 h-12 mx-auto rounded-full bg-[#107C41]/12 text-[#107C41] dark:text-[#6CCB5F] flex items-center justify-center">
+              <Check className="w-6 h-6" />
             </div>
-          ) : (
-            <>
-              {/* Feature Highlights */}
-              <div className="grid grid-cols-2 gap-2.5 text-start">
-                <div className="p-3 rounded-2xl bg-[#F8FAFC] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.06] flex items-start gap-2.5">
-                  <Zap className="w-4 h-4 text-[#0067C0] dark:text-[#4CC2FF] shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-xs font-bold">{lang === 'ar' ? 'أداء فائق' : 'Ultra Rapide'}</p>
-                    <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                      {lang === 'ar' ? 'تشغيل فوري بملء الشاشة' : 'Plein écran autonome'}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-2xl bg-[#F8FAFC] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.06] flex items-start gap-2.5">
-                  <ShieldCheck className="w-4 h-4 text-[#107C41] dark:text-[#6CCB5F] shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-xs font-bold">{lang === 'ar' ? 'تحديث تلقائي' : 'Mise à jour auto'}</p>
-                    <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                      {lang === 'ar' ? 'أحدث العروض دائماً' : 'Toujours synchronisé'}
-                    </p>
-                  </div>
+            <h3 className="text-sm font-bold text-[#107C41] dark:text-[#6CCB5F]">
+              {lang === 'ar' ? 'تم التثبيت بنجاح' : 'Application installée avec succès'}
+            </h3>
+            <p className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3]">
+              {lang === 'ar'
+                ? 'أصبحت المنصة متوفرة الآن كتطبيق مستقل على جهازك.'
+                : 'Texiar est maintenant accessible sur votre écran d’accueil.'}
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {/* Unboxed benefit rows with clean hairline separation */}
+            <div className="divide-y divide-[#E2E8F0] dark:divide-white/[0.08] text-start">
+              <div className="py-2.5 flex items-start gap-3">
+                <Zap className="w-4 h-4 text-[#0067C0] dark:text-[#4CC2FF] shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs font-semibold text-[#1B1B1B] dark:text-[#F5F5F5]">
+                    {lang === 'ar' ? 'تشغيل سريع بملء الشاشة' : 'Lancement rapide plein écran'}
+                  </p>
+                  <p className="text-[11px] text-[#5C5C5C] dark:text-[#A3A3A3] mt-0.5">
+                    {lang === 'ar'
+                      ? 'تجربة تطبيق أصلي خالية من أشرطة المتصفح'
+                      : 'Expérience applicative autonome sans barre d’adresse'}
+                  </p>
                 </div>
               </div>
 
-              {/* Notice for preview iframe if applicable */}
-              {isInIframe && (
-                <div className="p-3 rounded-2xl bg-[#0067C0]/10 dark:bg-[#4CC2FF]/10 border border-[#0067C0]/20 dark:border-[#4CC2FF]/20 text-start text-xs space-y-1">
-                  <p className="font-bold text-[#0067C0] dark:text-[#4CC2FF]">
-                    {lang === 'ar' ? 'للتثبيت المباشر على جهازك:' : 'Pour installer directement :'}
+              <div className="py-2.5 flex items-start gap-3">
+                <Smartphone className="w-4 h-4 text-[#0067C0] dark:text-[#4CC2FF] shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs font-semibold text-[#1B1B1B] dark:text-[#F5F5F5]">
+                    {lang === 'ar' ? 'وصول فوري لطلبات القطع' : 'Accès instantané aux devis'}
                   </p>
-                  <p className="text-[#334155] dark:text-[#CBD5E1] text-[11px]">
+                  <p className="text-[11px] text-[#5C5C5C] dark:text-[#A3A3A3] mt-0.5">
                     {lang === 'ar'
-                      ? 'اضغط على الزر أدناه لفتح الرابط في متصفحك مباشرة ليعمل زر التثبيت بنقرة واحدة فوراً.'
-                      : 'Ouvrez le lien dans votre navigateur pour activer le bouton d’installation directe.'}
+                      ? 'متابعة العروض والورشات مباشرة من سطح المكتب أو الهاتف'
+                      : 'Suivez vos demandes et ateliers depuis votre écran d’accueil'}
                   </p>
                 </div>
-              )}
+              </div>
 
-              {/* Notice for iOS Safari */}
-              {(isIOS || iosNotice) && (
-                <div className="p-3 rounded-2xl bg-[#0067C0]/10 dark:bg-[#4CC2FF]/10 border border-[#0067C0]/20 dark:border-[#4CC2FF]/20 text-start flex items-center gap-2.5">
-                  <Share className="w-5 h-5 text-[#0067C0] dark:text-[#4CC2FF] shrink-0" />
-                  <p className="text-xs text-[#1E293B] dark:text-[#F1F5F9]">
+              <div className="py-2.5 flex items-start gap-3">
+                <ShieldCheck className="w-4 h-4 text-[#0F7B0F] dark:text-[#6CCB5F] shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs font-semibold text-[#1B1B1B] dark:text-[#F5F5F5]">
+                    {lang === 'ar' ? 'مزامنة وتحديث تلقائي' : 'Synchronisation automatique'}
+                  </p>
+                  <p className="text-[11px] text-[#5C5C5C] dark:text-[#A3A3A3] mt-0.5">
                     {lang === 'ar'
-                      ? 'على آيفون: اضغط زر المشاركة (⎋) في Safari ثم «إضافة إلى الشاشة الرئيسية»'
-                      : 'Sur iPhone : appuyez sur Partager (⎋) dans Safari puis « Sur l’écran d’accueil »'}
+                      ? 'يعمل بسلاسة مع أحدث أسعار التجار وبياناتك المحفوظة'
+                      : 'Toujours à jour avec les derniers devis et vos données locales'}
                   </p>
                 </div>
+              </div>
+            </div>
+
+            {statusFeedback && (
+              <div className="p-3 rounded-xl bg-[#0067C0]/[0.06] dark:bg-[#4CC2FF]/[0.08] border border-[#0067C0]/20 dark:border-[#4CC2FF]/20 text-start text-xs space-y-1">
+                <div className="flex items-center gap-1.5 font-semibold text-[#0067C0] dark:text-[#4CC2FF]">
+                  {isIOS ? (
+                    <Share className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>{lang === 'ar' ? 'تنبيه التثبيت' : 'Information d’installation'}</span>
+                </div>
+                <p className="text-[#3F3F46] dark:text-[#D4D4D8] text-[11px] leading-relaxed">
+                  {statusFeedback}
+                </p>
+              </div>
+            )}
+
+            {/* Actions */}
+            <div className="pt-2 border-t border-[#E2E8F0] dark:border-white/[0.08] space-y-2.5">
+              {isInIframe ? (
+                <a
+                  href={cleanAppUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full h-10 px-4 inline-flex items-center justify-center gap-2 rounded-lg text-xs sm:text-sm font-semibold bg-[#0067C0] hover:bg-[#005A9E] active:scale-[0.98] dark:bg-[#4CC2FF] dark:hover:bg-[#70CEFF] text-white dark:text-[#0B192C] transition-all cursor-pointer"
+                >
+                  <ExternalLink className="w-4 h-4 shrink-0" />
+                  <span>
+                    {lang === 'ar'
+                      ? 'فتح في المتصفح الخارجي للتثبيت'
+                      : 'Ouvrir dans le navigateur pour installer'}
+                  </span>
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleInstallClick}
+                  disabled={isInstalling}
+                  className="w-full h-10 px-4 inline-flex items-center justify-center gap-2 rounded-lg text-xs sm:text-sm font-semibold bg-[#0067C0] hover:bg-[#005A9E] active:scale-[0.98] dark:bg-[#4CC2FF] dark:hover:bg-[#70CEFF] text-white dark:text-[#0B192C] transition-all cursor-pointer"
+                >
+                  <Download className="w-4 h-4 shrink-0" />
+                  <span>
+                    {isInstalling
+                      ? lang === 'ar'
+                        ? 'جارٍ التثبيت...'
+                        : 'Installation...'
+                      : lang === 'ar'
+                      ? 'تثبيت المنصة الآن'
+                      : 'Installer l’application'}
+                  </span>
+                </button>
               )}
 
-              {/* Actions */}
-              <div className="pt-2 space-y-2.5">
-                {isInIframe ? (
-                  <a
-                    href={typeof window !== 'undefined' ? window.location.href : '/'}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full h-12 px-6 inline-flex items-center justify-center gap-2.5 rounded-2xl text-sm font-bold bg-[#0067C0] hover:bg-[#005A9E] active:scale-[0.98] dark:bg-[#4CC2FF] dark:hover:bg-[#70CEFF] text-white dark:text-[#0B192C] shadow-lg shadow-[#0067C0]/20 transition-all cursor-pointer"
-                  >
-                    <ExternalLink className="w-4 h-4 shrink-0" />
-                    <span>
-                      {lang === 'ar'
-                        ? 'فتح في المتصفح للتثبيت المباشر'
-                        : 'Ouvrir dans le navigateur'}
-                    </span>
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleInstallClick}
-                    disabled={isInstalling}
-                    className="w-full h-12 px-6 inline-flex items-center justify-center gap-2.5 rounded-2xl text-sm font-bold bg-[#0067C0] hover:bg-[#005A9E] active:scale-[0.98] dark:bg-[#4CC2FF] dark:hover:bg-[#70CEFF] text-white dark:text-[#0B192C] shadow-lg shadow-[#0067C0]/20 transition-all cursor-pointer"
-                  >
-                    <Download className="w-4 h-4 shrink-0" />
-                    <span>
-                      {isInstalling
-                        ? lang === 'ar'
-                          ? 'جارٍ التثبيت...'
-                          : 'Installation...'
-                        : lang === 'ar'
-                        ? '⚡ تثبيت المنصة الآن مباشرة'
-                        : '⚡ Installer l’application'}
-                    </span>
-                  </button>
-                )}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="flex-1 h-9 px-3 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-medium border border-[#E2E8F0] dark:border-white/[0.1] bg-black/[0.02] dark:bg-white/[0.04] text-[#1B1B1B] dark:text-[#F5F5F5] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+                >
+                  {copied ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-[#0F7B0F] dark:text-[#6CCB5F]" />
+                      <span className="text-[#0F7B0F] dark:text-[#6CCB5F] font-semibold">
+                        {lang === 'ar' ? 'تم نسخ الرابط' : 'Lien copié'}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-[#0067C0] dark:text-[#4CC2FF]" />
+                      <span>{lang === 'ar' ? 'نسخ رابط المنصة' : 'Copier le lien'}</span>
+                    </>
+                  )}
+                </button>
 
                 <button
                   type="button"
                   onClick={onClose}
-                  className="w-full h-10 px-4 inline-flex items-center justify-center rounded-2xl text-xs font-semibold text-[#64748B] dark:text-[#94A3B8] hover:bg-[#F1F5F9] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                  className="h-9 px-4 inline-flex items-center justify-center rounded-lg text-xs font-medium border border-[#E2E8F0] dark:border-white/[0.1] text-[#5C5C5C] dark:text-[#A3A3A3] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
-                  {lang === 'ar' ? 'لاحقاً (تخطي)' : 'Plus tard (ignorer)'}
+                  {lang === 'ar' ? 'لاحقاً' : 'Plus tard'}
                 </button>
               </div>
-            </>
-          )}
-        </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

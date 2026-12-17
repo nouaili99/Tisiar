@@ -82,9 +82,24 @@ export const AdminNtfyStudio: React.FC<AdminNtfyStudioProps> = ({ lang }) => {
     }
   };
 
-  const handleShortenLink = () => {
-    const randomHash = Math.random().toString(36).substring(2, 8);
-    setShortenedKey(`qt.tn/${randomHash}`);
+  const handleShortenLink = async () => {
+    try {
+      const res = await fetch('/api/short-links', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: targetUrl }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { path?: string };
+        if (data.path) {
+          setShortenedKey(`${appOrigin}${data.path}`);
+          return;
+        }
+      }
+    } catch {
+      // Fallback to root URL
+    }
+    setShortenedKey(appOrigin);
   };
 
   const handleCopyText = (text: string, type: 'link' | 'short') => {
@@ -282,11 +297,11 @@ export const AdminNtfyStudio: React.FC<AdminNtfyStudioProps> = ({ lang }) => {
               <img src={qrCodeImageUrl} alt="Qit'a TN QR Code" className="w-full h-full object-contain" />
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1 max-w-full px-2">
               <div className="text-sm font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
-                {lang === 'ar' ? 'قطعة تونس (Qit\'a TN)' : "Qit'a TN — Pièces Auto"}
+                {lang === 'ar' ? 'تيكسيار (Texiar)' : 'Texiar — Pièces Auto'}
               </div>
-              <div className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3] font-mono" dir="ltr">
+              <div className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3] font-mono truncate max-w-[260px]" dir="ltr">
                 {targetUrl}
               </div>
             </div>
@@ -337,7 +352,7 @@ export const AdminNtfyStudio: React.FC<AdminNtfyStudioProps> = ({ lang }) => {
             <div className="p-4 rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.025] space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
-                  {lang === 'ar' ? 'خدمة تقصير الابط (Link Shortener)' : 'Raccourcisseur de lien'}
+                  {lang === 'ar' ? 'خدمة تقصير الرابط (Short Link)' : 'Raccourcisseur de lien'}
                 </h4>
                 <button
                   type="button"
@@ -350,13 +365,13 @@ export const AdminNtfyStudio: React.FC<AdminNtfyStudioProps> = ({ lang }) => {
 
               {shortenedKey && (
                 <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#E2E8F0] dark:border-white/[0.08]">
-                  <code dir="ltr" className="text-sm font-mono font-bold text-[#0F7B0F] dark:text-[#6CCB5F]">
-                    https://{shortenedKey}
+                  <code dir="ltr" className="text-xs font-mono font-bold text-[#0F7B0F] dark:text-[#6CCB5F] truncate">
+                    {shortenedKey}
                   </code>
                   <button
                     type="button"
-                    onClick={() => handleCopyText(`https://${shortenedKey}`, 'link')}
-                    className="h-8 px-3 inline-flex items-center gap-1 rounded-lg text-xs font-medium border border-[#D4DBE4] dark:border-white/[0.12]"
+                    onClick={() => handleCopyText(shortenedKey, 'link')}
+                    className="h-8 px-3 inline-flex items-center gap-1 rounded-lg text-xs font-medium border border-[#D4DBE4] dark:border-white/[0.12] shrink-0"
                   >
                     {copiedLink ? <Check className="w-3.5 h-3.5 text-[#0F7B0F]" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>

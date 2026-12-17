@@ -252,7 +252,7 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [openHiddenAdminGate]);
 
-  // Secret URL trigger (?gate=admin or #admin-gate)
+  // Secret URL trigger (?gate=admin or #admin-gate) and URL bar cleanup
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const hasGateParam =
@@ -260,6 +260,10 @@ export function App() {
 
     if (hasGateParam && !adminToken) {
       setShowAdminGate(true);
+    }
+
+    if (window.location.search || window.location.hash || window.location.pathname !== '/') {
+      window.history.replaceState(null, '', '/');
     }
   }, [adminToken]);
 
@@ -677,6 +681,13 @@ export function App() {
         lang={lang}
         isOpen={showPwaModal}
         onClose={handleCloseInstallModal}
+      />
+
+      <RulesModal
+        lang={lang}
+        t={t}
+        isOpen={showRulesModal}
+        onClose={() => setShowRulesModal(false)}
       />
 
       <AdminAuthGateModal
