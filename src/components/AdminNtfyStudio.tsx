@@ -87,10 +87,14 @@ export const AdminNtfyStudio: React.FC<AdminNtfyStudioProps> = ({ lang }) => {
       const res = await fetch('/api/short-links', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: targetUrl }),
+        body: JSON.stringify({ url: targetUrl, external: true }),
       });
       if (res.ok) {
-        const data = (await res.json()) as { path?: string };
+        const data = (await res.json()) as { shortUrl?: string; path?: string };
+        if (data.shortUrl) {
+          setShortenedKey(data.shortUrl);
+          return;
+        }
         if (data.path) {
           setShortenedKey(`${appOrigin}${data.path}`);
           return;

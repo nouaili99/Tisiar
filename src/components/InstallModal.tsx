@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   Check,
@@ -31,17 +31,43 @@ export const InstallModal: React.FC<InstallModalProps> = ({
   const [installedSuccess, setInstalledSuccess] = useState(false);
   const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [shortShareUrl, setShortShareUrl] = useState<string | null>(null);
+
+  const cleanAppUrl =
+    typeof window !== 'undefined' ? window.location.origin : '/';
+
+  useEffect(() => {
+    if (!isOpen || isInstalled || shortShareUrl) return;
+    if (typeof window === 'undefined' || !cleanAppUrl.includes('.run.app')) return;
+
+    let active = true;
+    fetch('/api/short-links', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: cleanAppUrl, external: true }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { shortUrl?: string } | null) => {
+        if (active && data?.shortUrl) {
+          setShortShareUrl(data.shortUrl);
+        }
+      })
+      .catch(() => {
+        // Ignore network errors and use cleanAppUrl
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, isInstalled, shortShareUrl, cleanAppUrl]);
 
   if (!isOpen || isInstalled) {
     return null;
   }
 
-  const cleanAppUrl =
-    typeof window !== 'undefined' ? window.location.origin : '/';
-
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(cleanAppUrl);
+      await navigator.clipboard.writeText(shortShareUrl || cleanAppUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {

@@ -25,6 +25,7 @@ let claimedPin: ClaimedPinRecord | null = null;
 const revokedTokens = new Set<string>();
 const failedAttempts = new Map<string, { count: number; lockedUntil: number }>();
 const shortLinks = new Map<string, string>();
+const externalShortCache = new Map<string, string>();
 let shortLinkCounter = 1;
 
 function hashPin(pin: string, saltHex: string): string {
@@ -339,27 +340,83 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  // Create ultra-short working redirect link (same-origin paths only)
-  app.post('/api/short-links', (req, res) => {
+  // Create ultra-short working redirect link (same-origin paths + cached external shortener)
+  app.post('/api/short-links', async (req, res) => {
     const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '/';
+    const wantExternal = Boolean(req.body?.external);
     let safePath = '/';
+    let fullUrlForExternal: string | null = null;
+
+    const reqProto = req.protocol === 'https' || req.get('x-forwarded-proto') === 'https' ? 'https' : 'http';
+    const reqHost = req.get('host') || `localhost:${PORT}`;
+    const originBase = `${reqProto}://${reqHost}`;
+
     try {
       if (rawUrl.startsWith('/') && !rawUrl.startsWith('//')) {
         safePath = rawUrl;
+        fullUrlForExternal = `${originBase}${safePath}`;
       } else if (!rawUrl.startsWith('//')) {
         const parsed = new URL(rawUrl);
-        safePath = `${parsed.pathname || '/'}${parsed.search || ''}${parsed.hash || ''}`;
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+          safePath = `${parsed.pathname || '/'}${parsed.search || ''}${parsed.hash || ''}`;
+          if (parsed.host === reqHost) {
+            fullUrlForExternal = parsed.toString();
+          }
+        }
       }
     } catch {
       safePath = '/';
     }
+
     if (!safePath.startsWith('/') || safePath.startsWith('//')) {
       safePath = '/';
     }
 
+    if (wantExternal && fullUrlForExternal && !fullUrlForExternal.includes('localhost') && !fullUrlForExternal.includes('127.0.0.1')) {
+      const cached = externalShortCache.get(fullUrlForExternal);
+      if (cached) {
+        res.json({ shortUrl: cached, path: safePath, provider: 'cache' });
+        return;
+      }
+
+      try {
+        const isGdRes = await fetch(
+          `https://is.gd/create.php?format=simple&url=${encodeURIComponent(fullUrlForExternal)}`,
+          { signal: AbortSignal.timeout(5000) }
+        );
+        if (isGdRes.ok) {
+          const text = (await isGdRes.text()).trim();
+          if (text.startsWith('https://is.gd/')) {
+            externalShortCache.set(fullUrlForExternal, text);
+            res.json({ shortUrl: text, path: safePath, provider: 'is.gd' });
+            return;
+          }
+        }
+      } catch {
+        // Fall through to tinyurl
+      }
+
+      try {
+        const tinyRes = await fetch(
+          `https://tinyurl.com/api-create.php?url=${encodeURIComponent(fullUrlForExternal)}`,
+          { signal: AbortSignal.timeout(5000) }
+        );
+        if (tinyRes.ok) {
+          const text = (await tinyRes.text()).trim();
+          if (text.startsWith('https://tinyurl.com/')) {
+            externalShortCache.set(fullUrlForExternal, text);
+            res.json({ shortUrl: text, path: safePath, provider: 'tinyurl' });
+            return;
+          }
+        }
+      } catch {
+        // Fall through to local /s/:code
+      }
+    }
+
     const code = (shortLinkCounter++).toString(36);
     shortLinks.set(code, safePath);
-    res.json({ code, path: `/s/${code}`, target: safePath });
+    res.json({ code, path: `/s/${code}`, target: safePath, shortUrl: `${originBase}/s/${code}` });
   });
 
   app.get('/s/:code', (req, res) => {
