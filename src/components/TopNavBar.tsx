@@ -50,7 +50,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
           onClick={() => handleNavClick('buyer')}
           className="flex items-center gap-2.5 sm:gap-3 text-start group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0067C0] dark:focus-visible:ring-[#4CC2FF] rounded-lg px-1 py-1 min-w-0 shrink"
         >
-          <QitaLogoMark className="w-8 h-8 sm:w-10 sm:h-10 shrink-0 drop-shadow-sm" />
+          <QitaLogoMark className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 drop-shadow-sm" />
           <div className="flex flex-col min-w-0">
             <span className="text-sm sm:text-base font-bold tracking-tight text-[#1B1B1B] dark:text-[#F5F5F5] leading-tight truncate">
               {t.brandName}

@@ -217,6 +217,13 @@ service cloud.firestore {
       && data.updatedAt is timestamp;
     }
 
+    function isValidBrandingSettings(data) {
+      return data.keys().hasAll(['activeIconId', 'updatedAt'])
+        && data.keys().hasOnly(['activeIconId', 'updatedAt'])
+        && data.activeIconId in ['gear', 'turbo', 'piston', 'crest']
+        && data.updatedAt is timestamp;
+    }
+
     match /test/connection {
       allow get: if true;
       allow list, write: if false;
@@ -342,12 +349,14 @@ service cloud.firestore {
     }
 
     match /platform_settings/{settingId} {
-      allow get: if settingId == 'monetization' && isAdmin();
+      allow get: if settingId == 'branding' || (settingId == 'monetization' && isAdmin());
       allow list: if false;
       allow create, update: if isAdmin()
-        && settingId == 'monetization'
-        && isValidMonetizationSettings(incoming())
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && (
+          (settingId == 'monetization' && isValidMonetizationSettings(incoming())) ||
+          (settingId == 'branding' && isValidBrandingSettings(incoming()))
+        );
       allow delete: if false;
     }
   }

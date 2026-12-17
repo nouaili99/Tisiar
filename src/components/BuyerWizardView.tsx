@@ -172,7 +172,7 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
       }
       setStep(2);
     } else if (step === 2) {
-      if (!partName.trim()) {
+      if (partName.trim().length < 2) {
         setErrorMsg(t.wizard.validationRequired);
         return;
       }
@@ -184,7 +184,7 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
     e.preventDefault();
     setErrorMsg(null);
     const digitsOnly = buyerPhone.replace(/\D/g, '');
-    if (!buyerName.trim() || !governorateId) {
+    if (buyerName.trim().length < 2 || !governorateId) {
       setErrorMsg(t.wizard.validationRequired);
       return;
     }

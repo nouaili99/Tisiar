@@ -429,8 +429,34 @@ async function startServer() {
 
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve(process.cwd(), 'dist');
+
+    app.get(['/manifest.json', '/manifest.webmanifest'], (_req, res, next) => {
+      const target = path.join(distDir, _req.path === '/manifest.webmanifest' ? 'manifest.webmanifest' : 'manifest.json');
+      if (fs.existsSync(target)) {
+        res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+        res.sendFile(target);
+        return;
+      }
+      next();
+    });
+
+    app.get('/sw.js', (_req, res, next) => {
+      const swPath = path.join(distDir, 'sw.js');
+      if (fs.existsSync(swPath)) {
+        res.setHeader('Cache-Control', 'no-cache');
+        res.sendFile(swPath);
+        return;
+      }
+      next();
+    });
+
     app.use(express.static(distDir));
-    app.use((_req, res) => {
+    app.use((req, res) => {
+      if (req.originalUrl.startsWith('/api/')) {
+        res.status(404).json({ error: 'API_ROUTE_NOT_FOUND' });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   } else {
@@ -496,7 +522,7 @@ async function startServer() {
   }
 
   httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`Qit'a TN server listening on http://0.0.0.0:${PORT}`);
+    console.log(`Texiar server listening on http://0.0.0.0:${PORT}`);
   });
 }
 

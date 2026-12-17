@@ -29,6 +29,7 @@ import {
   isFirebaseConfigured,
   isFirestoreUnavailable,
 } from '../lib/firebase';
+import { PlatformIconId, isValidPlatformIconId } from '../lib/brandIcon';
 import {
   AdCampaign,
   AdPlacement,
@@ -79,6 +80,7 @@ export interface MarketplaceSnapshot {
   quotes: PartQuote[];
   monetization: MonetizationConfig;
   adCampaigns: AdCampaign[];
+  activeIconId?: PlatformIconId;
 }
 
 export interface CreateMerchantInput {
@@ -201,21 +203,24 @@ export function saveMarketplaceSnapshot(snapshot: MarketplaceSnapshot): void {
 
 export function buildNewRequest(input: CreateRequestInput): PartRequest {
   const randomCode = Math.floor(4820 + Math.random() * 5000);
+  const safeYear = Math.min(2030, Math.max(1975, Math.round(Number(input.year) || 2020)));
+  const trimmedPart = input.partName.trim();
+  const trimmedBuyer = input.buyerName.trim();
   return {
     id: `req-${Date.now()}`,
     referenceCode: `QT-26-${randomCode}`,
     brandId: input.brandId,
-    model: input.model.trim(),
-    year: input.year,
+    model: input.model.trim() || 'Model',
+    year: safeYear,
     fuelType: input.fuelType,
     engineSpec: input.engineSpec.trim(),
-    partName: input.partName.trim(),
+    partName: trimmedPart.length >= 2 ? trimmedPart : `${trimmedPart}..`.slice(0, 2),
     description: input.description.trim(),
     vin: input.vin?.trim().toUpperCase() || undefined,
     photoUrl: input.photoUrl,
     preferredCondition: input.preferredCondition,
     governorateId: input.governorateId,
-    buyerName: input.buyerName.trim(),
+    buyerName: trimmedBuyer.length >= 2 ? trimmedBuyer : `${trimmedBuyer}..`.slice(0, 2),
     buyerRole: input.buyerRole,
     buyerPhone: input.buyerPhone.trim(),
     createdAt: new Date().toISOString(),
@@ -230,8 +235,8 @@ export function buildNewQuote(input: CreateQuoteInput): PartQuote {
     merchantId: input.merchantId,
     priceTnd: Math.max(1, Math.round(input.priceTnd)),
     condition: input.condition,
-    partBrand: input.partBrand.trim(),
-    warrantyDays: input.warrantyDays,
+    partBrand: input.partBrand.trim() || 'OEM',
+    warrantyDays: Math.min(3650, Math.max(0, Math.round(Number(input.warrantyDays) || 0))),
     deliveryOption: input.deliveryOption,
     deliveryFeeTnd: Math.max(0, Math.round(input.deliveryFeeTnd)),
     notesAr: input.notesAr.trim(),
@@ -244,18 +249,22 @@ export function buildNewQuote(input: CreateQuoteInput): PartQuote {
 export function buildNewMerchant(input: CreateMerchantInput): Merchant {
   const cleanDigits = input.whatsapp.replace(/\D/g, '');
   const formattedWa = cleanDigits.startsWith('216') ? cleanDigits : `216${cleanDigits}`;
+  const rawFiscal = input.matriculeFiscal.trim();
+  const safeFiscal = rawFiscal.length >= 5 ? rawFiscal : 'EN_COURS';
+  const safeDistrictAr = input.districtAr.trim().length >= 2 ? input.districtAr.trim() : input.governorateId;
+  const safeDistrictFr = (input.districtFr.trim().length >= 2 ? input.districtFr.trim() : safeDistrictAr);
   return {
     id: `m-${Date.now()}`,
     nameAr: input.nameAr.trim(),
-    nameFr: input.nameFr.trim() || input.nameAr.trim(),
+    nameFr: input.nameFr.trim().length >= 2 ? input.nameFr.trim() : input.nameAr.trim(),
     type: input.type,
     governorateId: input.governorateId,
-    districtAr: input.districtAr.trim(),
-    districtFr: input.districtFr.trim() || input.districtAr.trim(),
+    districtAr: safeDistrictAr,
+    districtFr: safeDistrictFr,
     specialties: input.specialties,
     phone: input.phone.trim(),
     whatsapp: formattedWa,
-    matriculeFiscal: input.matriculeFiscal.trim() || 'EN_COURS',
+    matriculeFiscal: safeFiscal,
     verificationStatus: input.verificationStatus,
     tier: input.tier,
     trustScore: 5.0,
@@ -268,18 +277,23 @@ export function buildNewMerchant(input: CreateMerchantInput): Merchant {
 export function buildNewMechanic(input: CreateMechanicInput): MechanicWorkshop {
   const cleanDigits = input.whatsapp.replace(/\D/g, '');
   const formattedWa = cleanDigits.startsWith('216') ? cleanDigits : `216${cleanDigits}`;
+  const rawFiscal = input.matriculeFiscal.trim();
+  const safeFiscal = rawFiscal.length >= 5 ? rawFiscal : 'EN_COURS';
+  const safeDistrictAr = input.districtAr.trim().length >= 2 ? input.districtAr.trim() : input.governorateId;
+  const safeDistrictFr = (input.districtFr.trim().length >= 2 ? input.districtFr.trim() : safeDistrictAr);
   return {
     id: `mech-${Date.now()}`,
     workshopNameAr: input.workshopNameAr.trim(),
-    workshopNameFr: input.workshopNameFr.trim() || input.workshopNameAr.trim(),
+    workshopNameFr:
+      input.workshopNameFr.trim().length >= 2 ? input.workshopNameFr.trim() : input.workshopNameAr.trim(),
     governorateId: input.governorateId,
-    districtAr: input.districtAr.trim(),
-    districtFr: input.districtFr.trim() || input.districtAr.trim(),
+    districtAr: safeDistrictAr,
+    districtFr: safeDistrictFr,
     specialtyBrands: input.specialtyBrands,
     services: input.services.length > 0 ? input.services : ['general_mechanics'],
     phone: input.phone.trim(),
     whatsapp: formattedWa,
-    matriculeFiscal: input.matriculeFiscal.trim() || 'EN_COURS',
+    matriculeFiscal: safeFiscal,
     hasDiagnosticTool: input.hasDiagnosticTool,
     emergencyRoadside: input.emergencyRoadside,
     verificationStatus: input.verificationStatus,
@@ -354,6 +368,7 @@ export async function fetchFirestoreSnapshot(
   let quotes: PartQuote[] | undefined;
   let adCampaigns: AdCampaign[] | undefined;
   let monetization: MonetizationConfig | undefined;
+  let activeIconId: PlatformIconId | undefined;
 
   try {
     const merchantsSnap = await getDocs(
@@ -572,7 +587,21 @@ export async function fetchFirestoreSnapshot(
     }
   }
 
-  return { merchants, mechanics, requests, quotes, adCampaigns, monetization };
+  try {
+    const brandingSnap = await getDoc(doc(db, 'platform_settings', 'branding'));
+    if (brandingSnap.exists()) {
+      const iconVal = brandingSnap.data()?.activeIconId;
+      if (isValidPlatformIconId(iconVal)) {
+        activeIconId = iconVal;
+      }
+    }
+  } catch (error) {
+    if (isFirestoreUnavailable(error)) {
+      console.warn('[Firestore Offline] platform_settings/branding unavailable, using local preference.');
+    }
+  }
+
+  return { merchants, mechanics, requests, quotes, adCampaigns, monetization, activeIconId };
 }
 
 export async function syncCreateMerchantToFirestore(m: Merchant): Promise<void> {
@@ -726,6 +755,11 @@ export async function syncAcceptQuoteToFirestore(
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
+    const code = (error as { code?: string })?.code;
+    if (code === 'not-found') {
+      console.warn(`[Firestore] Request ${requestId} exists only locally; skipping cloud update.`);
+      return;
+    }
     handleFirestoreOperationError(error, OperationType.UPDATE, path);
   }
 }
@@ -786,6 +820,10 @@ export async function syncTrackAdClickToFirestore(campaignId: string): Promise<v
       clicks: increment(1),
     });
   } catch (error) {
+    const code = (error as { code?: string })?.code;
+    if (code === 'not-found') {
+      return;
+    }
     handleFirestoreOperationError(error, OperationType.UPDATE, path);
   }
 }
@@ -798,6 +836,21 @@ export async function syncMonetizationToFirestore(
   try {
     await setDoc(doc(db, 'platform_settings', 'monetization'), {
       ...config,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreOperationError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function syncBrandingIconToFirestore(
+  activeIconId: PlatformIconId
+): Promise<void> {
+  if (!isFirebaseConfigured) return;
+  const path = 'platform_settings/branding';
+  try {
+    await setDoc(doc(db, 'platform_settings', 'branding'), {
+      activeIconId,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {

@@ -134,7 +134,7 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
     e.preventDefault();
     setRegError(null);
     const digits = regPhone.replace(/\D/g, '');
-    if (!workshopNameAr.trim() || digits.length < 8 || regServices.length === 0) {
+    if (workshopNameAr.trim().length < 2 || digits.length < 8 || regServices.length === 0) {
       setRegError(t.mechanics.validationError);
       return;
     }
@@ -188,8 +188,8 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
     const name = lang === 'ar' ? workshop.workshopNameAr : workshop.workshopNameFr;
     const msg =
       lang === 'ar'
-        ? `السلام عليكم ${name}، تواصلت معكم عبر منصة قطعة تونس (Qit'a TN) بخصوص خدمة ميكانيك / تركيب قطعة غيار.`
-        : `Bonjour ${name}, je vous contacte via Qit'a TN concernant un diagnostic ou le montage d'une pièce.`;
+        ? `السلام عليكم ${name}، تواصلت معكم عبر منصة تيكسيار (Texiar) بخصوص خدمة ميكانيك / تركيب قطعة غيار.`
+        : `Bonjour ${name}, je vous contacte via Texiar concernant un diagnostic ou le montage d'une pièce.`;
     return `https://wa.me/${cleanWa}?text=${encodeURIComponent(msg)}`;
   };
 

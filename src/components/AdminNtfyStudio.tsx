@@ -13,7 +13,9 @@ import {
   Zap,
 } from 'lucide-react';
 import { TranslationBundle } from '../i18n/translations';
+import { sanitizeHttpUrl } from '../services/marketplaceRepository';
 import { Language } from '../types/marketplace';
+import { TexiarLogoMark } from './BrandMark';
 
 interface AdminNtfyStudioProps {
   lang: Language;
@@ -50,8 +52,13 @@ export const AdminNtfyStudio: React.FC<AdminNtfyStudioProps> = ({ lang }) => {
     setSendSuccess(false);
     setSendError(null);
 
-    const cleanServer = ntfyServer.trim().replace(/\/+$/, '');
+    const safeServer = sanitizeHttpUrl(ntfyServer)?.replace(/\/+$/, '');
     const cleanTopic = ntfyTopic.trim();
+    if (!safeServer) {
+      setSendError(lang === 'ar' ? 'رابط خادم ntfy غير صالح' : 'URL du serveur ntfy invalide');
+      setIsSending(false);
+      return;
+    }
     if (!cleanTopic) {
       setSendError(lang === 'ar' ? 'يرجى إدخال اسم قناة ntfy صحيح' : 'Veuillez saisir un topic ntfy valide');
       setIsSending(false);
@@ -59,7 +66,7 @@ export const AdminNtfyStudio: React.FC<AdminNtfyStudioProps> = ({ lang }) => {
     }
 
     try {
-      const res = await fetch(`${cleanServer}/${encodeURIComponent(cleanTopic)}`, {
+      const res = await fetch(`${safeServer}/${encodeURIComponent(cleanTopic)}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'text/plain; charset=utf-8',
@@ -217,7 +224,7 @@ export const AdminNtfyStudio: React.FC<AdminNtfyStudioProps> = ({ lang }) => {
               </button>
 
               <a
-                href={`${ntfyServer}/${encodeURIComponent(ntfyTopic)}`}
+                href={`${sanitizeHttpUrl(ntfyServer)?.replace(/\/+$/, '') || 'https://ntfy.sh'}/${encodeURIComponent(ntfyTopic)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="h-10 px-4 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium border border-[#D4DBE4] dark:border-white/[0.12] hover:bg-black/[0.04]"
@@ -298,12 +305,13 @@ export const AdminNtfyStudio: React.FC<AdminNtfyStudioProps> = ({ lang }) => {
           {/* QR Card Preview */}
           <div className="lg:col-span-5 p-6 rounded-2xl bg-white dark:bg-[#1E1E1E] border border-[#E2E8F0] dark:border-white/[0.1] flex flex-col items-center text-center space-y-4 shadow-md">
             <div className="w-44 h-44 rounded-xl bg-white p-2.5 border border-[#E2E8F0] flex items-center justify-center shadow-xs">
-              <img src={qrCodeImageUrl} alt="Qit'a TN QR Code" className="w-full h-full object-contain" />
+              <img src={qrCodeImageUrl} alt="Texiar QR Code" className="w-full h-full object-contain" />
             </div>
 
             <div className="space-y-1 max-w-full px-2">
-              <div className="text-sm font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
-                {lang === 'ar' ? 'تيكسيار (Texiar)' : 'Texiar — Pièces Auto'}
+              <div className="inline-flex items-center justify-center gap-2 text-sm font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
+                <TexiarLogoMark className="w-6 h-6 shrink-0" />
+                <span>{lang === 'ar' ? 'تيكسيار (Texiar)' : 'Texiar — Pièces Auto'}</span>
               </div>
               <div className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3] font-mono truncate max-w-[260px]" dir="ltr">
                 {targetUrl}
@@ -312,7 +320,7 @@ export const AdminNtfyStudio: React.FC<AdminNtfyStudioProps> = ({ lang }) => {
 
             <a
               href={qrCodeImageUrl}
-              download="qita_tn_qr_code.png"
+              download="texiar_qr_code.png"
               target="_blank"
               rel="noopener noreferrer"
               className="h-10 px-5 inline-flex items-center gap-2 rounded-lg text-xs font-semibold bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] text-white dark:text-[#0B192C] transition-colors whitespace-nowrap"

@@ -1,5 +1,61 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="112" fill="#0067C0"/>
-  <path d="M256 132C187.5 132 132 187.5 132 256C132 324.5 187.5 380 256 380C284.8 380 311.2 370.2 332.3 353.8L372 393.4L393.4 372L353.8 332.3C370.2 311.2 380 284.8 380 256C380 187.5 324.5 132 256 132ZM256 340C209.6 340 172 302.4 172 256C172 209.6 209.6 172 256 172C302.4 172 340 209.6 340 256C340 302.4 302.4 340 256 340Z" fill="#FFFFFF"/>
-  <circle cx="256" cy="256" r="35" fill="#FFFFFF"/>
+  <defs>
+    <linearGradient id="bgSquircle" x1="56" y1="32" x2="456" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1A6FD4" />
+      <stop offset="0.52" stop-color="#0B4F9E" />
+      <stop offset="1" stop-color="#062246" />
+    </linearGradient>
+    <linearGradient id="glassBezel" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55" />
+      <stop offset="0.4" stop-color="#4CC2FF" stop-opacity="0.22" />
+      <stop offset="1" stop-color="#04152B" stop-opacity="0.7" />
+    </linearGradient>
+    <linearGradient id="gearBack" x1="180" y1="120" x2="400" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#E5E9F0" />
+      <stop offset="0.55" stop-color="#9CA6B4" />
+      <stop offset="1" stop-color="#4B5563" />
+    </linearGradient>
+    <linearGradient id="gearFront" x1="120" y1="110" x2="330" y2="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F8FAFC" />
+      <stop offset="0.48" stop-color="#CBD5E1" />
+      <stop offset="1" stop-color="#64748B" />
+    </linearGradient>
+    <linearGradient id="goldCore" x1="175" y1="205" x2="265" y2="310" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F6DF98" />
+      <stop offset="0.5" stop-color="#D4AF5A" />
+      <stop offset="1" stop-color="#9B7A2C" />
+    </linearGradient>
+    <radialGradient id="cyanGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(225 256) rotate(90) scale(110)">
+      <stop offset="0.45" stop-color="#4CC2FF" stop-opacity="0.95" />
+      <stop offset="1" stop-color="#0094FF" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Outer Fluent Squircle -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bgSquircle)" />
+  <rect x="16" y="16" width="480" height="480" rx="112" stroke="url(#glassBezel)" stroke-width="10" />
+  <rect x="40" y="40" width="432" height="432" rx="92" stroke="#4CC2FF" stroke-opacity="0.22" stroke-width="4" />
+
+  <!-- Secondary 3D Hub Cylinder -->
+  <ellipse cx="300" cy="256" rx="112" ry="120" fill="url(#gearBack)" stroke="#1E293B" stroke-opacity="0.35" stroke-width="4" />
+  <ellipse cx="292" cy="256" rx="84" ry="90" fill="#0B2D59" />
+  <ellipse cx="272" cy="256" rx="86" ry="92" fill="url(#cyanGlow)" />
+
+  <!-- Primary 3D Precision Gear -->
+  <g transform="translate(224 256)">
+    <path
+      d="M-18-136H18L24-106C35-103 45-99 54-93L78-112L103-87L84-63C90-54 94-44 97-33L127-27V9L97 15C94 26 90 36 84 45L103 69L78 94L54 75C45 81 35 85 24 88L18 118H-18L-24 88C-35 85-45 81-54 75L-78 94L-103 69L-84 45C-90 36-94 26-97 15L-127 9V-27L-97-33C-94-44-90-54-84-63L-103-87L-78-112L-54-93C-45-99-35-103-24-106L-18-136Z"
+      transform="translate(0 9)"
+      fill="url(#gearFront)"
+      stroke="#1E293B"
+      stroke-opacity="0.3"
+      stroke-width="3"
+    />
+    <circle cx="0" cy="0" r="78" fill="#0C2C54" />
+    <circle cx="0" cy="0" r="68" stroke="#4CC2FF" stroke-width="10" />
+    <circle cx="0" cy="0" r="52" fill="url(#gearFront)" />
+    <circle cx="0" cy="0" r="39" fill="none" stroke="url(#goldCore)" stroke-width="12" />
+    <circle cx="0" cy="0" r="26" fill="#091D38" />
+    <circle cx="0" cy="0" r="26" stroke="#E2E8F0" stroke-opacity="0.55" stroke-width="2" />
+  </g>
 </svg>

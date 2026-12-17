@@ -1,7 +1,8 @@
 import React from 'react';
-import { CheckSquare, FileText, ShieldCheck, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { TranslationBundle } from '../i18n/translations';
 import { Language } from '../types/marketplace';
+import { TexiarLogoMark } from './BrandMark';
 
 interface RulesModalProps {
   lang: Language;
@@ -37,9 +38,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({
       >
         <div className="flex items-start justify-between gap-4 border-b border-[#E2E8F0] dark:border-white/[0.08] pb-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#0067C0]/10 dark:bg-[#4CC2FF]/15 text-[#0067C0] dark:text-[#4CC2FF] flex items-center justify-center shrink-0">
-              <FileText className="w-5 h-5" />
-            </div>
+            <TexiarLogoMark className="w-11 h-11 shrink-0 drop-shadow-sm" />
             <div>
               <h2 className="text-lg font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
                 {t.rulesModal.title}

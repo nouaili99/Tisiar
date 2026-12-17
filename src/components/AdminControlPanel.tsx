@@ -41,7 +41,9 @@ import {
   PartRequest,
   VerificationStatus,
 } from '../types/marketplace';
+import { PlatformIconId } from '../lib/brandIcon';
 import { AdminCampaignsStudio } from './AdminCampaignsStudio';
+import { AdminIconStudio } from './AdminIconStudio';
 import { AdminNtfyStudio } from './AdminNtfyStudio';
 
 interface AdminControlPanelProps {
@@ -53,10 +55,12 @@ interface AdminControlPanelProps {
   quotes: PartQuote[];
   monetization: MonetizationConfig;
   adCampaigns: AdCampaign[];
+  activeIconId: PlatformIconId;
   adminEmail: string | null;
   isFirebaseAdmin: boolean;
   isPurgingCloud: boolean;
   cloudPurgeDone: boolean;
+  onSelectPlatformIcon: (iconId: PlatformIconId) => void;
   onConnectGoogleAdmin: () => void;
   onPurgeCloudSeedData: () => void;
   onCreateMerchant: (input: CreateMerchantInput) => void;
@@ -79,10 +83,12 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
   quotes,
   monetization,
   adCampaigns,
+  activeIconId,
   adminEmail,
   isFirebaseAdmin,
   isPurgingCloud,
   cloudPurgeDone,
+  onSelectPlatformIcon,
   onConnectGoogleAdmin,
   onPurgeCloudSeedData,
   onCreateMerchant,
@@ -229,7 +235,8 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
 
   const handleSubmitNewMerchant = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!mNameAr.trim() || !mPhone.trim()) return;
+    const digits = mPhone.replace(/\D/g, '');
+    if (mNameAr.trim().length < 2 || digits.length < 8) return;
     onCreateMerchant({
       nameAr: mNameAr.trim(),
       nameFr: mNameFr.trim() || mNameAr.trim(),
@@ -239,7 +246,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
       districtFr: mDistrict.trim() || getGovernorateLabel(mGovId, 'fr'),
       specialties: mSpecialties.length > 0 ? mSpecialties : ['peugeot', 'renault'],
       phone: mPhone.trim(),
-      whatsapp: mPhone.trim(),
+      whatsapp: digits.startsWith('216') ? digits : `216${digits}`,
       matriculeFiscal: mFiscal.trim() || 'EN_COURS',
       verificationStatus: 'verified',
       tier: mTier,
@@ -254,8 +261,8 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
 
   const handleSubmitNewMechanic = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!wNameAr.trim() || !wPhone.trim()) return;
     const digits = wPhone.replace(/\D/g, '');
+    if (wNameAr.trim().length < 2 || digits.length < 8) return;
     onCreateMechanic({
       workshopNameAr: wNameAr.trim(),
       workshopNameFr: wNameFr.trim() || wNameAr.trim(),
@@ -1435,6 +1442,14 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
           );
         })()}
       </section>
+
+      {/* Official 3D Platform Icon Selector Studio */}
+      <AdminIconStudio
+        lang={lang}
+        activeIconId={activeIconId}
+        isFirebaseAdmin={isFirebaseAdmin}
+        onSelectIcon={onSelectPlatformIcon}
+      />
 
       {/* Promotional Links, Ad Banners & Copy Studio */}
       <AdminCampaignsStudio

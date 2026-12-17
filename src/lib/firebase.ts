@@ -6,8 +6,11 @@ import {
   getDocFromServer,
   getFirestore,
   initializeFirestore,
+  setLogLevel,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+
+setLogLevel('silent');
 
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
@@ -16,7 +19,7 @@ try {
   firestoreDb = initializeFirestore(
     app,
     {
-      experimentalAutoDetectLongPolling: true,
+      experimentalForceLongPolling: true,
     },
     firebaseConfig.firestoreDatabaseId
   );
@@ -90,13 +93,14 @@ export function handleFirestoreError(
 export function isFirestoreUnavailable(error: unknown): boolean {
   if (!error) return false;
   const code = (error as { code?: string })?.code;
-  const msg = error instanceof Error ? error.message : String(error);
+  const msg = (error instanceof Error ? error.message : String(error)).toLowerCase();
   return (
     code === 'unavailable' ||
     code === 'deadline-exceeded' ||
     msg.includes('unavailable') ||
     msg.includes('the client is offline') ||
-    msg.includes('Could not reach Cloud Firestore backend') ||
+    msg.includes('could not reach cloud firestore backend') ||
+    msg.includes('failed to fetch') ||
     msg.includes('network')
   );
 }
@@ -116,6 +120,9 @@ export function handleFirestoreOperationError(
 }
 
 async function testConnection() {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return;
+  }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {

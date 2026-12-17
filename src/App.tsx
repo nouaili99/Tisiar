@@ -11,8 +11,14 @@ import { InstallModal } from './components/InstallModal';
 import { QuotesComparisonHub } from './components/QuotesComparisonHub';
 import { RulesModal } from './components/RulesModal';
 import { TopNavBar } from './components/TopNavBar';
+import { TexiarLogoMark } from './components/BrandMark';
 import { translations } from './i18n/translations';
 import { auth, googleProvider, isFirebaseConfigured } from './lib/firebase';
+import {
+  PlatformIconId,
+  getStoredPlatformIconId,
+  setStoredPlatformIconId,
+} from './lib/brandIcon';
 import {
   CreateMerchantInput,
   buildNewMechanic,
@@ -25,6 +31,7 @@ import {
   saveMarketplaceSnapshot,
   syncAcceptQuoteToFirestore,
   syncAdCampaignToFirestore,
+  syncBrandingIconToFirestore,
   syncCreateMechanicToFirestore,
   syncCreateMerchantToFirestore,
   syncMechanicStatusToFirestore,
@@ -105,6 +112,9 @@ export function App() {
   } | null>(null);
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [showPwaModal, setShowPwaModal] = useState(false);
+  const [activeIconId, setActiveIconId] = useState<PlatformIconId>(() =>
+    getStoredPlatformIconId()
+  );
 
   // Auto-prompt install modal on initial visit (unless already running in standalone app or dismissed)
   useEffect(() => {
@@ -230,6 +240,10 @@ export function App() {
         }
         if (remote.requests && remote.requests.length > 0) {
           setSelectedRequestId((curr) => curr || remote.requests![0].id);
+        }
+        if (remote.activeIconId) {
+          setActiveIconId(remote.activeIconId);
+          setStoredPlatformIconId(remote.activeIconId);
         }
       })
       .catch((err) => {
@@ -377,6 +391,14 @@ export function App() {
     }
   };
 
+  const handleSelectPlatformIcon = (iconId: PlatformIconId) => {
+    setActiveIconId(iconId);
+    setStoredPlatformIconId(iconId);
+    if (isFirebaseAdmin) {
+      void syncBrandingIconToFirestore(iconId).catch((err) => console.error(err));
+    }
+  };
+
   const handleAddAdCampaign = (campaign: AdCampaign) => {
     setSnapshot((prev) => ({
       ...prev,
@@ -459,7 +481,9 @@ export function App() {
       ...prev,
       mechanics: [created, ...prev.mechanics],
     }));
-    void syncCreateMechanicToFirestore(created).catch((err) => console.error(err));
+    if (created.verificationStatus === 'pending' || isFirebaseAdmin) {
+      void syncCreateMechanicToFirestore(created).catch((err) => console.error(err));
+    }
   };
 
   const handleUpdateMechanicVerification = (
@@ -641,10 +665,12 @@ export function App() {
             quotes={snapshot.quotes}
             monetization={snapshot.monetization}
             adCampaigns={snapshot.adCampaigns}
+            activeIconId={activeIconId}
             adminEmail={adminEmail}
             isFirebaseAdmin={isFirebaseAdmin}
             isPurgingCloud={isPurgingCloud}
             cloudPurgeDone={cloudPurgeDone}
+            onSelectPlatformIcon={handleSelectPlatformIcon}
             onConnectGoogleAdmin={handleConnectGoogleAdmin}
             onPurgeCloudSeedData={handlePurgeCloudSeedData}
             onCreateMerchant={handleCreateMerchant}
@@ -664,7 +690,10 @@ export function App() {
 
       <footer className="border-t border-[#E2E8F0] dark:border-white/[0.08] bg-white/60 dark:bg-[#1B1B1B]/60 backdrop-blur-md pb-20 md:pb-0">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#5C5C5C] dark:text-[#A3A3A3]">
-          <p>{t.footer.tagline}</p>
+          <div className="flex items-center gap-2.5 text-center sm:text-start">
+            <TexiarLogoMark className="w-7 h-7 shrink-0 drop-shadow-xs" />
+            <p>{t.footer.tagline}</p>
+          </div>
           <button
             type="button"
             onClick={handleFooterSecretTap}

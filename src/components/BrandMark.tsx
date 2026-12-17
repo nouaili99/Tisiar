@@ -1,55 +1,21 @@
 import React, { useState } from 'react';
 import { Cog } from 'lucide-react';
+import { useActivePlatformIcon } from '../lib/brandIcon';
 
-export const QitaLogoMark: React.FC<{ className?: string }> = ({ className = 'w-7 h-7' }) => (
-  <svg
-    viewBox="0 0 40 40"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    className={className}
-    aria-hidden="true"
-  >
-    <defs>
-      <linearGradient id="qitaLogoGrad" x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-        <stop stopColor="#0067C0" />
-        <stop offset="0.5" stopColor="#004D91" />
-        <stop offset="1" stopColor="#0B192C" />
-      </linearGradient>
-      <linearGradient id="qitaAccentGrad" x1="12" y1="12" x2="28" y2="28" gradientUnits="userSpaceOnUse">
-        <stop stopColor="#4CC2FF" />
-        <stop offset="1" stopColor="#0067C0" />
-      </linearGradient>
-    </defs>
-    {/* Rounded Squircle Container */}
-    <rect
-      x="2"
-      y="2"
-      width="36"
-      height="36"
-      rx="10"
-      fill="url(#qitaLogoGrad)"
-      stroke="rgba(255,255,255,0.18)"
-      strokeWidth="1.5"
+export const QitaLogoMark: React.FC<{ className?: string }> = ({ className = 'w-8 h-8' }) => {
+  const activeIcon = useActivePlatformIcon();
+  return (
+    <img
+      src={activeIcon.src}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      className={`object-contain select-none ${className}`}
     />
-    {/* Stylized Automotive Gear Outer Ring */}
-    <path
-      d="M20 9V11.5M20 28.5V31M9 20H11.5M28.5 20H31M12.2 12.2L14 14M26 26L27.8 27.8M12.2 27.8L14 26M26 14L27.8 12.2"
-      stroke="rgba(76,194,255,0.45)"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-    />
-    {/* Precision Steering Wheel / Reticle Ring */}
-    <circle cx="20" cy="20" r="8.5" stroke="url(#qitaAccentGrad)" strokeWidth="2.2" strokeDasharray="4 2" />
-    {/* Central Steering Pin / Tunisian Crescent-Star Vibe */}
-    <circle cx="20" cy="20" r="3.2" fill="#4CC2FF" />
-    <path
-      d="M20 15V17M23 20H21M17 20H19"
-      stroke="#0B192C"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-    />
-  </svg>
-);
+  );
+};
+
+export const TexiarLogoMark = QitaLogoMark;
 
 export const CarBrandGlyph: React.FC<{
   brandId: string;

@@ -769,7 +769,7 @@ export const QuotesComparisonHub: React.FC<QuotesComparisonHubProps> = ({
                 href={
                   contactDialog.mode === 'whatsapp'
                     ? `https://wa.me/${contactDialog.merchant.whatsapp}?text=${encodeURIComponent(
-                        `Bonjour / السلام عليكم — Qit'a TN (${activeRequest.referenceCode}) : ${activeRequest.partName} — ${formatTnd(contactDialog.quote.priceTnd, lang)}`
+                        `Bonjour / السلام عليكم — Texiar (${activeRequest.referenceCode}) : ${activeRequest.partName} — ${formatTnd(contactDialog.quote.priceTnd, lang)}`
                       )}`
                     : `tel:${contactDialog.merchant.phone.replace(/\s+/g, '')}`
                 }

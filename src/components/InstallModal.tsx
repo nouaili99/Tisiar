@@ -141,9 +141,7 @@ export const InstallModal: React.FC<InstallModalProps> = ({
         {/* Header matching RulesModal & AdminAuthGateModal */}
         <div className="flex items-start justify-between gap-3 border-b border-[#E2E8F0] dark:border-white/[0.08] pb-4">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-xl bg-[#0067C0]/10 dark:bg-[#4CC2FF]/15 border border-[#0067C0]/15 dark:border-[#4CC2FF]/20 flex items-center justify-center p-2 shrink-0">
-              <QitaLogoMark className="w-full h-full" />
-            </div>
+            <QitaLogoMark className="w-12 h-12 shrink-0 drop-shadow-md" />
             <div className="min-w-0">
               <h2
                 id="pwa-install-title"
