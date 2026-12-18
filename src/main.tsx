@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
+import { SettingsProvider } from './context/SettingsContext.tsx';
 import './index.css';
 
 // Ensure service worker is immediately active for instant native PWA installability
@@ -17,6 +18,8 @@ if (typeof window !== 'undefined') {
 
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
-    <App />
+    <SettingsProvider>
+      <App />
+    </SettingsProvider>
   </ErrorBoundary>
 );

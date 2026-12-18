@@ -5,17 +5,15 @@ import {
   CheckCircle2,
   Copy,
   CreditCard,
+  MessageCircle,
+  Send,
   ShieldCheck,
   Smartphone,
   Trash2,
   X,
 } from 'lucide-react';
-import {
-  ADMIN_ACCOUNT_NAME,
-  ADMIN_D17_PHONE,
-  ADMIN_EDINAR_CARD,
-  BillingPlanSpec,
-} from '../config/paymentConfig';
+import { BillingPlanSpec } from '../config/appConfig';
+import { getTelegramUrl, getWhatsAppUrl, useAppSettings } from '../context/SettingsContext';
 import { submitD17Payment } from '../services/billingService';
 import { Language } from '../types/marketplace';
 
@@ -38,6 +36,13 @@ export const D17PaymentModal: React.FC<D17PaymentModalProps> = ({
   onClose,
   onSubmitted,
 }) => {
+  const { settings } = useAppSettings();
+  const d17PhoneDisplay =
+    settings.admin_d17_phone || (lang === 'ar' ? 'يُضبط من إعدادات الإدارة' : 'À configurer (Admin)');
+  const edinarCardDisplay =
+    settings.admin_edinar_card || (lang === 'ar' ? 'يُضبط من إعدادات الإدارة' : 'À configurer (Admin)');
+  const accountNameDisplay = settings.admin_account_name || "Qit'a TN - Admin";
+
   const [referenceNumber, setReferenceNumber] = useState('');
   const [receiptUrl, setReceiptUrl] = useState<string | undefined>(undefined);
   const [copiedField, setCopiedField] = useState<'phone' | 'card' | 'amount' | null>(null);
@@ -165,9 +170,48 @@ export const D17PaymentModal: React.FC<D17PaymentModalProps> = ({
                   : 'Votre paiement a été enregistré et une alerte instantanée a été envoyée à l’Admin.'}
               </p>
             </div>
-            <button type="button" onClick={onClose} className="btn-primary h-10 px-6 text-xs">
-              {lang === 'ar' ? 'حسنًا' : 'Fermer'}
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              {(() => {
+                const msg = [
+                  "إشعار تحويل D17 جديد — قطعة تونس (Qit'a TN)",
+                  `التاجر: ${merchantName}`,
+                  `الباقة: ${plan.labelAr}`,
+                  `المبلغ: ${plan.amountTnd} د.ت`,
+                  `رقم العملية (Ref): ${referenceNumber.trim()}`,
+                ].join('\n');
+                return (
+                  <>
+                    <a
+                      href={getWhatsAppUrl(settings.whatsapp_number, msg)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="h-10 px-4 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 bg-gradient-to-b from-[#22C55E] to-[#15803D] hover:from-[#16A34A] hover:to-[#166534] text-white"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {lang === 'ar' ? 'أرسل التأكيد عبر واتساب' : 'Confirmer via WhatsApp'}
+                      </span>
+                    </a>
+                    <a
+                      href={getTelegramUrl(settings.telegram_handle, msg)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-crystal-soft h-10 px-4 rounded-xl text-xs inline-flex items-center gap-1.5"
+                    >
+                      <Send className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {lang === 'ar'
+                          ? `تليغرام ${settings.telegram_handle}`
+                          : `Telegram ${settings.telegram_handle}`}
+                      </span>
+                    </a>
+                  </>
+                );
+              })()}
+              <button type="button" onClick={onClose} className="btn-primary h-10 px-6 text-xs">
+                {lang === 'ar' ? 'حسنًا' : 'Fermer'}
+              </button>
+            </div>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -177,8 +221,8 @@ export const D17PaymentModal: React.FC<D17PaymentModalProps> = ({
                 <ShieldCheck className="w-4 h-4 shrink-0" />
                 <span>
                   {lang === 'ar'
-                    ? `حساب الاستقبال الرسمي: ${ADMIN_ACCOUNT_NAME}`
-                    : `Compte officiel : ${ADMIN_ACCOUNT_NAME}`}
+                    ? `حساب الاستقبال الرسمي: ${accountNameDisplay}`
+                    : `Compte officiel : ${accountNameDisplay}`}
                 </span>
               </div>
 
@@ -191,14 +235,15 @@ export const D17PaymentModal: React.FC<D17PaymentModalProps> = ({
                         {lang === 'ar' ? 'رقم هاتف D17' : 'Téléphone D17'}
                       </div>
                       <div dir="ltr" className="text-xs sm:text-sm font-mono-tabular font-bold text-[#1B1B1B] dark:text-[#F5F5F5] truncate">
-                        {ADMIN_D17_PHONE}
+                        {d17PhoneDisplay}
                       </div>
                     </div>
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleCopy('phone', ADMIN_D17_PHONE)}
-                    className="btn-secondary !min-h-[30px] !px-2.5 !py-1 !rounded-lg text-[11px] shrink-0"
+                    disabled={!settings.admin_d17_phone}
+                    onClick={() => handleCopy('phone', settings.admin_d17_phone)}
+                    className="btn-secondary !min-h-[30px] !px-2.5 !py-1 !rounded-lg text-[11px] shrink-0 disabled:opacity-50"
                   >
                     {copiedField === 'phone' ? <Check className="w-3.5 h-3.5 text-[#0F7B0F]" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copiedField === 'phone' ? (lang === 'ar' ? 'تم' : 'OK') : lang === 'ar' ? 'نسخ' : 'Copier'}</span>
@@ -213,14 +258,15 @@ export const D17PaymentModal: React.FC<D17PaymentModalProps> = ({
                         {lang === 'ar' ? 'رقم بطاقة e-Dinar' : 'Carte e-Dinar'}
                       </div>
                       <div dir="ltr" className="text-xs sm:text-sm font-mono-tabular font-bold text-[#1B1B1B] dark:text-[#F5F5F5] truncate">
-                        {ADMIN_EDINAR_CARD}
+                        {edinarCardDisplay}
                       </div>
                     </div>
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleCopy('card', ADMIN_EDINAR_CARD)}
-                    className="btn-secondary !min-h-[30px] !px-2.5 !py-1 !rounded-lg text-[11px] shrink-0"
+                    disabled={!settings.admin_edinar_card}
+                    onClick={() => handleCopy('card', settings.admin_edinar_card)}
+                    className="btn-secondary !min-h-[30px] !px-2.5 !py-1 !rounded-lg text-[11px] shrink-0 disabled:opacity-50"
                   >
                     {copiedField === 'card' ? <Check className="w-3.5 h-3.5 text-[#0F7B0F]" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copiedField === 'card' ? (lang === 'ar' ? 'تم' : 'OK') : lang === 'ar' ? 'نسخ' : 'Copier'}</span>

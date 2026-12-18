@@ -5,6 +5,7 @@ import path from 'node:path';
 import dotenv from 'dotenv';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
+import { GoogleGenAI } from '@google/genai';
 
 dotenv.config();
 
@@ -492,6 +493,135 @@ async function startServer() {
           status: ntfyRes.status,
           error: responseText || ntfyRes.statusText,
         });
+      }
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  });
+
+  // Server-side AI FAQ Assistant for Qit'a TN Outreach (uses gemini-helium via Interactions API)
+  const geminiApiKey = process.env.GEMINI_API_KEY?.trim();
+  const aiClient = geminiApiKey
+    ? new GoogleGenAI({
+        apiKey: geminiApiKey,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      })
+    : null;
+
+  app.post('/api/outreach-ai', async (req, res) => {
+    const question =
+      typeof req.body?.question === 'string' ? req.body.question.trim().slice(0, 1200) : '';
+    const systemPrompt =
+      typeof req.body?.systemPrompt === 'string'
+        ? req.body.systemPrompt.trim().slice(0, 4000)
+        : "You are the official AI assistant for Qit'a TN (قطعة تونس), speaking friendly Tunisian Arabic and French. Help auto parts & ferraille merchants register for the 2-month free trial, explain how D17 payments and safe Escrow work, and always guide them to register on the platform or contact @Katounsi on Telegram.";
+
+    if (!question) {
+      res.status(400).json({ ok: false, error: 'QUESTION_REQUIRED' });
+      return;
+    }
+
+    if (!aiClient) {
+      res.json({ ok: false, fallback: true, reason: 'GEMINI_NOT_CONFIGURED' });
+      return;
+    }
+
+    try {
+      const interaction = await aiClient.interactions.create({
+        model: 'gemini-helium',
+        system_instruction: systemPrompt,
+        input: question,
+        store: false,
+      });
+      const reply = interaction.output_text?.trim();
+      if (!reply) {
+        res.json({ ok: false, fallback: true, reason: 'EMPTY_REPLY' });
+        return;
+      }
+      res.json({ ok: true, reply, model: 'gemini-helium' });
+    } catch (err) {
+      res.json({
+        ok: false,
+        fallback: true,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  });
+
+  // SSRF-safe server-side relay for Make / Zapier / n8n / WhatsApp outreach webhooks
+  function isSafeHttpsWebhookUrl(rawUrl: string): { safe: boolean; parsed?: URL; reason?: string } {
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      return { safe: false, reason: 'INVALID_URL' };
+    }
+    if (parsed.protocol !== 'https:') {
+      return { safe: false, reason: 'HTTPS_REQUIRED' };
+    }
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    if (
+      host === 'localhost' ||
+      host === '::1' ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal') ||
+      host.startsWith('127.') ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      host.startsWith('169.254.') ||
+      host.startsWith('0.') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+      /^(fc|fd|fe80)/i.test(host)
+    ) {
+      return { safe: false, reason: 'PRIVATE_HOST_BLOCKED' };
+    }
+    return { safe: true, parsed };
+  }
+
+  app.post('/api/outreach-webhook', async (req, res) => {
+    const rawWebhookUrl =
+      typeof req.body?.webhookUrl === 'string' ? req.body.webhookUrl.trim() : '';
+    const recipients = Array.isArray(req.body?.recipients) ? req.body.recipients.slice(0, 200) : [];
+
+    if (!rawWebhookUrl) {
+      res.status(400).json({ ok: false, error: 'WEBHOOK_URL_REQUIRED' });
+      return;
+    }
+
+    const check = isSafeHttpsWebhookUrl(rawWebhookUrl);
+    if (!check.safe || !check.parsed) {
+      res.status(400).json({ ok: false, error: check.reason || 'UNSAFE_WEBHOOK_URL' });
+      return;
+    }
+
+    if (recipients.length === 0) {
+      res.status(400).json({ ok: false, error: 'RECIPIENTS_REQUIRED' });
+      return;
+    }
+
+    try {
+      const hookRes = await fetch(check.parsed.toString(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          platform: "Qit'a TN",
+          telegram: 'https://t.me/Katounsi',
+          count: recipients.length,
+          sentAt: new Date().toISOString(),
+          recipients,
+        }),
+        redirect: 'manual',
+        signal: AbortSignal.timeout(8000),
+      });
+
+      if (hookRes.ok || (hookRes.status >= 300 && hookRes.status < 400)) {
+        res.json({ ok: true, status: hookRes.status, count: recipients.length });
+      } else {
+        const text = await hookRes.text().catch(() => '');
+        res.status(502).json({ ok: false, status: hookRes.status, error: text.slice(0, 300) });
       }
     } catch (err) {
       res.status(502).json({

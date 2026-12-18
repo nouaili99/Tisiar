@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   Bell,
+  Bot,
   Building2,
   CalendarClock,
   CheckCircle2,
@@ -19,6 +20,7 @@ import {
   Phone,
   Plus,
   Search,
+  Settings,
   ShieldAlert,
   ShieldCheck,
   ShieldOff,
@@ -59,11 +61,17 @@ import { AdminCampaignsStudio } from './AdminCampaignsStudio';
 import { AdminIconStudio } from './AdminIconStudio';
 import { AdminNtfyStudio } from './AdminNtfyStudio';
 import { AdminEscrowTab, AdminSubscriptionsTab } from './AdminFinancialTabs';
+import { AdminOutreachTab } from './AdminOutreachTab';
+import { AdminPlatformSettingsTab } from './AdminPlatformSettingsTab';
 import {
   BillingSnapshot,
   getBillingSnapshot,
   subscribeBilling,
 } from '../services/billingService';
+import {
+  getOutreachSnapshot,
+  subscribeOutreach,
+} from '../services/outreachService';
 
 interface AdminControlPanelProps {
   lang: Language;
@@ -138,6 +146,8 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
     | 'mechanics'
     | 'billing_d17'
     | 'escrow_sales'
+    | 'outreach_ai'
+    | 'platform_settings'
     | 'kpis'
     | 'campaigns'
     | 'ntfy'
@@ -146,6 +156,16 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
   >('ferraille');
   const [billingSnap, setBillingSnap] = useState<BillingSnapshot>(() => getBillingSnapshot());
   useEffect(() => subscribeBilling(setBillingSnap), []);
+  const [outreachNewCount, setOutreachNewCount] = useState<number>(
+    () => getOutreachSnapshot().prospects.filter((p) => p.status === 'new').length
+  );
+  useEffect(
+    () =>
+      subscribeOutreach((snap) =>
+        setOutreachNewCount(snap.prospects.filter((p) => p.status === 'new').length)
+      ),
+    []
+  );
   const pendingD17Count = billingSnap.payments.filter((p) => p.status === 'pending').length;
   const escrowActiveCount = billingSnap.escrowOrders.filter(
     (o) => o.status !== 'completed_released' && o.status !== 'refunded'
@@ -587,6 +607,18 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
             label: lang === 'ar' ? 'الوساطة والعمولات' : 'Escrow & Commissions',
             icon: ShieldCheck,
             count: escrowActiveCount > 0 ? escrowActiveCount : null,
+          },
+          {
+            id: 'outreach_ai',
+            label: lang === 'ar' ? 'الاستقطاب الآلي والذكاء الاصطناعي' : 'Outreach & IA',
+            icon: Bot,
+            count: outreachNewCount > 0 ? outreachNewCount : null,
+          },
+          {
+            id: 'platform_settings',
+            label: lang === 'ar' ? 'إعدادات المنصة والاتصال' : 'Paramètres',
+            icon: Settings,
+            count: null,
           },
           {
             id: 'monetization',
@@ -1925,6 +1957,16 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
       {/* Tab B: Safe Sales Escrow & Commissions */}
       {(adminTab === 'all' || adminTab === 'escrow_sales') && (
         <AdminEscrowTab lang={lang} />
+      )}
+
+      {/* Tab C: Auto-Outreach & AI Bot */}
+      {(adminTab === 'all' || adminTab === 'outreach_ai') && (
+        <AdminOutreachTab lang={lang} />
+      )}
+
+      {/* Platform Settings Tab */}
+      {(adminTab === 'all' || adminTab === 'platform_settings') && (
+        <AdminPlatformSettingsTab lang={lang} />
       )}
 
       {/* Merchant Compliance Dossier Drawer */}

@@ -13,7 +13,8 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { ESCROW_FEE_PERCENT, getBillingPlanById } from '../config/paymentConfig';
+import { getBillingPlanById } from '../config/paymentConfig';
+import { useAppSettings } from '../context/SettingsContext';
 import {
   BillingSnapshot,
   EscrowOrderRecord,
@@ -456,6 +457,7 @@ export const AdminEscrowTab: React.FC<AdminEscrowTabProps> = ({ lang }) => {
     };
   }, [orders]);
 
+  const { settings: liveSettings } = useAppSettings();
   return (
     <div className="space-y-6">
       {/* Commission Summary Strip */}
@@ -463,8 +465,8 @@ export const AdminEscrowTab: React.FC<AdminEscrowTabProps> = ({ lang }) => {
         <div className="fluent-card rounded-xl p-5 space-y-1">
           <div className="text-xs text-[#6B7280] dark:text-[#9CA3AF]">
             {lang === 'ar'
-              ? `إجمالي العمولات المحققة (${ESCROW_FEE_PERCENT}%)`
-              : `Commissions gagnées (${ESCROW_FEE_PERCENT}%)`}
+              ? `إجمالي العمولات المحققة (${liveSettings.escrow_fee_percent}%)`
+              : `Commissions gagnées (${liveSettings.escrow_fee_percent}%)`}
           </div>
           <div className="text-2xl font-bold font-mono-tabular text-[#0F7B0F] dark:text-[#6CCB5F] flex items-center gap-2">
             <Coins className="w-5 h-5" />

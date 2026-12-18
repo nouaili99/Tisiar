@@ -1,7 +1,5 @@
-import {
-  calculateEscrowBreakdown,
-  getBillingPlanById,
-} from '../config/paymentConfig';
+import { getBillingPlanById } from '../config/paymentConfig';
+import { computeEscrowBreakdown } from '../context/SettingsContext';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { notifyAdminD17Payment } from './ntfyService';
 
@@ -428,7 +426,7 @@ export async function createEscrowOrder(input: CreateEscrowOrderInput): Promise<
   order: EscrowOrderRecord;
   alertSent: boolean;
 }> {
-  const breakdown = calculateEscrowBreakdown(input.partPriceTnd);
+  const breakdown = computeEscrowBreakdown(input.partPriceTnd);
   const nowIso = new Date().toISOString();
 
   const order: EscrowOrderRecord = {

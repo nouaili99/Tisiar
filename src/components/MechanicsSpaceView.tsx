@@ -10,6 +10,7 @@ import {
   Phone,
   Plus,
   Search,
+  Send,
   ShieldAlert,
   ShieldCheck,
   Siren,
@@ -17,6 +18,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
+import { getTelegramUrl, getWhatsAppUrl, useAppSettings } from '../context/SettingsContext';
 import {
   CAR_BRANDS,
   TUNISIA_GOVERNORATES,
@@ -57,6 +59,7 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
   onRegisterMechanic,
   onOrderPartAsMechanic,
 }) => {
+  const { settings: liveSettings } = useAppSettings();
   const [searchQuery, setSearchQuery] = useState('');
   const [govFilter, setGovFilter] = useState('all');
   const [brandFilter, setBrandFilter] = useState('all');
@@ -238,13 +241,43 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
         <div className="fluent-card rounded-xl p-4 sm:p-5 border border-[#0F7B0F]/30 bg-[#0F7B0F]/[0.06] dark:bg-[#6CCB5F]/[0.08] flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
             <CheckCircle2 className="w-5 h-5 text-[#0F7B0F] dark:text-[#6CCB5F] shrink-0 mt-0.5" />
-            <div>
+            <div className="space-y-2">
               <h2 className="text-sm font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
                 {t.mechanics.pendingNoticeTitle}
               </h2>
-              <p className="text-xs sm:text-sm text-[#3F3F46] dark:text-[#D4D4D8] mt-1">
+              <p className="text-xs sm:text-sm text-[#3F3F46] dark:text-[#D4D4D8]">
                 {t.mechanics.pendingNoticeDesc}
               </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={getWhatsAppUrl(
+                    liveSettings.whatsapp_number,
+                    'مرحباً فريق قطعة تونس، قمت بتسجيل ورشة ميكانيك جديدة على المنصة وأرغب في تأكيد التوثيق.'
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="h-8 px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 bg-gradient-to-b from-[#22C55E] to-[#15803D] hover:from-[#16A34A] hover:to-[#166534] text-white"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{lang === 'ar' ? 'تأكيد عبر واتساب' : 'WhatsApp'}</span>
+                </a>
+                <a
+                  href={getTelegramUrl(
+                    liveSettings.telegram_handle,
+                    `مرحباً فريق قطعة تونس (${liveSettings.telegram_handle})، قمت بتسجيل ورشة ميكانيك جديدة على المنصة وأرغب في تأكيد التوثيق.`
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-crystal-soft !min-h-[32px] h-8 !px-3 rounded-lg text-xs inline-flex items-center gap-1.5"
+                >
+                  <Send className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {lang === 'ar'
+                      ? `تليغرام ${liveSettings.telegram_handle}`
+                      : `Telegram ${liveSettings.telegram_handle}`}
+                  </span>
+                </a>
+              </div>
             </div>
           </div>
           <button

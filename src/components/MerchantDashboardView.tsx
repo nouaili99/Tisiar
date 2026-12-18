@@ -11,6 +11,7 @@ import {
   CreditCard,
   ImagePlus,
   MapPin,
+  MessageCircle,
   Search,
   Send,
   ShieldCheck,
@@ -42,6 +43,7 @@ import {
 } from '../types/marketplace';
 import { PartImage } from './BrandMark';
 import { MerchantBillingTab } from './MerchantBillingTab';
+import { getTelegramUrl, getWhatsAppUrl, useAppSettings } from '../context/SettingsContext';
 
 interface MerchantDashboardViewProps {
   lang: Language;
@@ -68,6 +70,7 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
   onCreateQuote,
   onInspectInQuotesHub,
 }) => {
+  const { settings: liveSettings } = useAppSettings();
   const [brandFilter, setBrandFilter] = useState<string>('all');
   const [govFilter, setGovFilter] = useState<string>('all');
   const [quoteStatusFilter, setQuoteStatusFilter] = useState<'all' | 'pending' | 'quoted'>('all');
@@ -84,7 +87,11 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
   const [deliveryFeeTnd, setDeliveryFeeTnd] = useState('0');
   const [notes, setNotes] = useState('');
   const [stockPhotoUrl, setStockPhotoUrl] = useState<string | undefined>(undefined);
-  const [quoteToast, setQuoteToast] = useState<{ requestId: string; message: string } | null>(null);
+  const [quoteToast, setQuoteToast] = useState<{
+    requestId: string;
+    message: string;
+    shareText?: string;
+  } | null>(null);
 
   const stockFileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -177,11 +184,19 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
     });
 
     const targetReqId = drawerRequest.id;
+    const shareText = [
+      'عرض سعر جديد من تاجر — قطعة تونس (Qit\'a TN)',
+      `المتجر: ${activeMerchant.nameAr}`,
+      `القطعة: ${drawerRequest.partName}`,
+      `السعر المقترح: ${numericPrice} د.ت`,
+      `الضمان: ${warrantyDays} يوم`,
+      `المرجع: ${drawerRequest.referenceCode}`,
+    ].join('\n');
     setDrawerRequest(null);
-    setQuoteToast({ requestId: targetReqId, message: t.merchant.quoteSuccessToast });
+    setQuoteToast({ requestId: targetReqId, message: t.merchant.quoteSuccessToast, shareText });
     setTimeout(() => {
       setQuoteToast((prev) => (prev?.requestId === targetReqId ? null : prev));
-    }, 6000);
+    }, 8000);
   };
 
   const isVerified = activeMerchant?.verificationStatus === 'verified';
@@ -412,13 +427,33 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
             <CheckCircle2 className="w-5 h-5 shrink-0" />
             <span>{quoteToast.message}</span>
           </div>
-          <button
-            type="button"
-            onClick={() => onInspectInQuotesHub(quoteToast.requestId)}
-            className="btn-primary !min-h-[36px] h-9 !px-4 !rounded-lg text-xs shrink-0"
-          >
-            {t.wizard.viewQuotesBtn}
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <a
+              href={getWhatsAppUrl(liveSettings.whatsapp_number, quoteToast.shareText)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="h-9 px-3.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 bg-gradient-to-b from-[#22C55E] to-[#15803D] hover:from-[#16A34A] hover:to-[#166534] text-white"
+            >
+              <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>{lang === 'ar' ? 'واتساب' : 'WhatsApp'}</span>
+            </a>
+            <a
+              href={getTelegramUrl(liveSettings.telegram_handle, quoteToast.shareText)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-crystal-soft !min-h-[36px] h-9 !px-3.5 !rounded-lg text-xs inline-flex items-center gap-1.5"
+            >
+              <Send className="w-3.5 h-3.5 shrink-0" />
+              <span dir="ltr">{liveSettings.telegram_handle}</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => onInspectInQuotesHub(quoteToast.requestId)}
+              className="btn-primary !min-h-[36px] h-9 !px-4 !rounded-lg text-xs shrink-0"
+            >
+              {t.wizard.viewQuotesBtn}
+            </button>
+          </div>
         </div>
       )}
 

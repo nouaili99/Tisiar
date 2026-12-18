@@ -5,6 +5,7 @@ import {
   Clock,
   Globe,
   Inbox,
+  MessageCircle,
   Moon,
   Plus,
   Smartphone,
@@ -13,6 +14,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
+import { getWhatsAppUrl, useAppSettings } from '../context/SettingsContext';
 import { AppTab, Language, ThemeMode } from '../types/marketplace';
 import { TranslationBundle } from '../i18n/translations';
 import { QitaLogoMark } from './BrandMark';
@@ -55,6 +57,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
     getStoredAppNotifications()
   );
   const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const { settings } = useAppSettings();
   const [devicePerm, setDevicePerm] = useState<NotificationPermission>(() =>
     getDeviceNotificationPermission()
   );
@@ -183,6 +186,22 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
 
         {/* Zone 3: Quiet Utility Icons + Primary Action CTA */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <a
+            href={getWhatsAppUrl(
+              settings.whatsapp_number,
+              lang === 'ar'
+                ? "السلام عليكم، أتواصل معكم عبر منصة قطعة تونس (Qit'a TN)."
+                : "Bonjour, je vous contacte via Qit'a TN."
+            )}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={lang === 'ar' ? 'تواصل عبر واتساب' : 'Contacter via WhatsApp'}
+            title={lang === 'ar' ? 'واتساب الرسمي' : 'WhatsApp officiel'}
+            className="hidden sm:inline-flex btn-icon-ghost text-[#16A34A] dark:text-[#4ADE80] hover:bg-[#16A34A]/12"
+          >
+            <MessageCircle className="w-[18px] h-[18px]" />
+          </a>
+
           {/* In-App Notification Center Trigger & Dropdown */}
           <div className="relative" ref={notifDropdownRef}>
             <button

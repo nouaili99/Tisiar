@@ -11,8 +11,10 @@ import { OfflineIndicator } from './components/PWAInstallControl';
 import { InstallModal } from './components/InstallModal';
 import { QuotesComparisonHub } from './components/QuotesComparisonHub';
 import { RulesModal } from './components/RulesModal';
+import { TelegramBridgeButton } from './components/TelegramBridgeButton';
 import { TopNavBar } from './components/TopNavBar';
 import { TexiarLogoMark } from './components/BrandMark';
+import { getTelegramUrl, getWhatsAppUrl, useAppSettings } from './context/SettingsContext';
 import { translations } from './i18n/translations';
 import { auth, googleProvider, isFirebaseConfigured } from './lib/firebase';
 import { AppNotification } from './lib/nativeNotifications';
@@ -77,6 +79,7 @@ const LANG_STORAGE_KEY = 'qita_tn_lang';
 const ADMIN_EMAIL = 'nouailikamel99@gmail.com';
 
 export function App() {
+  const { settings: liveSettings } = useAppSettings();
   const [lang, setLang] = useState<Language>(() => {
     try {
       const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
@@ -778,7 +781,26 @@ export function App() {
             <TexiarLogoMark className="w-7 h-7 shrink-0 drop-shadow-xs" />
             <p>{t.footer.tagline}</p>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+            <a
+              href={getWhatsAppUrl(liveSettings.whatsapp_number)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-[#16A34A] dark:text-[#4ADE80] hover:underline transition-colors whitespace-nowrap"
+            >
+              WhatsApp
+            </a>
+            <span aria-hidden="true" className="text-[#CBD5E1] dark:text-white/20">·</span>
+            <a
+              href={getTelegramUrl(liveSettings.telegram_handle)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[#0284C7] dark:text-[#7DD3FC] hover:underline transition-colors whitespace-nowrap"
+              dir="ltr"
+            >
+              Telegram {liveSettings.telegram_handle}
+            </a>
+            <span aria-hidden="true" className="text-[#CBD5E1] dark:text-white/20">·</span>
             <button
               type="button"
               onClick={() => setShowRulesModal(true)}
@@ -805,6 +827,7 @@ export function App() {
         onSelectTab={handleSelectTab}
         onStartNewRequest={handleStartNewRequest}
       />
+      <TelegramBridgeButton lang={lang} />
       <OfflineIndicator lang={lang} />
       <InstallModal
         lang={lang}

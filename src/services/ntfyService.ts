@@ -1,4 +1,5 @@
-import { NTFY_SERVER_URL, NTFY_TOPIC } from '../config/paymentConfig';
+import { NTFY_SERVER_URL, NTFY_TOPIC } from '../config/appConfig';
+import { getStoredSettings } from '../context/SettingsContext';
 import { showDeviceNotification } from '../lib/nativeNotifications';
 import { getStoredNtfyConfig } from '../lib/ntfy';
 
@@ -10,6 +11,7 @@ export interface D17PaymentAlertPayload {
   amountTnd: number;
   referenceNumber: string;
   planOrOrderId: string;
+  topicOverride?: string;
 }
 
 const ALERT_TYPE_LABELS_AR: Record<D17AlertType, string> = {
@@ -18,20 +20,26 @@ const ALERT_TYPE_LABELS_AR: Record<D17AlertType, string> = {
   escrow: 'طلب شراء مضمون (Escrow D17)',
 };
 
-function resolveActiveNtfyTarget(): { serverUrl: string; topic: string } {
-  // Prefer dedicated D17 topic unless user kept placeholder and configured another active topic
+function resolveActiveNtfyTarget(topicOverride?: string): { serverUrl: string; topic: string } {
   const stored = getStoredNtfyConfig();
-  const isPlaceholder = NTFY_TOPIC.includes('CHANGE_ME');
-  if (isPlaceholder && stored?.enabled && stored.topic && !stored.topic.includes('CHANGE_ME')) {
-    return {
-      serverUrl: (stored.serverUrl || NTFY_SERVER_URL).replace(/\/+$/, ''),
-      topic: stored.topic.trim(),
-    };
+  const liveSettings = getStoredSettings();
+  const serverUrl = (stored?.serverUrl || NTFY_SERVER_URL).replace(/\/+$/, '');
+
+  const override = topicOverride?.trim();
+  if (override) {
+    return { serverUrl, topic: override };
   }
-  return {
-    serverUrl: NTFY_SERVER_URL.replace(/\/+$/, ''),
-    topic: NTFY_TOPIC.trim(),
-  };
+
+  const liveTopic = liveSettings.ntfy_topic?.trim();
+  if (liveTopic && !liveTopic.includes('CHANGE_ME')) {
+    return { serverUrl, topic: liveTopic };
+  }
+
+  if (stored?.enabled && stored.topic && !stored.topic.includes('CHANGE_ME')) {
+    return { serverUrl, topic: stored.topic.trim() };
+  }
+
+  return { serverUrl, topic: NTFY_TOPIC.trim() };
 }
 
 /**
@@ -63,7 +71,7 @@ export async function notifyAdminD17Payment(
     // Never block payment flow
   }
 
-  const { serverUrl, topic } = resolveActiveNtfyTarget();
+  const { serverUrl, topic } = resolveActiveNtfyTarget(payload.topicOverride);
 
   // Attempt 1: Server-side /api/notify proxy (reliable UTF-8 Arabic & avoids browser CORS blocks)
   try {
@@ -110,7 +118,7 @@ export async function notifyAdminD17Payment(
   }
 }
 
-export async function sendTestD17NtfyAlert(): Promise<{
+export async function sendTestD17NtfyAlert(topicOverride?: string): Promise<{
   ok: boolean;
   via?: 'proxy' | 'direct';
   error?: string;
@@ -121,5 +129,6 @@ export async function sendTestD17NtfyAlert(): Promise<{
     amountTnd: 90,
     referenceNumber: `TEST-${Date.now().toString().slice(-6)}`,
     planOrOrderId: 'pro_30d',
+    topicOverride,
   });
 }

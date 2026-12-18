@@ -5,18 +5,19 @@ import {
   CheckCircle2,
   Copy,
   CreditCard,
+  MessageCircle,
+  Send,
   ShieldCheck,
   Smartphone,
   Trash2,
   X,
 } from 'lucide-react';
 import {
-  ADMIN_ACCOUNT_NAME,
-  ADMIN_D17_PHONE,
-  ADMIN_EDINAR_CARD,
-  ESCROW_FEE_PERCENT,
-  calculateEscrowBreakdown,
-} from '../config/paymentConfig';
+  computeEscrowBreakdown,
+  getTelegramUrl,
+  getWhatsAppUrl,
+  useAppSettings,
+} from '../context/SettingsContext';
 import { EscrowOrderRecord, createEscrowOrder } from '../services/billingService';
 import { formatTnd } from '../services/marketplaceRepository';
 import { Language, Merchant, PartQuote, PartRequest } from '../types/marketplace';
@@ -41,7 +42,13 @@ export const EscrowOrderModal: React.FC<EscrowOrderModalProps> = ({
   onClose,
   onOrderCreated,
 }) => {
-  const breakdown = calculateEscrowBreakdown(quote.priceTnd);
+  const { settings } = useAppSettings();
+  const d17PhoneDisplay =
+    settings.admin_d17_phone || (lang === 'ar' ? 'يُضبط من إعدادات الإدارة' : 'À configurer (Admin)');
+  const edinarCardDisplay =
+    settings.admin_edinar_card || (lang === 'ar' ? 'يُضبط من إعدادات الإدارة' : 'À configurer (Admin)');
+  const accountNameDisplay = settings.admin_account_name || "Qit'a TN - Admin";
+  const breakdown = computeEscrowBreakdown(quote.priceTnd, settings.escrow_fee_percent);
   const [referenceNumber, setReferenceNumber] = useState('');
   const [buyerPhone, setBuyerPhone] = useState(request.buyerPhone || '');
   const [receiptUrl, setReceiptUrl] = useState<string | undefined>(undefined);
@@ -178,7 +185,39 @@ export const EscrowOrderModal: React.FC<EscrowOrderModalProps> = ({
               </p>
             </div>
             <EscrowStatusTracker lang={lang} status={createdOrder.status} />
-            <div className="flex justify-end pt-2">
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+              {(() => {
+                const msg = [
+                  "طلب شراء مضمون (Escrow D17) — قطعة تونس (Qit'a TN)",
+                  `المرجع: ${request.referenceCode}`,
+                  `القطعة: ${request.partName}`,
+                  `المتجر: ${lang === 'ar' ? merchant.nameAr : merchant.nameFr}`,
+                  `المبلغ المحوّل: ${createdOrder.total_paid_tnd.toFixed(2)} د.ت`,
+                  `رقم عملية D17: ${createdOrder.buyer_d17_ref ?? ''}`,
+                ].join('\n');
+                return (
+                  <>
+                    <a
+                      href={getWhatsAppUrl(settings.whatsapp_number, msg)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="h-10 px-4 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 bg-gradient-to-b from-[#22C55E] to-[#15803D] hover:from-[#16A34A] hover:to-[#166534] text-white"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>{lang === 'ar' ? 'واتساب' : 'WhatsApp'}</span>
+                    </a>
+                    <a
+                      href={getTelegramUrl(settings.telegram_handle, msg)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-crystal-soft h-10 px-3.5 rounded-xl text-xs inline-flex items-center gap-1.5"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span dir="ltr">{settings.telegram_handle}</span>
+                    </a>
+                  </>
+                );
+              })()}
               <button type="button" onClick={onClose} className="btn-primary h-10 px-6 text-xs">
                 {lang === 'ar' ? 'متابعة' : 'Fermer'}
               </button>
@@ -199,8 +238,8 @@ export const EscrowOrderModal: React.FC<EscrowOrderModalProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[#5C5C5C] dark:text-[#A3A3A3]">
                   {lang === 'ar'
-                    ? `عمولة التأمين والوساطة (${ESCROW_FEE_PERCENT}%):`
-                    : `Frais de sécurisation (${ESCROW_FEE_PERCENT}%) :`}
+                    ? `عمولة التأمين والوساطة (${breakdown.feePercent}%):`
+                    : `Frais de sécurisation (${breakdown.feePercent}%) :`}
                 </span>
                 <span className="font-mono-tabular font-semibold text-[#0369A1] dark:text-[#7DD3FC]">
                   {breakdown.platformFeeTnd.toFixed(2)} {lang === 'ar' ? 'د.ت' : 'TND'}
@@ -220,20 +259,21 @@ export const EscrowOrderModal: React.FC<EscrowOrderModalProps> = ({
             <div className="rounded-xl border border-[#0EA5E9]/25 dark:border-[#7DD3FC]/25 bg-[#0EA5E9]/[0.05] dark:bg-[#38BDF8]/[0.07] p-3.5 space-y-2">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#0369A1] dark:text-[#BAE6FD]">
                 <ShieldCheck className="w-4 h-4 shrink-0" />
-                <span>{ADMIN_ACCOUNT_NAME}</span>
+                <span>{accountNameDisplay}</span>
               </div>
 
               <div className="flex items-center justify-between gap-2 text-xs bg-white/80 dark:bg-[#1E1E20] rounded-lg px-3 py-2 border border-[#E2E8F0] dark:border-white/[0.1]">
                 <span className="flex items-center gap-1.5 min-w-0">
                   <Smartphone className="w-3.5 h-3.5 text-[#0067C0] dark:text-[#4CC2FF] shrink-0" />
                   <span dir="ltr" className="font-mono-tabular font-bold truncate">
-                    {ADMIN_D17_PHONE}
+                    {d17PhoneDisplay}
                   </span>
                 </span>
                 <button
                   type="button"
-                  onClick={() => handleCopy('phone', ADMIN_D17_PHONE)}
-                  className="btn-secondary !min-h-[28px] !px-2 !py-0.5 !rounded-md text-[11px] shrink-0"
+                  disabled={!settings.admin_d17_phone}
+                  onClick={() => handleCopy('phone', settings.admin_d17_phone)}
+                  className="btn-secondary !min-h-[28px] !px-2 !py-0.5 !rounded-md text-[11px] shrink-0 disabled:opacity-50"
                 >
                   {copiedField === 'phone' ? <Check className="w-3 h-3 text-[#0F7B0F]" /> : <Copy className="w-3 h-3" />}
                   <span>{copiedField === 'phone' ? (lang === 'ar' ? 'تم' : 'OK') : lang === 'ar' ? 'نسخ' : 'Copier'}</span>
@@ -244,13 +284,14 @@ export const EscrowOrderModal: React.FC<EscrowOrderModalProps> = ({
                 <span className="flex items-center gap-1.5 min-w-0">
                   <CreditCard className="w-3.5 h-3.5 text-[#0067C0] dark:text-[#4CC2FF] shrink-0" />
                   <span dir="ltr" className="font-mono-tabular font-bold truncate">
-                    {ADMIN_EDINAR_CARD}
+                    {edinarCardDisplay}
                   </span>
                 </span>
                 <button
                   type="button"
-                  onClick={() => handleCopy('card', ADMIN_EDINAR_CARD)}
-                  className="btn-secondary !min-h-[28px] !px-2 !py-0.5 !rounded-md text-[11px] shrink-0"
+                  disabled={!settings.admin_edinar_card}
+                  onClick={() => handleCopy('card', settings.admin_edinar_card)}
+                  className="btn-secondary !min-h-[28px] !px-2 !py-0.5 !rounded-md text-[11px] shrink-0 disabled:opacity-50"
                 >
                   {copiedField === 'card' ? <Check className="w-3 h-3 text-[#0F7B0F]" /> : <Copy className="w-3 h-3" />}
                   <span>{copiedField === 'card' ? (lang === 'ar' ? 'تم' : 'OK') : lang === 'ar' ? 'نسخ' : 'Copier'}</span>
