@@ -6,6 +6,7 @@
   "theme_color": "#0067C0",
   "background_color": "#F3F3F3",
   "display": "standalone",
+  "prefer_related_applications": false,
   "start_url": "/",
   "scope": "/",
   "orientation": "portrait-primary",

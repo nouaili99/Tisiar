@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import { Bell, X } from 'lucide-react';
 import { AdminAuthGateModal } from './components/AdminAuthGateModal';
 import { AdminControlPanel } from './components/AdminControlPanel';
 import { BuyerWizardView } from './components/BuyerWizardView';
@@ -14,11 +15,21 @@ import { TopNavBar } from './components/TopNavBar';
 import { TexiarLogoMark } from './components/BrandMark';
 import { translations } from './i18n/translations';
 import { auth, googleProvider, isFirebaseConfigured } from './lib/firebase';
+import { AppNotification } from './lib/nativeNotifications';
 import {
   PlatformIconId,
   getStoredPlatformIconId,
   setStoredPlatformIconId,
 } from './lib/brandIcon';
+import {
+  NtfyConfig,
+  getStoredNtfyConfig,
+  notifyNewMechanicWorkshop,
+  notifyNewPartQuote,
+  notifyNewPartRequest,
+  notifyQuoteAccepted,
+  setStoredNtfyConfig,
+} from './lib/ntfy';
 import {
   CreateMerchantInput,
   buildNewMechanic,
@@ -37,6 +48,7 @@ import {
   syncMechanicStatusToFirestore,
   syncMerchantStatusToFirestore,
   syncMonetizationToFirestore,
+  syncNtfyConfigToFirestore,
   syncQuoteToFirestore,
   syncRequestToFirestore,
   syncTrackAdClickToFirestore,
@@ -115,6 +127,30 @@ export function App() {
   const [activeIconId, setActiveIconId] = useState<PlatformIconId>(() =>
     getStoredPlatformIconId()
   );
+  const [ntfyConfig, setNtfyConfig] = useState<NtfyConfig>(() =>
+    getStoredNtfyConfig()
+  );
+  const [activeToast, setActiveToast] = useState<AppNotification | null>(null);
+
+  // In-app live notification banner listener
+  useEffect(() => {
+    let timer: NodeJS.Timeout | null = null;
+    const handleNewNotif = (e: Event) => {
+      const customEvt = e as CustomEvent<AppNotification>;
+      if (customEvt.detail) {
+        setActiveToast(customEvt.detail);
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+          setActiveToast(null);
+        }, 5500);
+      }
+    };
+    window.addEventListener('texiar:new-notification', handleNewNotif);
+    return () => {
+      window.removeEventListener('texiar:new-notification', handleNewNotif);
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
 
   // Auto-prompt install modal on initial visit (unless already running in standalone app or dismissed)
   useEffect(() => {
@@ -245,6 +281,10 @@ export function App() {
           setActiveIconId(remote.activeIconId);
           setStoredPlatformIconId(remote.activeIconId);
         }
+        if (remote.ntfyConfig) {
+          setNtfyConfig(remote.ntfyConfig);
+          setStoredNtfyConfig(remote.ntfyConfig);
+        }
       })
       .catch((err) => {
         console.error(err);
@@ -319,34 +359,54 @@ export function App() {
     }));
     setSelectedRequestId(created.id);
     void syncRequestToFirestore(created).catch((err) => console.error(err));
+    notifyNewPartRequest(created, lang, ntfyConfig);
     return created;
   };
 
   const handleCreateQuote = (input: CreateQuoteInput) => {
     const created = buildNewQuote(input);
+    const req = snapshot.requests.find((r) => r.id === input.requestId);
+    const merchant = snapshot.merchants.find((m) => m.id === input.merchantId);
+    const merchantName = merchant
+      ? lang === 'ar'
+        ? merchant.nameAr
+        : merchant.nameFr
+      : 'Texiar Partner';
     setSnapshot((prev) => ({
       ...prev,
       quotes: [created, ...prev.quotes],
     }));
     void syncQuoteToFirestore(created).catch((err) => console.error(err));
+    notifyNewPartQuote(created, req, merchantName, lang, ntfyConfig);
   };
 
   const handleAcceptQuote = (requestId: string, quoteId: string) => {
+    const req = snapshot.requests.find((r) => r.id === requestId);
+    const quote = snapshot.quotes.find((q) => q.id === quoteId);
+    const merchant = quote
+      ? snapshot.merchants.find((m) => m.id === quote.merchantId)
+      : undefined;
+    const merchantName = merchant
+      ? lang === 'ar'
+        ? merchant.nameAr
+        : merchant.nameFr
+      : 'Texiar Partner';
     setSnapshot((prev) => ({
       ...prev,
-      requests: prev.requests.map((req) =>
-        req.id === requestId
+      requests: prev.requests.map((r) =>
+        r.id === requestId
           ? {
-              ...req,
+              ...r,
               status: 'awarded',
               acceptedQuoteId: quoteId,
             }
-          : req
+          : r
       ),
     }));
     void syncAcceptQuoteToFirestore(requestId, quoteId).catch((err) =>
       console.error(err)
     );
+    notifyQuoteAccepted(req, quote, merchantName, lang, ntfyConfig);
   };
 
   const handleUpdateVerification = (merchantId: string, status: VerificationStatus) => {
@@ -396,6 +456,14 @@ export function App() {
     setStoredPlatformIconId(iconId);
     if (isFirebaseAdmin) {
       void syncBrandingIconToFirestore(iconId).catch((err) => console.error(err));
+    }
+  };
+
+  const handleUpdateNtfyConfig = (nextConfig: NtfyConfig) => {
+    const saved = setStoredNtfyConfig(nextConfig);
+    setNtfyConfig(saved);
+    if (isFirebaseAdmin) {
+      void syncNtfyConfigToFirestore(saved).catch((err) => console.error(err));
     }
   };
 
@@ -484,6 +552,7 @@ export function App() {
     if (created.verificationStatus === 'pending' || isFirebaseAdmin) {
       void syncCreateMechanicToFirestore(created).catch((err) => console.error(err));
     }
+    notifyNewMechanicWorkshop(created, lang, ntfyConfig);
   };
 
   const handleUpdateMechanicVerification = (
@@ -582,6 +651,19 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleToastAction = () => {
+    if (!activeToast) return;
+    const type = activeToast.type;
+    setActiveToast(null);
+    if (type === 'request') {
+      handleSelectTab('merchant');
+    } else if (type === 'quote' || type === 'accepted') {
+      handleSelectTab('quotes');
+    } else if (type === 'mechanic') {
+      handleSelectTab('mechanics');
+    }
+  };
+
   return (
     <div className="min-h-screen mica-backdrop flex flex-col text-[#1B1B1B] dark:text-[#F5F5F5] transition-colors duration-200">
       <TopNavBar
@@ -593,11 +675,10 @@ export function App() {
         onToggleLanguage={() => setLang((prev) => (prev === 'ar' ? 'fr' : 'ar'))}
         onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
         onStartNewRequest={handleStartNewRequest}
-        onOpenRulesModal={() => setShowRulesModal(true)}
         onOpenPwaModal={() => setShowPwaModal(true)}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 md:pt-8 pb-20 md:pb-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 md:pt-8 pb-24 lg:pb-8">
         {activeTab === 'buyer' && (
           <BuyerWizardView
             lang={lang}
@@ -649,6 +730,7 @@ export function App() {
             activeMerchantId={activeMerchantId}
             requests={snapshot.requests}
             quotes={snapshot.quotes}
+            ntfyConfig={ntfyConfig}
             onSelectActiveMerchant={setActiveMerchantId}
             onCreateQuote={handleCreateQuote}
             onInspectInQuotesHub={handleNavigateToQuotes}
@@ -666,11 +748,13 @@ export function App() {
             monetization={snapshot.monetization}
             adCampaigns={snapshot.adCampaigns}
             activeIconId={activeIconId}
+            ntfyConfig={ntfyConfig}
             adminEmail={adminEmail}
             isFirebaseAdmin={isFirebaseAdmin}
             isPurgingCloud={isPurgingCloud}
             cloudPurgeDone={cloudPurgeDone}
             onSelectPlatformIcon={handleSelectPlatformIcon}
+            onUpdateNtfyConfig={handleUpdateNtfyConfig}
             onConnectGoogleAdmin={handleConnectGoogleAdmin}
             onPurgeCloudSeedData={handlePurgeCloudSeedData}
             onCreateMerchant={handleCreateMerchant}
@@ -688,23 +772,39 @@ export function App() {
         )}
       </main>
 
-      <footer className="border-t border-[#E2E8F0] dark:border-white/[0.08] bg-white/60 dark:bg-[#1B1B1B]/60 backdrop-blur-md pb-20 md:pb-0">
+      <footer className="border-t border-[#E2E8F0] dark:border-white/[0.08] bg-white/60 dark:bg-[#1B1B1B]/60 backdrop-blur-md pb-20 lg:pb-0">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#5C5C5C] dark:text-[#A3A3A3]">
           <div className="flex items-center gap-2.5 text-center sm:text-start">
             <TexiarLogoMark className="w-7 h-7 shrink-0 drop-shadow-xs" />
             <p>{t.footer.tagline}</p>
           </div>
-          <button
-            type="button"
-            onClick={handleFooterSecretTap}
-            className="text-inherit cursor-default select-none focus:outline-none"
-          >
-            {t.footer.copyright}
-          </button>
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => setShowRulesModal(true)}
+              className="font-medium text-[#525252] dark:text-[#B3B3B3] hover:text-[#0067C0] dark:hover:text-[#4CC2FF] hover:underline transition-colors whitespace-nowrap cursor-pointer"
+            >
+              {t.rulesModal.aboutBtn}
+            </button>
+            <span aria-hidden="true" className="text-[#CBD5E1] dark:text-white/20">·</span>
+            <button
+              type="button"
+              onClick={handleFooterSecretTap}
+              className="text-inherit cursor-default select-none focus:outline-none"
+            >
+              {t.footer.copyright}
+            </button>
+          </div>
         </div>
       </footer>
 
-      <MobileBottomDock activeTab={activeTab} t={t} onSelectTab={handleSelectTab} />
+      <MobileBottomDock
+        lang={lang}
+        activeTab={activeTab}
+        t={t}
+        onSelectTab={handleSelectTab}
+        onStartNewRequest={handleStartNewRequest}
+      />
       <OfflineIndicator lang={lang} />
       <InstallModal
         lang={lang}
@@ -725,6 +825,55 @@ export function App() {
         onClose={() => setShowAdminGate(false)}
         onAuthenticated={handleAdminAuthenticated}
       />
+
+      {/* Floating In-App Live Notification Toast */}
+      {activeToast && (
+        <aside
+          role="status"
+          aria-live="polite"
+          className="fixed top-16 sm:top-20 start-4 end-4 sm:start-auto sm:end-6 max-w-sm sm:max-w-md z-50 animate-in slide-in-from-top-3 fade-in duration-200"
+        >
+          <div className="p-4 rounded-2xl bg-white dark:bg-[#1E1E20] border border-[#0067C0]/30 dark:border-[#4CC2FF]/30 shadow-2xl flex items-start gap-3 backdrop-blur-md">
+            <div className="w-9 h-9 rounded-xl bg-[#0067C0]/12 dark:bg-[#4CC2FF]/15 text-[#0067C0] dark:text-[#4CC2FF] flex items-center justify-center shrink-0 mt-0.5">
+              <Bell className="w-4 h-4" />
+            </div>
+            <div className="flex-1 min-w-0 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#1B1B1B] dark:text-white truncate">
+                  {activeToast.title}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveToast(null)}
+                  aria-label={lang === 'ar' ? 'إغلاق' : 'Fermer'}
+                  className="text-[#8A8A8A] hover:text-[#1B1B1B] dark:hover:text-white p-1 rounded-lg cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <p className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3] line-clamp-2 leading-relaxed">
+                {activeToast.message}
+              </p>
+              <div className="pt-0.5 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleToastAction}
+                  className="btn-primary min-h-[34px] px-3.5 py-1.5 text-xs rounded-lg"
+                >
+                  {lang === 'ar' ? 'عرض الآن' : 'Consulter'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveToast(null)}
+                  className="btn-secondary min-h-[34px] px-3 py-1.5 text-xs rounded-lg"
+                >
+                  {lang === 'ar' ? 'إغلاق' : 'Fermer'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </aside>
+      )}
     </div>
   );
 }

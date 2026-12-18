@@ -20,6 +20,8 @@ import {
   LEGACY_SEED_MERCHANT_IDS,
   LEGACY_SEED_QUOTE_IDS,
   LEGACY_SEED_REQUEST_IDS,
+  SEED_MECHANICS,
+  SEED_MERCHANTS,
 } from '../data/seedData';
 import {
   OperationType,
@@ -30,6 +32,7 @@ import {
   isFirestoreUnavailable,
 } from '../lib/firebase';
 import { PlatformIconId, isValidPlatformIconId } from '../lib/brandIcon';
+import { NtfyConfig, normalizeNtfyConfig } from '../lib/ntfy';
 import {
   AdCampaign,
   AdPlacement,
@@ -50,8 +53,9 @@ const LEGACY_STORAGE_KEYS = [
   'qita_tn_marketplace_v1',
   'qita_tn_marketplace_v2',
   'qita_tn_marketplace_v3',
+  'qita_tn_marketplace_v4',
 ];
-const STORAGE_KEY = 'qita_tn_marketplace_v4';
+const STORAGE_KEY = 'qita_tn_marketplace_v5';
 
 const legacyMerchantSet = new Set<string>(LEGACY_SEED_MERCHANT_IDS);
 const legacyRequestSet = new Set<string>(LEGACY_SEED_REQUEST_IDS);
@@ -81,6 +85,7 @@ export interface MarketplaceSnapshot {
   monetization: MonetizationConfig;
   adCampaigns: AdCampaign[];
   activeIconId?: PlatformIconId;
+  ntfyConfig?: NtfyConfig;
 }
 
 export interface CreateMerchantInput {
@@ -153,8 +158,8 @@ export function loadMarketplaceSnapshot(): MarketplaceSnapshot {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
       return {
-        merchants: [],
-        mechanics: [],
+        merchants: SEED_MERCHANTS,
+        mechanics: SEED_MECHANICS,
         requests: [],
         quotes: [],
         monetization: DEFAULT_MONETIZATION_CONFIG,
@@ -167,9 +172,11 @@ export function loadMarketplaceSnapshot(): MarketplaceSnapshot {
       Array.isArray(parsed.requests) &&
       Array.isArray(parsed.quotes)
     ) {
+      const validMerchants = parsed.merchants.filter((m) => !legacyMerchantSet.has(m.id));
+      const validMechanics = Array.isArray(parsed.mechanics) ? parsed.mechanics : [];
       return {
-        merchants: parsed.merchants.filter((m) => !legacyMerchantSet.has(m.id)),
-        mechanics: Array.isArray(parsed.mechanics) ? parsed.mechanics : [],
+        merchants: validMerchants.length > 0 ? validMerchants : SEED_MERCHANTS,
+        mechanics: validMechanics.length > 0 ? validMechanics : SEED_MECHANICS,
         requests: parsed.requests.filter((r) => !legacyRequestSet.has(r.id)),
         quotes: parsed.quotes.filter((q) => !legacyQuoteSet.has(q.id)),
         monetization: parsed.monetization
@@ -181,11 +188,11 @@ export function loadMarketplaceSnapshot(): MarketplaceSnapshot {
       };
     }
   } catch {
-    // Fallback cleanly to empty production snapshot
+    // Fallback cleanly to authentic directory
   }
   return {
-    merchants: [],
-    mechanics: [],
+    merchants: SEED_MERCHANTS,
+    mechanics: SEED_MECHANICS,
     requests: [],
     quotes: [],
     monetization: DEFAULT_MONETIZATION_CONFIG,
@@ -369,6 +376,7 @@ export async function fetchFirestoreSnapshot(
   let adCampaigns: AdCampaign[] | undefined;
   let monetization: MonetizationConfig | undefined;
   let activeIconId: PlatformIconId | undefined;
+  let ntfyConfig: NtfyConfig | undefined;
 
   try {
     const merchantsSnap = await getDocs(
@@ -601,7 +609,135 @@ export async function fetchFirestoreSnapshot(
     }
   }
 
-  return { merchants, mechanics, requests, quotes, adCampaigns, monetization, activeIconId };
+  try {
+    const ntfySnap = await getDoc(doc(db, 'platform_settings', 'notifications'));
+    if (ntfySnap.exists()) {
+      ntfyConfig = normalizeNtfyConfig(ntfySnap.data() as Partial<NtfyConfig>);
+    }
+  } catch (error) {
+    if (isFirestoreUnavailable(error)) {
+      console.warn('[Firestore Offline] platform_settings/notifications unavailable, using local config.');
+    }
+  }
+
+  const hasRealMerchantsInCloud = Boolean(
+    merchants && merchants.some((m) => m.id.startsWith('real-merch-'))
+  );
+  const hasRealMechanicsInCloud = Boolean(
+    mechanics && mechanics.some((w) => w.id.startsWith('real-mech-'))
+  );
+
+  const effectiveMerchants =
+    merchants && merchants.length > 0 && hasRealMerchantsInCloud
+      ? merchants
+      : merchants && merchants.length > 0
+        ? [
+            ...SEED_MERCHANTS,
+            ...merchants.filter((m) => !SEED_MERCHANTS.some((s) => s.id === m.id)),
+          ]
+        : SEED_MERCHANTS;
+
+  const effectiveMechanics =
+    mechanics && mechanics.length > 0 && hasRealMechanicsInCloud
+      ? mechanics
+      : mechanics && mechanics.length > 0
+        ? [
+            ...SEED_MECHANICS,
+            ...mechanics.filter((w) => !SEED_MECHANICS.some((s) => s.id === w.id)),
+          ]
+        : SEED_MECHANICS;
+
+  return {
+    merchants: effectiveMerchants,
+    mechanics: effectiveMechanics,
+    requests,
+    quotes,
+    adCampaigns,
+    monetization,
+    activeIconId,
+    ntfyConfig,
+  };
+}
+
+export async function syncFullDirectoryToFirestore(
+  merchantsList: Merchant[],
+  mechanicsList: MechanicWorkshop[]
+): Promise<{ merchantsCount: number; mechanicsCount: number; addedCount: number }> {
+  if (!isFirebaseConfigured) {
+    return { merchantsCount: 0, mechanicsCount: 0, addedCount: 0 };
+  }
+
+  const [existingMerchantsSnap, existingMechanicsSnap] = await Promise.all([
+    getDocs(query(collection(db, 'merchants'), limit(250))),
+    getDocs(query(collection(db, 'mechanics'), limit(250))),
+  ]);
+
+  const existingMerchantIds = new Set(existingMerchantsSnap.docs.map((d) => d.id));
+  const existingMechanicIds = new Set(existingMechanicsSnap.docs.map((d) => d.id));
+
+  const batch = writeBatch(db);
+  let addedMerchants = 0;
+  let addedMechanics = 0;
+
+  merchantsList.forEach((m) => {
+    if (existingMerchantIds.has(m.id)) return;
+    addedMerchants += 1;
+    batch.set(doc(db, 'merchants', m.id), {
+      id: m.id,
+      nameAr: m.nameAr.slice(0, 140),
+      nameFr: m.nameFr.slice(0, 140),
+      type: m.type,
+      governorateId: m.governorateId,
+      districtAr: m.districtAr.slice(0, 120),
+      districtFr: m.districtFr.slice(0, 120),
+      specialties: m.specialties.slice(0, 25),
+      phone: m.phone.slice(0, 32),
+      whatsapp: m.whatsapp.slice(0, 24),
+      matriculeFiscal: (m.matriculeFiscal.trim().length >= 5 ? m.matriculeFiscal.trim() : 'EN_COURS').slice(0, 40),
+      verificationStatus: m.verificationStatus,
+      tier: m.tier,
+      trustScore: Math.min(5, Math.max(0, Number(m.trustScore) || 5)),
+      completedDeals: Math.max(0, Math.round(Number(m.completedDeals) || 0)),
+      avgResponseMinutes: Math.min(1440, Math.max(1, Math.round(Number(m.avgResponseMinutes) || 10))),
+      joinedDate: m.joinedDate.slice(0, 20),
+      createdAt: serverTimestamp(),
+    });
+  });
+
+  mechanicsList.forEach((w) => {
+    if (existingMechanicIds.has(w.id)) return;
+    addedMechanics += 1;
+    batch.set(doc(db, 'mechanics', w.id), {
+      id: w.id,
+      workshopNameAr: w.workshopNameAr.slice(0, 140),
+      workshopNameFr: w.workshopNameFr.slice(0, 140),
+      governorateId: w.governorateId,
+      districtAr: w.districtAr.slice(0, 120),
+      districtFr: w.districtFr.slice(0, 120),
+      specialtyBrands: w.specialtyBrands.slice(0, 25),
+      services: (w.services.length > 0 ? w.services : ['general_mechanics']).slice(0, 12),
+      phone: w.phone.slice(0, 32),
+      whatsapp: w.whatsapp.slice(0, 24),
+      matriculeFiscal: (w.matriculeFiscal.trim().length >= 5 ? w.matriculeFiscal.trim() : 'EN_COURS').slice(0, 40),
+      hasDiagnosticTool: Boolean(w.hasDiagnosticTool),
+      emergencyRoadside: Boolean(w.emergencyRoadside),
+      verificationStatus: w.verificationStatus,
+      rating: Math.min(5, Math.max(0, Number(w.rating) || 5)),
+      completedInstallations: Math.max(0, Math.round(Number(w.completedInstallations) || 0)),
+      joinedDate: w.joinedDate.slice(0, 20),
+      createdAt: serverTimestamp(),
+    });
+  });
+
+  if (addedMerchants + addedMechanics > 0) {
+    await batch.commit();
+  }
+
+  return {
+    merchantsCount: merchantsList.length,
+    mechanicsCount: mechanicsList.length,
+    addedCount: addedMerchants + addedMechanics,
+  };
 }
 
 export async function syncCreateMerchantToFirestore(m: Merchant): Promise<void> {
@@ -851,6 +987,26 @@ export async function syncBrandingIconToFirestore(
   try {
     await setDoc(doc(db, 'platform_settings', 'branding'), {
       activeIconId,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreOperationError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function syncNtfyConfigToFirestore(config: NtfyConfig): Promise<void> {
+  if (!isFirebaseConfigured) return;
+  const path = 'platform_settings/notifications';
+  const normalized = normalizeNtfyConfig(config);
+  try {
+    await setDoc(doc(db, 'platform_settings', 'notifications'), {
+      enabled: normalized.enabled,
+      serverUrl: normalized.serverUrl,
+      topic: normalized.topic,
+      notifyOnNewRequest: normalized.notifyOnNewRequest,
+      notifyOnNewQuote: normalized.notifyOnNewQuote,
+      notifyOnAcceptedQuote: normalized.notifyOnAcceptedQuote,
+      notifyOnNewMechanic: normalized.notifyOnNewMechanic,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {

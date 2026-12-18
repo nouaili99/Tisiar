@@ -339,7 +339,7 @@ export const AdminCampaignsStudio: React.FC<AdminCampaignsStudioProps> = ({
 
           <button
             type="submit"
-            className="w-full h-10 rounded-lg text-xs font-semibold bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] text-white dark:text-[#0B192C]"
+            className="btn-primary w-full h-10 text-xs"
           >
             {lang === 'ar' ? 'حفظ الرابط الإشهاري' : 'Enregistrer le lien publicitaire'}
           </button>
@@ -398,7 +398,7 @@ export const AdminCampaignsStudio: React.FC<AdminCampaignsStudioProps> = ({
           <button
             type="button"
             onClick={() => handleCopy('utm-link', generatedUtmLink)}
-            className="h-9 px-4 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold bg-[#0067C0] dark:bg-[#4CC2FF] text-white dark:text-[#0B192C] whitespace-nowrap"
+            className="btn-primary !min-h-[36px] h-9 !px-4 !rounded-lg text-xs"
           >
             {copiedId === 'utm-link' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
             <span>

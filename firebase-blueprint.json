@@ -281,6 +281,36 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["activeIconId", "updatedAt"]
+    },
+    "NotificationSettings": {
+      "title": "NotificationSettings",
+      "description": "Admin-configured ntfy.sh push notification channel and automatic marketplace alert toggles.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "serverUrl": { "type": "string", "minLength": 8, "maxLength": 240 },
+        "topic": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "notifyOnNewRequest": { "type": "boolean" },
+        "notifyOnNewQuote": { "type": "boolean" },
+        "notifyOnAcceptedQuote": { "type": "boolean" },
+        "notifyOnNewMechanic": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "enabled",
+        "serverUrl",
+        "topic",
+        "notifyOnNewRequest",
+        "notifyOnNewQuote",
+        "notifyOnAcceptedQuote",
+        "notifyOnNewMechanic",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -310,7 +340,7 @@
     },
     "/platform_settings/{settingId}": {
       "schema": { "$ref": "#/entities/MonetizationSettings" },
-      "description": "Platform monetization (admin-only) and branding settings (public read, admin write)."
+      "description": "Platform monetization (admin-only), branding, and ntfy notification settings (public read, admin write)."
     },
     "/mechanics/{mechanicId}": {
       "schema": { "$ref": "#/entities/MechanicWorkshop" },

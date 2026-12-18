@@ -225,7 +225,7 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
               setSubmissionSuccess(false);
               setShowRegisterModal(true);
             }}
-            className="h-11 px-5 inline-flex items-center gap-2 rounded-lg text-sm font-semibold bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] dark:hover:bg-[#70CEFF] text-white dark:text-[#0B192C] transition-colors shadow-xs whitespace-nowrap"
+            className="btn-primary h-11 px-5 text-sm"
           >
             <Plus className="w-4 h-4" />
             <span>{t.mechanics.registerWorkshopBtn}</span>
@@ -372,7 +372,7 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
             <button
               type="button"
               onClick={() => setShowRegisterModal(true)}
-              className="h-10 px-5 inline-flex items-center gap-2 rounded-lg text-xs font-semibold bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] text-white dark:text-[#0B192C]"
+              className="btn-primary h-10 px-5 text-xs"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{t.mechanics.registerWorkshopBtn}</span>
@@ -689,7 +689,7 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="h-10 px-5 rounded-lg text-xs font-semibold bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] text-white dark:text-[#0B192C]"
+                  className="btn-primary h-10 px-5 text-xs"
                 >
                   {t.mechanics.submitRegister}
                 </button>
@@ -764,7 +764,7 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
               </a>
               <a
                 href={`tel:${contactWorkshop.phone.replace(/\s+/g, '')}`}
-                className="flex-1 h-10 inline-flex items-center justify-center gap-2 rounded-lg text-xs font-semibold bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] text-white dark:text-[#0B192C]"
+                className="btn-primary flex-1 h-10 text-xs"
               >
                 <Phone className="w-4 h-4" />
                 <span>{t.mechanics.callBtn}</span>

@@ -2,15 +2,19 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Award,
+  Bell,
   Camera,
   Check,
   CheckCircle2,
   Clock,
+  Copy,
+  CreditCard,
   ImagePlus,
   MapPin,
   Search,
   Send,
   ShieldCheck,
+  Smartphone,
   Star,
   Trash2,
   Wrench,
@@ -25,6 +29,7 @@ import {
 } from '../data/tunisiaCatalog';
 import { ASSET_IMAGES } from '../data/seedData';
 import { TranslationBundle } from '../i18n/translations';
+import { NtfyConfig, buildNtfySubscribeUrls } from '../lib/ntfy';
 import { formatRelativeTime, formatTnd } from '../services/marketplaceRepository';
 import {
   CreateQuoteInput,
@@ -36,6 +41,7 @@ import {
   PartRequest,
 } from '../types/marketplace';
 import { PartImage } from './BrandMark';
+import { MerchantBillingTab } from './MerchantBillingTab';
 
 interface MerchantDashboardViewProps {
   lang: Language;
@@ -44,6 +50,7 @@ interface MerchantDashboardViewProps {
   activeMerchantId: string;
   requests: PartRequest[];
   quotes: PartQuote[];
+  ntfyConfig: NtfyConfig;
   onSelectActiveMerchant: (id: string) => void;
   onCreateQuote: (input: CreateQuoteInput) => void;
   onInspectInQuotesHub: (requestId: string) => void;
@@ -56,6 +63,7 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
   activeMerchantId,
   requests,
   quotes,
+  ntfyConfig,
   onSelectActiveMerchant,
   onCreateQuote,
   onInspectInQuotesHub,
@@ -64,6 +72,8 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
   const [govFilter, setGovFilter] = useState<string>('all');
   const [quoteStatusFilter, setQuoteStatusFilter] = useState<'all' | 'pending' | 'quoted'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [copiedNtfyTopic, setCopiedNtfyTopic] = useState(false);
+  const [merchantSubTab, setMerchantSubTab] = useState<'leads' | 'billing'>('leads');
 
   const [drawerRequest, setDrawerRequest] = useState<PartRequest | null>(null);
   const [priceTnd, setPriceTnd] = useState('');
@@ -214,6 +224,56 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
           )}
         </div>
 
+        {ntfyConfig.enabled && (
+          <div className="p-3.5 rounded-xl border border-[#0067C0]/20 dark:border-[#4CC2FF]/20 bg-[#0067C0]/[0.04] dark:bg-[#4CC2FF]/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-2.5 text-xs">
+              <Bell className="w-4 h-4 text-[#0067C0] dark:text-[#4CC2FF] shrink-0 mt-0.5 sm:mt-0" />
+              <div>
+                <span className="font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
+                  {lang === 'ar'
+                    ? 'إشعارات الطلبات الفورية عبر تطبيق ntfy مفعلة:'
+                    : 'Alertes instantanées ntfy activées :'}
+                </span>{' '}
+                <span className="text-[#5C5C5C] dark:text-[#A3A3A3]">
+                  {lang === 'ar'
+                    ? 'اشترك في قناة'
+                    : 'Abonnez-vous au canal'}{' '}
+                  <code dir="ltr" className="font-mono font-bold text-[#0067C0] dark:text-[#4CC2FF]">
+                    {ntfyConfig.topic}
+                  </code>{' '}
+                  {lang === 'ar' ? 'ليصلك كل طلب جديد فوراً.' : 'pour recevoir chaque demande.'}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href={buildNtfySubscribeUrls(ntfyConfig).appDeepLink}
+                className="btn-primary !min-h-[32px] h-8 !px-3 !rounded-lg text-xs"
+              >
+                <Smartphone className="w-3.5 h-3.5" />
+                <span>{lang === 'ar' ? 'فتح في ntfy' : 'Ouvrir ntfy'}</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(ntfyConfig.topic).catch(() => {});
+                  setCopiedNtfyTopic(true);
+                  setTimeout(() => setCopiedNtfyTopic(false), 1800);
+                }}
+                className="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg text-xs font-medium border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#242424] hover:bg-black/[0.04]"
+              >
+                {copiedNtfyTopic ? (
+                  <Check className="w-3.5 h-3.5 text-[#0F7B0F]" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
+                <span>{copiedNtfyTopic ? (lang === 'ar' ? 'تم النسخ' : 'Copié') : lang === 'ar' ? 'نسخ القناة' : 'Topic'}</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {activeMerchant ? (
           <>
             <div className="pt-5 border-t border-[#E2E8F0] dark:border-white/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-5">
@@ -306,6 +366,45 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
         )}
       </section>
 
+      {/* Merchant Sub-Tab Switcher: Leads vs D17 Billing & Subscriptions */}
+      {activeMerchant && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMerchantSubTab('leads')}
+            className={`h-10 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+              merchantSubTab === 'leads'
+                ? 'btn-crystal-active'
+                : 'btn-secondary'
+            }`}
+          >
+            <Wrench className="w-3.5 h-3.5" />
+            <span>{lang === 'ar' ? 'طلبات القطع المفتوحة' : 'Demandes ouvertes'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMerchantSubTab('billing')}
+            className={`h-10 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+              merchantSubTab === 'billing'
+                ? 'btn-crystal-active'
+                : 'btn-secondary'
+            }`}
+          >
+            <CreditCard className="w-3.5 h-3.5" />
+            <span>
+              {lang === 'ar'
+                ? 'الفوترة والاشتراكات (D17)'
+                : 'Abonnements & Crédits (D17)'}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {merchantSubTab === 'billing' && activeMerchant ? (
+        <MerchantBillingTab lang={lang} merchant={activeMerchant} />
+      ) : (
+        <>
+
       {/* Success Toast */}
       {quoteToast && (
         <div className="fluent-card rounded-xl px-5 py-4 border-[#0F7B0F]/35 dark:border-[#6CCB5F]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -316,7 +415,7 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
           <button
             type="button"
             onClick={() => onInspectInQuotesHub(quoteToast.requestId)}
-            className="h-9 px-4 rounded-lg text-xs font-semibold bg-[#0067C0] dark:bg-[#4CC2FF] text-white dark:text-[#0B192C] whitespace-nowrap shrink-0"
+            className="btn-primary !min-h-[36px] h-9 !px-4 !rounded-lg text-xs shrink-0"
           >
             {t.wizard.viewQuotesBtn}
           </button>
@@ -409,7 +508,7 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
               setQuoteStatusFilter('all');
               setSearchQuery('');
             }}
-            className="h-9 px-4 rounded-lg text-xs font-semibold bg-[#0067C0] dark:bg-[#4CC2FF] text-white dark:text-[#0B192C]"
+            className="btn-primary !min-h-[36px] h-9 !px-4 !rounded-lg text-xs"
           >
             {t.merchant.resetFilters}
           </button>
@@ -517,7 +616,7 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
                       className={`h-9 px-4 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
                         myQuote
                           ? 'border border-[#0067C0] dark:border-[#4CC2FF] text-[#0067C0] dark:text-[#4CC2FF] hover:bg-[#0067C0]/10'
-                          : 'bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] dark:hover:bg-[#70CEFF] text-white dark:text-[#0B192C]'
+                          : 'btn-crystal-active'
                       }`}
                     >
                       <Send className="w-3.5 h-3.5" />
@@ -529,6 +628,9 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
             );
           })}
         </div>
+      )}
+
+        </>
       )}
 
       {/* 10-Second Precision Quote Slide-Over Drawer */}
@@ -759,7 +861,7 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="h-10 px-5 inline-flex items-center gap-2 rounded-lg text-xs font-semibold bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] dark:hover:bg-[#70CEFF] text-white dark:text-[#0B192C]"
+                  className="btn-primary h-10 px-5 text-xs"
                 >
                   <Check className="w-4 h-4" />
                   <span>{t.merchant.submitQuote}</span>

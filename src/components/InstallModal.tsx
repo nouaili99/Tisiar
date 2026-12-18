@@ -26,7 +26,7 @@ export const InstallModal: React.FC<InstallModalProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { isInstalled, isIOS, isInIframe, install } = usePWAInstall();
+  const { isInstallable, isInstalled, isIOS, isInIframe, install } = usePWAInstall();
   const [isInstalling, setIsInstalling] = useState(false);
   const [installedSuccess, setInstalledSuccess] = useState(false);
   const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
@@ -110,8 +110,8 @@ export const InstallModal: React.FC<InstallModalProps> = ({
       } else {
         setStatusFeedback(
           lang === 'ar'
-            ? 'المتصفح لم يطلق نافذة التثبيت التلقائي بعد. يمكنك فتح الرابط في نافذة Chrome جديدة أو نسخه.'
-            : 'Le navigateur n’a pas encore déclenché l’invite automatique. Vous pouvez ouvrir le lien dans une nouvelle fenêtre ou le copier.'
+            ? 'أطلق التثبيت مباشرة من متصفحك: في Chrome أو Edge اضغط أيقونة التثبيت (⊕) في شريط العنوان بالأعلى، أو افتح القائمة (⋮) ثم اختر «تثبيت التطبيق».'
+            : 'Installez directement depuis le navigateur : dans Chrome/Edge, cliquez sur l’icône (⊕) dans la barre d’adresse ou le menu (⋮) → « Installer l’application ».'
         );
       }
     } catch (err) {
@@ -228,7 +228,7 @@ export const InstallModal: React.FC<InstallModalProps> = ({
               </div>
             </div>
 
-            {statusFeedback && (
+            {(statusFeedback || isInIframe || isIOS || !isInstallable) && (
               <div className="p-3 rounded-xl bg-[#0067C0]/[0.06] dark:bg-[#4CC2FF]/[0.08] border border-[#0067C0]/20 dark:border-[#4CC2FF]/20 text-start text-xs space-y-1">
                 <div className="flex items-center gap-1.5 font-semibold text-[#0067C0] dark:text-[#4CC2FF]">
                   {isIOS ? (
@@ -236,10 +236,29 @@ export const InstallModal: React.FC<InstallModalProps> = ({
                   ) : (
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   )}
-                  <span>{lang === 'ar' ? 'تنبيه التثبيت' : 'Information d’installation'}</span>
+                  <span>
+                    {isInIframe
+                      ? lang === 'ar'
+                        ? 'مطلوب الفتح في نافذة المتصفح'
+                        : 'Ouverture dans le navigateur requise'
+                      : lang === 'ar'
+                      ? 'طريقة التثبيت'
+                      : 'Installation'}
+                  </span>
                 </div>
                 <p className="text-[#3F3F46] dark:text-[#D4D4D8] text-[11px] leading-relaxed">
-                  {statusFeedback}
+                  {statusFeedback ||
+                    (isInIframe
+                      ? lang === 'ar'
+                        ? 'المتصفحات تمنع التثبيت من داخل نافذة المعاينة. افتح الرابط في المتصفح الخارجي (Chrome أو Safari) أو انسخ الرابط ثم ثبّت التطبيق.'
+                        : 'Les navigateurs bloquent l’installation dans un aperçu intégré. Ouvrez le lien dans Chrome ou Safari pour installer l’application.'
+                      : isIOS
+                      ? lang === 'ar'
+                        ? 'على أجهزة آيفون (Safari): اضغط زر المشاركة بالأسفل ثم اختر «إضافة إلى الشاشة الرئيسية».'
+                        : 'Sur iPhone (Safari) : appuyez sur Partager puis « Sur l’écran d’accueil ».'
+                      : lang === 'ar'
+                      ? 'في Chrome أو Edge: اضغط زر التثبيت أدناه، أو اختر أيقونة التثبيت (⊕) في شريط العنوان / القائمة (⋮) ← «تثبيت التطبيق».'
+                      : 'Dans Chrome ou Edge : cliquez ci-dessous ou utilisez l’icône (⊕) dans la barre d’adresse / menu (⋮) → « Installer l’application ».')}
                 </p>
               </div>
             )}
@@ -251,7 +270,7 @@ export const InstallModal: React.FC<InstallModalProps> = ({
                   href={cleanAppUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full h-10 px-4 inline-flex items-center justify-center gap-2 rounded-lg text-xs sm:text-sm font-semibold bg-[#0067C0] hover:bg-[#005A9E] active:scale-[0.98] dark:bg-[#4CC2FF] dark:hover:bg-[#70CEFF] text-white dark:text-[#0B192C] transition-all cursor-pointer"
+                  className="btn-primary w-full h-10 px-4 text-xs sm:text-sm"
                 >
                   <ExternalLink className="w-4 h-4 shrink-0" />
                   <span>
@@ -265,7 +284,7 @@ export const InstallModal: React.FC<InstallModalProps> = ({
                   type="button"
                   onClick={handleInstallClick}
                   disabled={isInstalling}
-                  className="w-full h-10 px-4 inline-flex items-center justify-center gap-2 rounded-lg text-xs sm:text-sm font-semibold bg-[#0067C0] hover:bg-[#005A9E] active:scale-[0.98] dark:bg-[#4CC2FF] dark:hover:bg-[#70CEFF] text-white dark:text-[#0B192C] transition-all cursor-pointer"
+                  className="btn-primary w-full h-10 px-4 text-xs sm:text-sm disabled:opacity-60"
                 >
                   <Download className="w-4 h-4 shrink-0" />
                   <span>
@@ -284,7 +303,7 @@ export const InstallModal: React.FC<InstallModalProps> = ({
                 <button
                   type="button"
                   onClick={handleCopy}
-                  className="flex-1 h-9 px-3 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-medium border border-[#E2E8F0] dark:border-white/[0.1] bg-black/[0.02] dark:bg-white/[0.04] text-[#1B1B1B] dark:text-[#F5F5F5] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+                  className="btn-secondary flex-1 h-9 min-h-[36px] px-3 text-xs"
                 >
                   {copied ? (
                     <>
@@ -304,7 +323,7 @@ export const InstallModal: React.FC<InstallModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="h-9 px-4 inline-flex items-center justify-center rounded-lg text-xs font-medium border border-[#E2E8F0] dark:border-white/[0.1] text-[#5C5C5C] dark:text-[#A3A3A3] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                  className="btn-secondary h-9 min-h-[36px] px-4 text-xs"
                 >
                   {lang === 'ar' ? 'لاحقاً' : 'Plus tard'}
                 </button>

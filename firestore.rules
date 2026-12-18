@@ -224,6 +224,31 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidNotificationSettings(data) {
+      return data.keys().hasAll([
+        'enabled', 'serverUrl', 'topic',
+        'notifyOnNewRequest', 'notifyOnNewQuote',
+        'notifyOnAcceptedQuote', 'notifyOnNewMechanic',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'enabled', 'serverUrl', 'topic',
+        'notifyOnNewRequest', 'notifyOnNewQuote',
+        'notifyOnAcceptedQuote', 'notifyOnNewMechanic',
+        'updatedAt'
+      ])
+      && data.enabled is bool
+      && data.serverUrl is string && data.serverUrl.size() >= 8 && data.serverUrl.size() <= 240
+      && data.serverUrl.matches('^https?://.*')
+      && data.topic is string && data.topic.size() >= 3 && data.topic.size() <= 80
+      && data.topic.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.notifyOnNewRequest is bool
+      && data.notifyOnNewQuote is bool
+      && data.notifyOnAcceptedQuote is bool
+      && data.notifyOnNewMechanic is bool
+      && data.updatedAt is timestamp;
+    }
+
     match /test/connection {
       allow get: if true;
       allow list, write: if false;
@@ -349,13 +374,16 @@ service cloud.firestore {
     }
 
     match /platform_settings/{settingId} {
-      allow get: if settingId == 'branding' || (settingId == 'monetization' && isAdmin());
+      allow get: if settingId == 'branding'
+        || settingId == 'notifications'
+        || (settingId == 'monetization' && isAdmin());
       allow list: if false;
       allow create, update: if isAdmin()
         && incoming().updatedAt == request.time
         && (
           (settingId == 'monetization' && isValidMonetizationSettings(incoming())) ||
-          (settingId == 'branding' && isValidBrandingSettings(incoming()))
+          (settingId == 'branding' && isValidBrandingSettings(incoming())) ||
+          (settingId == 'notifications' && isValidNotificationSettings(incoming()))
         );
       allow delete: if false;
     }

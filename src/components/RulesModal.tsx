@@ -84,7 +84,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="h-10 px-5 rounded-lg text-xs sm:text-sm font-semibold bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] text-white dark:text-[#0B192C]"
+            className="btn-primary h-10 px-5 text-xs sm:text-sm"
           >
             {lang === 'ar' ? 'إغلاق ومتابعة' : 'Fermer & Continuer'}
           </button>

@@ -12,6 +12,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        useCredentials: true,
         manifest: {
           id: '/',
           name: 'Texiar (تيكسيار) — المنصة الذكية لقطع الغيار',
@@ -21,6 +22,7 @@ export default defineConfig(() => {
           theme_color: '#0067C0',
           background_color: '#F3F3F3',
           display: 'standalone',
+          prefer_related_applications: false,
           start_url: '/',
           scope: '/',
           icons: [
@@ -81,7 +83,7 @@ export default defineConfig(() => {
         },
         devOptions: {
           enabled: true,
-          type: 'module',
+          type: 'classic',
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like

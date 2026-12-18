@@ -1,14 +1,22 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
+  Bell,
+  Building2,
   CalendarClock,
   CheckCircle2,
   CloudUpload,
   Coins,
+  CreditCard,
   Database,
+  Download,
   Eye,
+  FileSpreadsheet,
+  Layers,
   Lock,
   LogOut,
+  MessageCircle,
+  Phone,
   Plus,
   Search,
   ShieldAlert,
@@ -17,6 +25,7 @@ import {
   Star,
   Trash2,
   TrendingUp,
+  Wrench,
   X,
 } from 'lucide-react';
 import {
@@ -27,7 +36,10 @@ import {
 } from '../data/tunisiaCatalog';
 import { TranslationBundle } from '../i18n/translations';
 import { isFirebaseConfigured } from '../lib/firebase';
-import { CreateMerchantInput } from '../services/marketplaceRepository';
+import {
+  CreateMerchantInput,
+  syncFullDirectoryToFirestore,
+} from '../services/marketplaceRepository';
 import {
   AdCampaign,
   AdPlacement,
@@ -42,9 +54,16 @@ import {
   VerificationStatus,
 } from '../types/marketplace';
 import { PlatformIconId } from '../lib/brandIcon';
+import { NtfyConfig } from '../lib/ntfy';
 import { AdminCampaignsStudio } from './AdminCampaignsStudio';
 import { AdminIconStudio } from './AdminIconStudio';
 import { AdminNtfyStudio } from './AdminNtfyStudio';
+import { AdminEscrowTab, AdminSubscriptionsTab } from './AdminFinancialTabs';
+import {
+  BillingSnapshot,
+  getBillingSnapshot,
+  subscribeBilling,
+} from '../services/billingService';
 
 interface AdminControlPanelProps {
   lang: Language;
@@ -56,11 +75,13 @@ interface AdminControlPanelProps {
   monetization: MonetizationConfig;
   adCampaigns: AdCampaign[];
   activeIconId: PlatformIconId;
+  ntfyConfig: NtfyConfig;
   adminEmail: string | null;
   isFirebaseAdmin: boolean;
   isPurgingCloud: boolean;
   cloudPurgeDone: boolean;
   onSelectPlatformIcon: (iconId: PlatformIconId) => void;
+  onUpdateNtfyConfig: (config: NtfyConfig) => void;
   onConnectGoogleAdmin: () => void;
   onPurgeCloudSeedData: () => void;
   onCreateMerchant: (input: CreateMerchantInput) => void;
@@ -84,11 +105,13 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
   monetization,
   adCampaigns,
   activeIconId,
+  ntfyConfig,
   adminEmail,
   isFirebaseAdmin,
   isPurgingCloud,
   cloudPurgeDone,
   onSelectPlatformIcon,
+  onUpdateNtfyConfig,
   onConnectGoogleAdmin,
   onPurgeCloudSeedData,
   onCreateMerchant,
@@ -103,12 +126,38 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | VerificationStatus>('all');
+  const [merchantTypeFilter, setMerchantTypeFilter] = useState<'all' | 'ferraille' | 'dealer' | 'hybrid'>('all');
+  const [merchantGovFilter, setMerchantGovFilter] = useState<string>('all');
   const [inspectedMerchantId, setInspectedMerchantId] = useState<string | null>(null);
   const [showAddMerchant, setShowAddMerchant] = useState(false);
+
+  // Dedicated navigation tab inside Admin
+  const [adminTab, setAdminTab] = useState<
+    | 'all'
+    | 'ferraille'
+    | 'mechanics'
+    | 'billing_d17'
+    | 'escrow_sales'
+    | 'kpis'
+    | 'campaigns'
+    | 'ntfy'
+    | 'icon'
+    | 'monetization'
+  >('ferraille');
+  const [billingSnap, setBillingSnap] = useState<BillingSnapshot>(() => getBillingSnapshot());
+  useEffect(() => subscribeBilling(setBillingSnap), []);
+  const pendingD17Count = billingSnap.payments.filter((p) => p.status === 'pending').length;
+  const escrowActiveCount = billingSnap.escrowOrders.filter(
+    (o) => o.status !== 'completed_released' && o.status !== 'refunded'
+  ).length;
+  const [isSyncingDirectory, setIsSyncingDirectory] = useState(false);
+  const [directorySyncNotice, setDirectorySyncNotice] = useState<string | null>(null);
 
   // Mechanics admin state
   const [mechSearchQuery, setMechSearchQuery] = useState('');
   const [mechStatusFilter, setMechStatusFilter] = useState<'all' | VerificationStatus>('all');
+  const [mechGovFilter, setMechGovFilter] = useState<string>('all');
+  const [mechServiceFilter, setMechServiceFilter] = useState<string>('all');
   const [showAddMechanic, setShowAddMechanic] = useState(false);
   const [wNameAr, setWNameAr] = useState('');
   const [wNameFr, setWNameFr] = useState('');
@@ -200,13 +249,15 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
     const q = searchQuery.trim().toLowerCase();
     return merchants.filter((m) => {
       if (statusFilter !== 'all' && m.verificationStatus !== statusFilter) return false;
+      if (merchantTypeFilter !== 'all' && m.type !== merchantTypeFilter) return false;
+      if (merchantGovFilter !== 'all' && m.governorateId !== merchantGovFilter) return false;
       if (q) {
-        const hay = `${m.nameAr} ${m.nameFr} ${m.matriculeFiscal} ${getGovernorateLabel(m.governorateId, 'ar')} ${getGovernorateLabel(m.governorateId, 'fr')}`.toLowerCase();
+        const hay = `${m.nameAr} ${m.nameFr} ${m.phone} ${m.whatsapp} ${m.districtAr} ${m.districtFr} ${m.matriculeFiscal} ${getGovernorateLabel(m.governorateId, 'ar')} ${getGovernorateLabel(m.governorateId, 'fr')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [merchants, statusFilter, searchQuery]);
+  }, [merchants, statusFilter, merchantTypeFilter, merchantGovFilter, searchQuery]);
 
   const inspectedMerchant = useMemo(
     () => merchants.find((m) => m.id === inspectedMerchantId) ?? null,
@@ -219,13 +270,95 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
     const q = mechSearchQuery.trim().toLowerCase();
     return mechanics.filter((w) => {
       if (mechStatusFilter !== 'all' && w.verificationStatus !== mechStatusFilter) return false;
+      if (mechGovFilter !== 'all' && w.governorateId !== mechGovFilter) return false;
+      if (mechServiceFilter !== 'all' && !w.services.includes(mechServiceFilter as MechanicServiceType)) return false;
       if (q) {
-        const hay = `${w.workshopNameAr} ${w.workshopNameFr} ${w.districtAr} ${w.districtFr} ${getGovernorateLabel(w.governorateId, 'ar')} ${getGovernorateLabel(w.governorateId, 'fr')}`.toLowerCase();
+        const hay = `${w.workshopNameAr} ${w.workshopNameFr} ${w.phone} ${w.whatsapp} ${w.districtAr} ${w.districtFr} ${getGovernorateLabel(w.governorateId, 'ar')} ${getGovernorateLabel(w.governorateId, 'fr')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [mechanics, mechStatusFilter, mechSearchQuery]);
+  }, [mechanics, mechStatusFilter, mechGovFilter, mechServiceFilter, mechSearchQuery]);
+
+  const handleExportMerchantsCsv = () => {
+    const headers = ['ID', 'Name Ar', 'Name Fr', 'Type', 'Governorate', 'District', 'Phone', 'WhatsApp', 'Matricule Fiscal', 'Status', 'Tier', 'Trust Score', 'Deals'];
+    const rows = filteredMerchants.map((m) => [
+      m.id,
+      `"${m.nameAr.replace(/"/g, '""')}"`,
+      `"${m.nameFr.replace(/"/g, '""')}"`,
+      m.type,
+      m.governorateId,
+      `"${m.districtAr.replace(/"/g, '""')}"`,
+      `"${m.phone}"`,
+      `"${m.whatsapp}"`,
+      `"${m.matriculeFiscal}"`,
+      m.verificationStatus,
+      m.tier,
+      m.trustScore,
+      m.completedDeals,
+    ]);
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `texiar_ferraille_directory_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleExportMechanicsCsv = () => {
+    const headers = ['ID', 'Workshop Ar', 'Workshop Fr', 'Governorate', 'District', 'Phone', 'WhatsApp', 'Matricule Fiscal', 'Diagnostic Scanner', 'SOS Roadside', 'Status', 'Rating'];
+    const rows = filteredMechanics.map((w) => [
+      w.id,
+      `"${w.workshopNameAr.replace(/"/g, '""')}"`,
+      `"${w.workshopNameFr.replace(/"/g, '""')}"`,
+      w.governorateId,
+      `"${w.districtAr.replace(/"/g, '""')}"`,
+      `"${w.phone}"`,
+      `"${w.whatsapp}"`,
+      `"${w.matriculeFiscal}"`,
+      w.hasDiagnosticTool ? 'OUI' : 'NON',
+      w.emergencyRoadside ? 'OUI' : 'NON',
+      w.verificationStatus,
+      w.rating,
+    ]);
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `texiar_mechanics_directory_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleSyncDirectoryToCloud = async () => {
+    setIsSyncingDirectory(true);
+    setDirectorySyncNotice(null);
+    try {
+      const res = await syncFullDirectoryToFirestore(merchants, mechanics);
+      setDirectorySyncNotice(
+        res.addedCount > 0
+          ? lang === 'ar'
+            ? `تمت إضافة ${res.addedCount} سجل جديد ومزامنة الدليل الكامل (${res.merchantsCount} محل فيراي وقطع غيار و ${res.mechanicsCount} ورشة ميكانيك) مع Firestore!`
+            : `${res.addedCount} nouvelles fiches ajoutées. Annuaire complet synchronisé (${res.merchantsCount} ferrailles, ${res.mechanicsCount} garages) !`
+          : lang === 'ar'
+            ? `الدليل محدث بالكامل على السحابة (${res.merchantsCount} محل فيراي وقطع غيار و ${res.mechanicsCount} ورشة ميكانيك).`
+            : `Annuaire déjà entièrement synchronisé (${res.merchantsCount} ferrailles, ${res.mechanicsCount} garages).`
+      );
+    } catch {
+      setDirectorySyncNotice(
+        lang === 'ar'
+          ? 'تعذرت المزامنة السحابية. يرجى الضغط على «تأكيد Google لحفظ التعديلات سحابيًا» أولاً.'
+          : 'Échec de synchronisation Cloud. Veuillez connecter Google Admin.'
+      );
+    }
+    setIsSyncingDirectory(false);
+    setTimeout(() => setDirectorySyncNotice(null), 6000);
+  };
 
   const handleToggleSpecialty = (brandId: string) => {
     setMSpecialties((prev) =>
@@ -297,10 +430,10 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
           <p className="mt-1 text-sm text-[#5C5C5C] dark:text-[#A3A3A3]">{t.admin.subtitle}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <div className="h-10 px-3.5 rounded-lg border border-[#E2E8F0] dark:border-white/[0.1] bg-white/75 dark:bg-white/[0.04] inline-flex items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 w-full xl:w-auto min-w-0">
+          <div className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-white/[0.1] bg-white/75 dark:bg-white/[0.04] inline-flex flex-wrap items-center gap-1.5 text-xs max-w-full">
             <Database
-              className={`w-3.5 h-3.5 ${
+              className={`w-3.5 h-3.5 shrink-0 ${
                 isFirebaseConfigured
                   ? 'text-[#0F7B0F] dark:text-[#6CCB5F]'
                   : 'text-[#B45309] dark:text-[#FBBF24]'
@@ -309,8 +442,8 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
             <span className="font-semibold">
               {isFirebaseConfigured
                 ? lang === 'ar'
-                  ? 'قاعدة البيانات السحابية متصلة'
-                  : 'Cloud Firestore Connecté'
+                  ? 'السحابة متصلة'
+                  : 'Cloud Connecté'
                 : lang === 'ar'
                   ? 'حفظ محلي'
                   : 'Stockage local'}
@@ -318,7 +451,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
             {adminEmail && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="font-mono-tabular text-[#5C5C5C] dark:text-[#A3A3A3]" dir="ltr">
+                <span className="font-mono-tabular text-[#5C5C5C] dark:text-[#A3A3A3] truncate max-w-[180px]" dir="ltr">
                   {adminEmail}
                 </span>
               </>
@@ -329,13 +462,11 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
             <button
               type="button"
               onClick={onConnectGoogleAdmin}
-              className="h-10 px-3.5 inline-flex items-center gap-2 rounded-lg text-xs font-semibold bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] text-white dark:text-[#0B192C] transition-colors whitespace-nowrap"
+              className="btn-primary !min-h-[36px] h-9 !px-3 !rounded-lg text-xs"
             >
-              <ShieldCheck className="w-3.5 h-3.5" />
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               <span>
-                {lang === 'ar'
-                  ? 'تأكيد Google لحفظ التعديلات سحابيًا'
-                  : 'Connecter Google Admin'}
+                {lang === 'ar' ? 'تأكيد Google' : 'Google Admin'}
               </span>
             </button>
           ) : (
@@ -343,35 +474,167 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
               type="button"
               disabled={isPurgingCloud}
               onClick={onPurgeCloudSeedData}
-              className="h-10 px-3.5 inline-flex items-center gap-2 rounded-lg text-xs font-semibold border border-[#DC2626]/30 text-[#B91C1C] dark:text-[#F87171] hover:bg-[#DC2626]/10 transition-colors whitespace-nowrap disabled:opacity-60"
+              className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold border border-[#DC2626]/30 text-[#B91C1C] dark:text-[#F87171] hover:bg-[#DC2626]/10 transition-colors disabled:opacity-60 cursor-pointer"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <Trash2 className="w-3.5 h-3.5 shrink-0" />
               <span>
                 {isPurgingCloud
                   ? '...'
                   : cloudPurgeDone
                     ? lang === 'ar'
-                      ? 'تم تنظيف السحابة من الوهمي'
-                      : 'Données démo supprimées'
+                      ? 'تم التنظيف'
+                      : 'Nettoyé'
                     : lang === 'ar'
-                      ? 'حذف أي عروض تجريبية من السحابة'
-                      : 'Purger données démo Cloud'}
+                      ? 'حذف التجريبي'
+                      : 'Purger démo'}
               </span>
             </button>
           )}
 
           <button
             type="button"
-            onClick={onLockAdmin}
-            className="h-10 px-4 inline-flex items-center gap-2 rounded-lg text-xs font-semibold bg-[#1B1B1B] hover:bg-[#333333] dark:bg-white dark:hover:bg-[#E5E5E5] text-white dark:text-[#1B1B1B] transition-colors whitespace-nowrap"
+            disabled={isSyncingDirectory}
+            onClick={handleSyncDirectoryToCloud}
+            title={lang === 'ar' ? 'مزامنة جميع محلات الفيراي وورشات الميكانيك مع قاعدة بيانات Firestore' : 'Synchroniser tout l’annuaire sur Cloud Firestore'}
+            className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold bg-[#0F7B0F] hover:bg-[#0C660C] text-white transition-colors disabled:opacity-60 cursor-pointer"
           >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>{lang === 'ar' ? 'قفل وإخفاء الإدارة' : 'Verrouiller Admin'}</span>
+            <CloudUpload className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {isSyncingDirectory
+                ? lang === 'ar'
+                  ? 'جارٍ المزامنة...'
+                  : 'Sync...'
+                : lang === 'ar'
+                  ? 'مزامنة Firestore'
+                  : 'Sync Cloud'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onLockAdmin}
+            className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold bg-[#1B1B1B] hover:bg-[#333333] dark:bg-white dark:hover:bg-[#E5E5E5] text-white dark:text-[#1B1B1B] transition-colors cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5 shrink-0" />
+            <span>{lang === 'ar' ? 'قفل الإدارة' : 'Verrouiller'}</span>
           </button>
         </div>
       </div>
 
+      {directorySyncNotice && (
+        <div className="p-3.5 rounded-xl border border-[#0F7B0F]/30 bg-[#0F7B0F]/10 text-[#0F7B0F] dark:text-[#6CCB5F] text-xs font-semibold flex items-center justify-between gap-3 animate-in fade-in duration-200">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{directorySyncNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDirectorySyncNotice(null)}
+            className="text-xs hover:underline cursor-pointer"
+          >
+            {lang === 'ar' ? 'إغلاق' : 'Fermer'}
+          </button>
+        </div>
+      )}
+
+      {/* Admin Quick View Switcher */}
+      <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-[#E2E8F0] dark:border-white/[0.08]">
+        {[
+          {
+            id: 'ferraille',
+            label: lang === 'ar' ? 'محلات الفيراي' : 'Ferrailles',
+            icon: Building2,
+            count: merchants.length,
+          },
+          {
+            id: 'mechanics',
+            label: lang === 'ar' ? 'ورشات الميكانيك' : 'Mécaniciens',
+            icon: Wrench,
+            count: mechanics.length,
+          },
+          {
+            id: 'kpis',
+            label: lang === 'ar' ? 'المؤشرات' : 'KPIs',
+            icon: TrendingUp,
+            count: null,
+          },
+          {
+            id: 'campaigns',
+            label: lang === 'ar' ? 'الإعلانات' : 'Campagnes',
+            icon: Award,
+            count: adCampaigns.length,
+          },
+          {
+            id: 'ntfy',
+            label: lang === 'ar' ? 'الإشعارات' : 'Alertes',
+            icon: Bell,
+            count: null,
+          },
+          {
+            id: 'icon',
+            label: lang === 'ar' ? 'الشعار والأيقونة' : 'Identité',
+            icon: Eye,
+            count: null,
+          },
+          {
+            id: 'billing_d17',
+            label: lang === 'ar' ? 'الاشتراكات وتأكيد D17' : 'Abonnements & D17',
+            icon: CreditCard,
+            count: pendingD17Count > 0 ? pendingD17Count : null,
+          },
+          {
+            id: 'escrow_sales',
+            label: lang === 'ar' ? 'الوساطة والعمولات' : 'Escrow & Commissions',
+            icon: ShieldCheck,
+            count: escrowActiveCount > 0 ? escrowActiveCount : null,
+          },
+          {
+            id: 'monetization',
+            label: lang === 'ar' ? 'التسعير والربح' : 'Monétisation',
+            icon: Coins,
+            count: null,
+          },
+          {
+            id: 'all',
+            label: lang === 'ar' ? 'الكل' : 'Tout',
+            icon: Layers,
+            count: null,
+          },
+        ].map((tab) => {
+          const isActive = adminTab === tab.id;
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setAdminTab(tab.id as typeof adminTab)}
+              className={`h-10 px-3.5 inline-flex items-center gap-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                isActive
+                  ? 'bg-[#0067C0] text-white dark:bg-[#4CC2FF] dark:text-[#0B192C] shadow-xs'
+                  : 'bg-white dark:bg-[#242424] border border-[#E2E8F0] dark:border-white/[0.1] text-[#5C5C5C] dark:text-[#A3A3A3] hover:text-[#1B1B1B] dark:hover:text-white'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{tab.label}</span>
+              {tab.count !== null && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                    isActive
+                      ? 'bg-white/20 text-white dark:bg-black/20 dark:text-[#0B192C]'
+                      : 'bg-black/[0.06] dark:bg-white/[0.08] text-[#1B1B1B] dark:text-white'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Executive KPI Strip */}
+      {(adminTab === 'all' || adminTab === 'kpis') && (
+        <>
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="fluent-card fluent-reveal rounded-xl p-5 space-y-1">
           <div className="text-xs font-medium text-[#5C5C5C] dark:text-[#A3A3A3]">
@@ -495,36 +758,102 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
           )}
         </div>
       </section>
+        </>
+      )}
 
-      {/* Merchant Verification Management Table */}
+      {/* Merchant Verification Management Table (Ferraille & Parts Shops Directory) */}
+      {(adminTab === 'all' || adminTab === 'ferraille') && (
       <section className="fluent-card rounded-xl overflow-hidden">
-        <div className="p-5 border-b border-[#E2E8F0] dark:border-white/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-base font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
-              {t.admin.tableTitle}
-            </h2>
-            <button
-              type="button"
-              onClick={() => setShowAddMerchant((prev) => !prev)}
-              className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] text-white dark:text-[#0B192C] transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{lang === 'ar' ? 'إضافة محل حقيقي' : 'Ajouter un magasin réel'}</span>
-            </button>
-          </div>
+        <div className="p-5 border-b border-[#E2E8F0] dark:border-white/[0.08] space-y-3.5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Building2 className="w-5 h-5 text-[#0067C0] dark:text-[#4CC2FF]" />
+              <h2 className="text-base font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
+                {lang === 'ar'
+                  ? 'لائحة أصحاب محلات الفيراي وقطع الغيار'
+                  : t.admin.tableTitle}
+              </h2>
+              <span className="px-2 py-0.5 rounded-full text-xs font-bold font-mono-tabular bg-[#0067C0]/10 text-[#0067C0] dark:bg-[#4CC2FF]/15 dark:text-[#4CC2FF]">
+                {filteredMerchants.length} / {merchants.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowAddMerchant((prev) => !prev)}
+                className="btn-primary !min-h-[32px] h-8 !px-3 !rounded-lg text-xs"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{lang === 'ar' ? 'إضافة محل حقيقي' : 'Ajouter un magasin réel'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportMerchantsCsv}
+                disabled={filteredMerchants.length === 0}
+                className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold border border-[#0F7B0F]/35 text-[#0F7B0F] dark:text-[#6CCB5F] hover:bg-[#0F7B0F]/10 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <FileSpreadsheet className="w-3.5 h-3.5 hidden sm:inline" />
+                <span>{lang === 'ar' ? 'تصدير CSV' : 'Export CSV'}</span>
+              </button>
+            </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative w-full sm:w-64">
+            <div className="relative w-full lg:w-72">
               <Search className="w-4 h-4 text-[#71717A] absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t.admin.tableSearch}
+                placeholder={
+                  lang === 'ar'
+                    ? 'ابحث بالاسم، الهاتف، المنطقة أو الولاية...'
+                    : t.admin.tableSearch
+                }
                 className="w-full h-9 ps-9 pe-3 text-xs rounded-lg border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#242424] text-[#1B1B1B] dark:text-[#F5F5F5] focus:outline-none focus:ring-2 focus:ring-[#0067C0] dark:focus:ring-[#4CC2FF]"
               />
             </div>
+          </div>
 
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Type filter */}
+            <div className="inline-flex flex-wrap max-w-full p-1 rounded-lg bg-black/[0.045] dark:bg-white/[0.06] gap-0.5">
+              {(
+                [
+                  { id: 'all', label: lang === 'ar' ? 'الكل' : 'Tous' },
+                  { id: 'ferraille', label: lang === 'ar' ? 'فيراي' : 'Ferraille' },
+                  { id: 'dealer', label: lang === 'ar' ? 'قطع غيار' : 'Pièces neuves' },
+                  { id: 'hybrid', label: lang === 'ar' ? 'مختلط' : 'Hybride' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setMerchantTypeFilter(item.id)}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    merchantTypeFilter === item.id
+                      ? 'bg-white dark:bg-[#333333] text-[#1B1B1B] dark:text-white shadow-xs font-semibold'
+                      : 'text-[#5C5C5C] dark:text-[#A3A3A3]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Governorate filter */}
+            <select
+              value={merchantGovFilter}
+              onChange={(e) => setMerchantGovFilter(e.target.value)}
+              aria-label={lang === 'ar' ? 'تصفية حسب الولاية' : 'Filtrer par gouvernorat'}
+              className="h-8 px-2.5 text-xs rounded-lg border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#242424] text-[#1B1B1B] dark:text-[#F5F5F5]"
+            >
+              <option value="all">{lang === 'ar' ? 'كل الولايات (24)' : 'Tous gouvernorats'}</option>
+              {TUNISIA_GOVERNORATES.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g[lang]}
+                </option>
+              ))}
+            </select>
+
+            {/* Verification Status filter */}
             <div className="inline-flex p-1 rounded-lg bg-black/[0.045] dark:bg-white/[0.06]">
               {(
                 [
@@ -538,7 +867,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => setStatusFilter(item.id)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                     statusFilter === item.id
                       ? 'bg-white dark:bg-[#333333] text-[#1B1B1B] dark:text-white shadow-xs font-semibold'
                       : 'text-[#5C5C5C] dark:text-[#A3A3A3]'
@@ -678,6 +1007,9 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
               <tr className="border-b border-[#E2E8F0] dark:border-white/[0.08] text-xs text-[#5C5C5C] dark:text-[#A3A3A3] bg-black/[0.02] dark:bg-white/[0.02]">
                 <th className="text-start font-semibold py-3.5 px-5">{t.admin.colMerchant}</th>
                 <th className="text-start font-semibold py-3.5 px-3">{t.admin.colGov}</th>
+                <th className="text-start font-semibold py-3.5 px-3">
+                  {lang === 'ar' ? 'الهاتف / واتساب' : 'Tél. / WhatsApp'}
+                </th>
                 <th className="text-start font-semibold py-3.5 px-3">{t.admin.colFiscal}</th>
                 <th className="text-end font-semibold py-3.5 px-3">{t.admin.colTrust}</th>
                 <th className="text-start font-semibold py-3.5 px-3">{t.admin.colTier}</th>
@@ -689,17 +1021,19 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
               {filteredMerchants.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={8}
                     className="py-10 px-5 text-center text-xs sm:text-sm text-[#5C5C5C] dark:text-[#A3A3A3]"
                   >
                     {lang === 'ar'
-                      ? 'لا توجد محلات مسجلة بعد — اضغط «إضافة محل حقيقي» لإضافة أول تاجر.'
-                      : 'Aucun magasin enregistré pour le moment — cliquez sur « Ajouter un magasin réel ».'}
+                      ? 'لا توجد نتائج مطابقة للبحث الحالي.'
+                      : 'Aucun résultat ne correspond à vos filtres.'}
                   </td>
                 </tr>
               ) : (
                 filteredMerchants.map((m) => {
                   const isVerified = m.verificationStatus === 'verified';
+                  const telHref = `tel:${m.phone.replace(/\s+/g, '')}`;
+                  const waHref = `https://wa.me/${m.whatsapp.replace(/\D/g, '')}`;
                   return (
                     <tr
                       key={m.id}
@@ -717,9 +1051,33 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                             .filter(Boolean)
                             .join(', ')}
                         </div>
+                        <div className="text-[11px] text-[#71717A] dark:text-[#A1A1AA] mt-0.5">
+                          {lang === 'ar' ? m.districtAr : m.districtFr}
+                        </div>
                       </td>
                       <td className="py-3.5 px-3 text-xs text-[#3F3F46] dark:text-[#D4D4D8] whitespace-nowrap">
                         {getGovernorateLabel(m.governorateId, lang)}
+                      </td>
+                      <td className="py-3.5 px-3 whitespace-nowrap">
+                        <div className="flex flex-col gap-1">
+                          <a
+                            href={telHref}
+                            dir="ltr"
+                            className="inline-flex items-center gap-1 text-xs font-mono-tabular font-medium text-[#0067C0] dark:text-[#4CC2FF] hover:underline"
+                          >
+                            <Phone className="w-3 h-3 shrink-0" />
+                            <span>{m.phone}</span>
+                          </a>
+                          <a
+                            href={waHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F7B0F] dark:text-[#6CCB5F] hover:underline"
+                          >
+                            <MessageCircle className="w-3 h-3 shrink-0" />
+                            <span>WhatsApp</span>
+                          </a>
+                        </div>
                       </td>
                       <td className="py-3.5 px-3 font-mono-tabular text-xs text-[#525252] dark:text-[#B3B3B3] whitespace-nowrap">
                         {m.matriculeFiscal}
@@ -805,39 +1163,85 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
           </table>
         </div>
       </section>
+      )}
 
       {/* Mechanics & Garages Verification Table */}
+      {(adminTab === 'all' || adminTab === 'mechanics') && (
       <section className="fluent-card rounded-xl overflow-hidden">
-        <div className="p-5 border-b border-[#E2E8F0] dark:border-white/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-base font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
-              {lang === 'ar'
-                ? 'إدارة توثيق الورشات والميكانيكيين'
-                : 'Gestion des Mécaniciens & Garages'}
-            </h2>
-            <button
-              type="button"
-              onClick={() => setShowAddMechanic((prev) => !prev)}
-              className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] text-white dark:text-[#0B192C] transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>
-                {lang === 'ar' ? 'إضافة ميكانيكي / ورشة حقيقية' : 'Ajouter un garage réel'}
+        <div className="p-5 border-b border-[#E2E8F0] dark:border-white/[0.08] space-y-3.5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Wrench className="w-5 h-5 text-[#0067C0] dark:text-[#4CC2FF]" />
+              <h2 className="text-base font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
+                {lang === 'ar'
+                  ? 'لائحة أصحاب محلات وورشات الميكانيك'
+                  : 'Gestion des Mécaniciens & Garages'}
+              </h2>
+              <span className="px-2 py-0.5 rounded-full text-xs font-bold font-mono-tabular bg-[#0067C0]/10 text-[#0067C0] dark:bg-[#4CC2FF]/15 dark:text-[#4CC2FF]">
+                {filteredMechanics.length} / {mechanics.length}
               </span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => setShowAddMechanic((prev) => !prev)}
+                className="btn-primary !min-h-[32px] h-8 !px-3 !rounded-lg text-xs"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>
+                  {lang === 'ar' ? 'إضافة ميكانيكي / ورشة حقيقية' : 'Ajouter un garage réel'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportMechanicsCsv}
+                disabled={filteredMechanics.length === 0}
+                className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold border border-[#0F7B0F]/35 text-[#0F7B0F] dark:text-[#6CCB5F] hover:bg-[#0F7B0F]/10 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <FileSpreadsheet className="w-3.5 h-3.5 hidden sm:inline" />
+                <span>{lang === 'ar' ? 'تصدير CSV' : 'Export CSV'}</span>
+              </button>
+            </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative w-full sm:w-64">
+            <div className="relative w-full lg:w-72">
               <Search className="w-4 h-4 text-[#71717A] absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
               <input
                 type="text"
                 value={mechSearchQuery}
                 onChange={(e) => setMechSearchQuery(e.target.value)}
-                placeholder={lang === 'ar' ? 'ابحث باسم الورشة أو الولاية...' : 'Rechercher un garage...'}
+                placeholder={lang === 'ar' ? 'ابحث باسم الورشة، الهاتف أو الولاية...' : 'Rechercher un garage...'}
                 className="w-full h-9 ps-9 pe-3 text-xs rounded-lg border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#242424] text-[#1B1B1B] dark:text-[#F5F5F5]"
               />
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              value={mechGovFilter}
+              onChange={(e) => setMechGovFilter(e.target.value)}
+              aria-label={lang === 'ar' ? 'تصفية الورشات حسب الولاية' : 'Filtrer par gouvernorat'}
+              className="h-8 px-2.5 text-xs rounded-lg border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#242424] text-[#1B1B1B] dark:text-[#F5F5F5]"
+            >
+              <option value="all">{lang === 'ar' ? 'كل الولايات (24)' : 'Tous gouvernorats'}</option>
+              {TUNISIA_GOVERNORATES.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g[lang]}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={mechServiceFilter}
+              onChange={(e) => setMechServiceFilter(e.target.value)}
+              aria-label={lang === 'ar' ? 'تصفية حسب الخدمة' : 'Filtrer par service'}
+              className="h-8 px-2.5 text-xs rounded-lg border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#242424] text-[#1B1B1B] dark:text-[#F5F5F5]"
+            >
+              <option value="all">{lang === 'ar' ? 'كل الاختصاصات' : 'Tous services'}</option>
+              {(Object.keys(t.mechanics.services) as MechanicServiceType[]).map((srvKey) => (
+                <option key={srvKey} value={srvKey}>
+                  {t.mechanics.services[srvKey]}
+                </option>
+              ))}
+            </select>
 
             <div className="inline-flex p-1 rounded-lg bg-black/[0.045] dark:bg-white/[0.06]">
               {(
@@ -852,7 +1256,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => setMechStatusFilter(item.id)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                     mechStatusFilter === item.id
                       ? 'bg-white dark:bg-[#333333] text-[#1B1B1B] dark:text-white shadow-xs font-semibold'
                       : 'text-[#5C5C5C] dark:text-[#A3A3A3]'
@@ -1015,6 +1419,8 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
               ) : (
                 filteredMechanics.map((w) => {
                   const isVerified = w.verificationStatus === 'verified';
+                  const telHref = `tel:${w.phone.replace(/\s+/g, '')}`;
+                  const waHref = `https://wa.me/${w.whatsapp.replace(/\D/g, '')}`;
                   return (
                     <tr
                       key={w.id}
@@ -1028,12 +1434,42 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                           {lang === 'ar' ? w.districtAr : w.districtFr} ·{' '}
                           {w.services.map((s) => t.mechanics.services[s]).slice(0, 2).join(' · ')}
                         </div>
+                        <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] font-medium">
+                          {w.hasDiagnosticTool && (
+                            <span className="text-[#0067C0] dark:text-[#4CC2FF]">
+                              {lang === 'ar' ? '✓ سكانير تشخيص' : '✓ Scanner diag.'}
+                            </span>
+                          )}
+                          {w.emergencyRoadside && (
+                            <span className="text-[#B45309] dark:text-[#FBBF24]">
+                              {lang === 'ar' ? '✓ ديباناج 24/7' : '✓ SOS 24/7'}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3.5 px-3 text-xs whitespace-nowrap">
                         {getGovernorateLabel(w.governorateId, lang)}
                       </td>
-                      <td className="py-3.5 px-3 font-mono-tabular text-xs whitespace-nowrap" dir="ltr">
-                        {w.phone}
+                      <td className="py-3.5 px-3 whitespace-nowrap">
+                        <div className="flex flex-col gap-1">
+                          <a
+                            href={telHref}
+                            dir="ltr"
+                            className="inline-flex items-center gap-1 text-xs font-mono-tabular font-medium text-[#0067C0] dark:text-[#4CC2FF] hover:underline"
+                          >
+                            <Phone className="w-3 h-3 shrink-0" />
+                            <span>{w.phone}</span>
+                          </a>
+                          <a
+                            href={waHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F7B0F] dark:text-[#6CCB5F] hover:underline"
+                          >
+                            <MessageCircle className="w-3 h-3 shrink-0" />
+                            <span>WhatsApp</span>
+                          </a>
+                        </div>
                       </td>
                       <td className="py-3.5 px-3 whitespace-nowrap">
                         {w.verificationStatus === 'verified' && (
@@ -1082,8 +1518,10 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
           </table>
         </div>
       </section>
+      )}
 
       {/* Admin-Only Monetization & 2-Month Launch Strategy Console */}
+      {(adminTab === 'all' || adminTab === 'monetization') && (
       <section className="fluent-card rounded-xl p-6 sm:p-8 space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#E2E8F0] dark:border-white/[0.08] pb-5">
           <div className="space-y-1">
@@ -1442,25 +1880,52 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
           );
         })()}
       </section>
+      )}
 
       {/* Official 3D Platform Icon Selector Studio */}
-      <AdminIconStudio
-        lang={lang}
-        activeIconId={activeIconId}
-        isFirebaseAdmin={isFirebaseAdmin}
-        onSelectIcon={onSelectPlatformIcon}
-      />
+      {(adminTab === 'all' || adminTab === 'icon') && (
+        <AdminIconStudio
+          lang={lang}
+          activeIconId={activeIconId}
+          isFirebaseAdmin={isFirebaseAdmin}
+          onSelectIcon={onSelectPlatformIcon}
+        />
+      )}
 
       {/* Promotional Links, Ad Banners & Copy Studio */}
-      <AdminCampaignsStudio
-        lang={lang}
-        adCampaigns={adCampaigns}
-        onAddCampaign={onAddAdCampaign}
-        onUpdatePlacement={onUpdateAdPlacement}
-      />
+      {(adminTab === 'all' || adminTab === 'campaigns') && (
+        <AdminCampaignsStudio
+          lang={lang}
+          adCampaigns={adCampaigns}
+          onAddCampaign={onAddAdCampaign}
+          onUpdatePlacement={onUpdateAdPlacement}
+        />
+      )}
 
       {/* Ntfy Push Notifications & QR Studio */}
-      <AdminNtfyStudio lang={lang} t={t} />
+      {(adminTab === 'all' || adminTab === 'ntfy') && (
+        <AdminNtfyStudio
+          lang={lang}
+          t={t}
+          ntfyConfig={ntfyConfig}
+          isFirebaseAdmin={isFirebaseAdmin}
+          onUpdateNtfyConfig={onUpdateNtfyConfig}
+        />
+      )}
+
+      {/* Tab A: D17 Subscriptions & Manual Approvals */}
+      {(adminTab === 'all' || adminTab === 'billing_d17') && (
+        <AdminSubscriptionsTab
+          lang={lang}
+          merchants={merchants}
+          adminEmail={adminEmail}
+        />
+      )}
+
+      {/* Tab B: Safe Sales Escrow & Commissions */}
+      {(adminTab === 'all' || adminTab === 'escrow_sales') && (
+        <AdminEscrowTab lang={lang} />
+      )}
 
       {/* Merchant Compliance Dossier Drawer */}
       {inspectedMerchant && (

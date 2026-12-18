@@ -34,14 +34,13 @@ export const PWAInstallControl: React.FC<PWAInstallControlProps> = ({ lang, onOp
     <button
       type="button"
       onClick={handleClick}
-      className="h-9 px-2.5 sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold border border-[#E2E8F0] dark:border-white/[0.1] bg-white/70 dark:bg-white/[0.04] text-[#1B1B1B] dark:text-[#F5F5F5] hover:bg-white dark:hover:bg-white/[0.09] hover:border-[#0067C0]/35 dark:hover:border-[#4CC2FF]/35 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0067C0] dark:focus-visible:ring-[#4CC2FF] cursor-pointer"
+      className="btn-crystal-soft h-9 w-9 xl:w-auto xl:px-3 text-xs whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
       title={lang === 'ar' ? 'تثبيت تطبيق تيكسيار' : 'Installer l’application Texiar'}
       aria-label={lang === 'ar' ? 'تثبيت تطبيق تيكسيار' : 'Installer l’application Texiar'}
     >
-      <Download className="w-3.5 h-3.5 text-[#0067C0] dark:text-[#4CC2FF] shrink-0" />
-      <span className="sm:hidden">{lang === 'ar' ? 'تثبيت' : 'Installer'}</span>
-      <span className="hidden sm:inline">
-        {lang === 'ar' ? 'تثبيت التطبيق' : 'Installer l’App'}
+      <Download className="w-4 h-4 shrink-0" />
+      <span className="hidden xl:inline">
+        {lang === 'ar' ? 'تثبيت' : 'Installer'}
       </span>
     </button>
   );

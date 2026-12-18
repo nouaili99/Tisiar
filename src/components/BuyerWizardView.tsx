@@ -269,15 +269,15 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
               <button
                 type="button"
                 onClick={scrollToWizard}
-                className="h-11 px-6 inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] dark:hover:bg-[#70CEFF] text-white dark:text-[#0B192C] transition-colors duration-150 shadow-sm whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#0067C0] dark:focus-visible:ring-[#4CC2FF]"
+                className="btn-primary min-h-12 h-auto py-2.5 px-5 sm:px-6 text-sm sm:text-[15px]"
               >
                 <span>{t.hero.ctaPrimary}</span>
-                <NextIcon className="w-4 h-4" />
+                <NextIcon className="w-4 h-4 shrink-0" />
               </button>
               <button
                 type="button"
                 onClick={() => onNavigateToQuotes()}
-                className="h-11 px-5 inline-flex items-center justify-center rounded-lg text-sm font-semibold border border-[#D4DBE4] dark:border-white/[0.12] bg-white/60 dark:bg-white/[0.04] text-[#1B1B1B] dark:text-[#F5F5F5] hover:bg-white dark:hover:bg-white/[0.08] transition-colors duration-150 whitespace-nowrap shrink-0"
+                className="btn-secondary min-h-12 h-auto py-2.5 px-5 text-sm sm:text-[15px]"
               >
                 {t.hero.ctaSecondary}
               </button>
@@ -369,8 +369,8 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
       <section ref={wizardRef} className="scroll-mt-24 grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Main Wizard Card (8 cols) */}
         <div className="xl:col-span-8 fluent-card rounded-xl overflow-hidden">
-          <div className="px-6 py-6 sm:px-8 border-b border-[#E2E8F0] dark:border-white/[0.08] flex flex-col md:flex-row md:items-center md:justify-between gap-5">
-            <div>
+          <div className="px-4 py-5 sm:px-8 sm:py-6 border-b border-[#E2E8F0] dark:border-white/[0.08] flex flex-col gap-4">
+            <div className="min-w-0">
               <h2 className="text-xl sm:text-2xl font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
                 {t.wizard.sectionTitle}
               </h2>
@@ -380,39 +380,32 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
             </div>
 
             {!submittedRequest && (
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5 w-full min-w-0">
                 {[
                   { num: 1 as const, label: t.wizard.step1 },
                   { num: 2 as const, label: t.wizard.step2 },
                   { num: 3 as const, label: t.wizard.step3 },
-                ].map((s, idx) => {
+                ].map((s) => {
                   const isCurrent = step === s.num;
                   const isCompleted = step > s.num;
                   return (
-                    <React.Fragment key={s.num}>
-                      <button
-                        type="button"
-                        onClick={() => setStep(s.num)}
-                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                          isCurrent
-                            ? 'bg-[#0067C0] dark:bg-[#4CC2FF] text-white dark:text-[#0B192C]'
-                            : isCompleted
-                              ? 'bg-[#0F7B0F]/10 dark:bg-[#6CCB5F]/15 text-[#0F7B0F] dark:text-[#6CCB5F]'
-                              : 'bg-black/[0.04] dark:bg-white/[0.06] text-[#5C5C5C] dark:text-[#A3A3A3] hover:text-[#1B1B1B] dark:hover:text-white'
-                        }`}
-                      >
-                        <span className="font-mono-tabular">
-                          {isCompleted ? <Check className="w-3.5 h-3.5" /> : `0${s.num}`}
-                        </span>
-                        <span>{s.label}</span>
-                      </button>
-                      {idx < 2 && (
-                        <span
-                          aria-hidden="true"
-                          className="hidden sm:block w-3 h-px bg-[#CBD5E1] dark:bg-white/[0.14]"
-                        />
-                      )}
-                    </React.Fragment>
+                    <button
+                      key={s.num}
+                      type="button"
+                      onClick={() => setStep(s.num)}
+                      className={`w-full min-w-0 inline-flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-2 sm:px-3 py-2 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer ${
+                        isCurrent
+                          ? 'btn-crystal-active'
+                          : isCompleted
+                            ? 'bg-[#0F7B0F]/10 dark:bg-[#6CCB5F]/15 text-[#0F7B0F] dark:text-[#6CCB5F]'
+                            : 'bg-black/[0.04] dark:bg-white/[0.06] text-[#5C5C5C] dark:text-[#A3A3A3] hover:text-[#1B1B1B] dark:hover:text-white'
+                      }`}
+                    >
+                      <span className="font-mono-tabular shrink-0 leading-none">
+                        {isCompleted ? <Check className="w-3.5 h-3.5" /> : `0${s.num}`}
+                      </span>
+                      <span className="truncate max-w-full leading-tight">{s.label}</span>
+                    </button>
                   );
                 })}
               </div>
@@ -451,17 +444,17 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigateToQuotes(submittedRequest.id)}
-                  className="h-11 px-6 inline-flex items-center gap-2 rounded-lg text-sm font-semibold bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] dark:hover:bg-[#70CEFF] text-white dark:text-[#0B192C] transition-colors whitespace-nowrap"
+                  className="btn-primary h-11 px-5 max-w-full justify-center text-sm"
                 >
-                  <span>{t.wizard.viewQuotesBtn}</span>
-                  <NextIcon className="w-4 h-4" />
+                  <span className="truncate">{t.wizard.viewQuotesBtn}</span>
+                  <NextIcon className="w-4 h-4 shrink-0" />
                 </button>
                 <button
                   type="button"
                   onClick={handleResetWizard}
-                  className="h-11 px-5 rounded-lg text-sm font-semibold border border-[#D4DBE4] dark:border-white/[0.12] text-[#1B1B1B] dark:text-[#F5F5F5] hover:bg-black/[0.03] dark:hover:bg-white/[0.05] transition-colors whitespace-nowrap"
+                  className="btn-secondary h-11 px-5 max-w-full justify-center text-sm"
                 >
-                  {t.wizard.createAnotherBtn}
+                  <span className="truncate">{t.wizard.createAnotherBtn}</span>
                 </button>
               </div>
             </div>
@@ -487,7 +480,7 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-8 gap-2">
                       {filteredBrands.map((brand) => {
                         const isSelected = brand.id === brandId;
                         return (
@@ -495,9 +488,9 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
                             key={brand.id}
                             type="button"
                             onClick={() => handleSelectBrand(brand.id)}
-                            className={`h-[74px] px-2 rounded-lg border flex flex-col items-center justify-center gap-1.5 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0067C0] dark:focus-visible:ring-[#4CC2FF] ${
+                            className={`h-[74px] min-w-0 overflow-hidden px-2 rounded-lg border flex flex-col items-center justify-center gap-1.5 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0067C0] dark:focus-visible:ring-[#4CC2FF] ${
                               isSelected
-                                ? 'bg-[#0067C0] dark:bg-[#4CC2FF] border-[#0067C0] dark:border-[#4CC2FF] text-white dark:text-[#0B192C] shadow-sm'
+                                ? 'btn-crystal-active'
                                 : 'bg-white/75 dark:bg-white/[0.03] border-[#E2E8F0] dark:border-white/[0.08] text-[#1B1B1B] dark:text-[#E5E5E5] hover:border-[#0067C0]/50 dark:hover:border-[#4CC2FF]/50 hover:bg-white dark:hover:bg-white/[0.06]'
                             }`}
                           >
@@ -591,7 +584,7 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
                           key={ft}
                           type="button"
                           onClick={() => setFuelType(ft)}
-                          className={`h-10 px-3 rounded-lg border text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
+                          className={`h-10 min-w-0 px-2 sm:px-3 rounded-lg border text-xs sm:text-sm font-medium transition-colors truncate ${
                             fuelType === ft
                               ? 'bg-[#0067C0]/10 dark:bg-[#4CC2FF]/15 border-[#0067C0] dark:border-[#4CC2FF] text-[#0067C0] dark:text-[#4CC2FF] font-semibold'
                               : 'bg-white/70 dark:bg-white/[0.03] border-[#E2E8F0] dark:border-white/[0.08] text-[#3F3F46] dark:text-[#D4D4D8] hover:bg-white dark:hover:bg-white/[0.06]'
@@ -749,22 +742,22 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
                               {t.wizard.photoDrop}
                             </button>
                           </div>
-                          <div className="flex items-center justify-center gap-2">
+                          <div className="flex flex-wrap items-center justify-center gap-2 max-w-full">
                             <button
                               type="button"
                               onClick={() => fileInputRef.current?.click()}
-                              className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#2C2C2C]"
+                              className="h-8 px-3 max-w-full inline-flex items-center gap-1.5 rounded-lg text-xs font-medium border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#2C2C2C]"
                             >
-                              <Upload className="w-3.5 h-3.5" />
-                              <span>{lang === 'ar' ? 'اختيار ملف' : 'Parcourir'}</span>
+                              <Upload className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">{lang === 'ar' ? 'اختيار ملف' : 'Parcourir'}</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => setPhotoUrl(ASSET_IMAGES.steeringRack)}
-                              className="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg text-xs font-medium text-[#525252] dark:text-[#B3B3B3] hover:text-[#0067C0] dark:hover:text-[#4CC2FF]"
+                              className="h-8 px-2.5 max-w-full inline-flex items-center gap-1 rounded-lg text-xs font-medium text-[#525252] dark:text-[#B3B3B3] hover:text-[#0067C0] dark:hover:text-[#4CC2FF]"
                             >
-                              <ImagePlus className="w-3.5 h-3.5" />
-                              <span>{t.wizard.useSamplePhoto}</span>
+                              <ImagePlus className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">{t.wizard.useSamplePhoto}</span>
                             </button>
                           </div>
                         </div>
@@ -873,8 +866,8 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
                 </div>
               )}
 
-              <div className="pt-5 border-t border-[#E2E8F0] dark:border-white/[0.08] flex items-center justify-between gap-4">
-                <div>
+              <div className="pt-5 border-t border-[#E2E8F0] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
                   {step > 1 && (
                     <button
                       type="button"
@@ -882,31 +875,31 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
                         setErrorMsg(null);
                         setStep((prev) => (prev === 3 ? 2 : 1));
                       }}
-                      className="h-11 px-5 inline-flex items-center gap-2 rounded-lg text-sm font-semibold border border-[#D4DBE4] dark:border-white/[0.12] text-[#1B1B1B] dark:text-[#F5F5F5] hover:bg-black/[0.03] dark:hover:bg-white/[0.05] transition-colors whitespace-nowrap"
+                      className="btn-secondary h-11 px-4 sm:px-5 max-w-full text-sm"
                     >
-                      <PrevIcon className="w-4 h-4" />
-                      <span>{t.wizard.prev}</span>
+                      <PrevIcon className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{t.wizard.prev}</span>
                     </button>
                   )}
                 </div>
 
-                <div>
+                <div className="min-w-0 max-w-full ms-auto">
                   {step < 3 ? (
                     <button
                       type="button"
                       onClick={handleNext}
-                      className="h-11 px-6 inline-flex items-center gap-2 rounded-lg text-sm font-semibold bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] dark:hover:bg-[#70CEFF] text-white dark:text-[#0B192C] transition-colors shadow-sm whitespace-nowrap"
+                      className="btn-primary h-11 px-5 sm:px-6 max-w-full text-sm"
                     >
-                      <span>{t.wizard.next}</span>
-                      <NextIcon className="w-4 h-4" />
+                      <span className="truncate">{t.wizard.next}</span>
+                      <NextIcon className="w-4 h-4 shrink-0" />
                     </button>
                   ) : (
                     <button
                       type="submit"
-                      className="h-11 px-6 inline-flex items-center gap-2 rounded-lg text-sm font-semibold bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] dark:hover:bg-[#70CEFF] text-white dark:text-[#0B192C] transition-colors shadow-sm whitespace-nowrap"
+                      className="btn-primary h-11 px-4 sm:px-6 max-w-full text-sm"
                     >
-                      <span>{t.wizard.submit}</span>
-                      <Check className="w-4 h-4" />
+                      <span className="truncate">{t.wizard.submit}</span>
+                      <Check className="w-4 h-4 shrink-0" />
                     </button>
                   )}
                 </div>
@@ -1054,7 +1047,7 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
             </p>
           </div>
 
-          <div className="text-xs font-medium text-[#0067C0] dark:text-[#4CC2FF] whitespace-nowrap">
+          <div className="text-xs font-medium text-[#0067C0] dark:text-[#4CC2FF]">
             {t.wizard.network.deliveryLabel}{' '}
             <strong>
               {lang === 'ar' ? activeRegionMeta.deliveryEtaAr : activeRegionMeta.deliveryEtaFr}
@@ -1063,7 +1056,7 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
         </div>
 
         {/* Regional Segmented Selector */}
-        <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-black/[0.04] dark:bg-white/[0.05] w-fit">
+        <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-black/[0.04] dark:bg-white/[0.05] w-fit max-w-full">
           {TUNISIA_REGIONS.map((region) => {
             const isSelected = region.id === selectedRegion;
             return (
@@ -1071,7 +1064,7 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
                 key={region.id}
                 type="button"
                 onClick={() => setSelectedRegion(region.id)}
-                className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all duration-150 whitespace-nowrap ${
+                className={`px-3 py-2 rounded-lg text-xs font-semibold transition-all duration-150 max-w-full truncate ${
                   isSelected
                     ? 'bg-white dark:bg-[#323232] text-[#0067C0] dark:text-[#4CC2FF] shadow-xs'
                     : 'text-[#5C5C5C] dark:text-[#A3A3A3] hover:text-[#1B1B1B] dark:hover:text-white'
@@ -1094,7 +1087,7 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
                     key={gov.id}
                     type="button"
                     onClick={() => handlePickGovernorateFromNetwork(gov.id)}
-                    className={`fluent-reveal p-3.5 rounded-lg border text-start flex items-center justify-between gap-2 ${
+                    className={`fluent-reveal min-w-0 overflow-hidden p-3.5 rounded-lg border text-start flex items-center justify-between gap-2 ${
                       isActiveGov
                         ? 'bg-[#0067C0]/10 dark:bg-[#4CC2FF]/15 border-[#0067C0] dark:border-[#4CC2FF] text-[#0067C0] dark:text-[#4CC2FF]'
                         : 'bg-white/70 dark:bg-white/[0.03] border-[#E2E8F0] dark:border-white/[0.08] text-[#1B1B1B] dark:text-[#F5F5F5]'

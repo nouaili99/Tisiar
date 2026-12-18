@@ -427,6 +427,80 @@ async function startServer() {
     res.redirect(302, safeTarget);
   });
 
+  // Server-side notification proxy to ntfy server (bypasses browser CORS & cross-site restrictions)
+  app.post('/api/notify', async (req, res) => {
+    const rawTopic = typeof req.body?.topic === 'string' ? req.body.topic.trim() : '';
+    const rawTitle = typeof req.body?.title === 'string' ? req.body.title.trim() : 'Texiar';
+    const rawMessage = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+    const priority = Number(req.body?.priority) || 3;
+    const rawServer = typeof req.body?.serverUrl === 'string' ? req.body.serverUrl.trim() : 'https://ntfy.sh';
+    const tags = Array.isArray(req.body?.tags) ? req.body.tags : ['wrench', 'car'];
+    const clickUrl = typeof req.body?.clickUrl === 'string' ? req.body.clickUrl : undefined;
+    const authToken = typeof req.body?.authToken === 'string' ? req.body.authToken.trim() : undefined;
+
+    if (!rawTopic) {
+      res.status(400).json({ ok: false, error: 'TOPIC_REQUIRED' });
+      return;
+    }
+    if (!rawMessage) {
+      res.status(400).json({ ok: false, error: 'MESSAGE_REQUIRED' });
+      return;
+    }
+
+    let targetServer = 'https://ntfy.sh';
+    try {
+      const parsed = new URL(rawServer);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        targetServer = parsed.toString().replace(/\/+$/, '');
+      }
+    } catch {
+      targetServer = 'https://ntfy.sh';
+    }
+
+    const payload: Record<string, unknown> = {
+      topic: rawTopic,
+      title: rawTitle.slice(0, 140),
+      message: rawMessage.slice(0, 1500),
+      priority,
+      tags,
+    };
+    if (clickUrl) {
+      payload.click = clickUrl;
+    }
+
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (authToken) {
+      headers['Authorization'] = `Bearer ${authToken}`;
+    }
+
+    try {
+      const ntfyRes = await fetch(`${targetServer}/`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000),
+      });
+
+      const responseText = await ntfyRes.text().catch(() => '');
+      if (ntfyRes.ok) {
+        res.json({ ok: true, server: targetServer, topic: rawTopic });
+      } else {
+        res.status(ntfyRes.status).json({
+          ok: false,
+          status: ntfyRes.status,
+          error: responseText || ntfyRes.statusText,
+        });
+      }
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  });
+
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve(process.cwd(), 'dist');
 

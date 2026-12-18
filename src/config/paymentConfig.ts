@@ -1,0 +1,143 @@
+export const PAYMENT_CONFIG = {
+  ADMIN_D17_PHONE: 'XX XXX XXX', // replace with your real D17 phone
+  ADMIN_EDINAR_CARD: 'XXXX XXXX XXXX XXXX', // replace with your e-Dinar card number
+  ADMIN_ACCOUNT_NAME: "Qit'a TN - Admin",
+  ESCROW_FEE_PERCENT: 5, // 5% safe transaction fee for inter-governorate sales
+  NTFY_SERVER_URL: 'https://ntfy.sh',
+  NTFY_TOPIC: 'qita-tn-d17-alerts-CHANGE_ME', // private/hard-to-guess topic name
+} as const;
+
+export const ADMIN_D17_PHONE = PAYMENT_CONFIG.ADMIN_D17_PHONE;
+export const ADMIN_EDINAR_CARD = PAYMENT_CONFIG.ADMIN_EDINAR_CARD;
+export const ADMIN_ACCOUNT_NAME = PAYMENT_CONFIG.ADMIN_ACCOUNT_NAME;
+export const ESCROW_FEE_PERCENT = PAYMENT_CONFIG.ESCROW_FEE_PERCENT;
+export const NTFY_SERVER_URL = PAYMENT_CONFIG.NTFY_SERVER_URL;
+export const NTFY_TOPIC = PAYMENT_CONFIG.NTFY_TOPIC;
+
+export type BillingPlanId = 'trial_30d' | 'standard_30d' | 'pro_30d' | 'credits_20';
+
+export interface BillingPlanSpec {
+  id: BillingPlanId;
+  paymentType: 'subscription' | 'credits';
+  amountTnd: number;
+  durationDays: number;
+  creditsAdded: number;
+  tierGranted?: 'trial' | 'standard' | 'pro';
+  labelAr: string;
+  labelFr: string;
+  summaryAr: string;
+  summaryFr: string;
+  featuresAr: string[];
+  featuresFr: string[];
+  recommended?: boolean;
+}
+
+export const BILLING_PLANS: BillingPlanSpec[] = [
+  {
+    id: 'trial_30d',
+    paymentType: 'subscription',
+    amountTnd: 0,
+    durationDays: 30,
+    creditsAdded: 0,
+    tierGranted: 'trial',
+    labelAr: 'الباقة التجريبية',
+    labelFr: 'Essai gratuit',
+    summaryAr: '30 يومًا مجانًا عند الانضمام أو بالتفعيل اليدوي من الإدارة',
+    summaryFr: '30 jours gratuits activés par défaut ou manuellement par l’Admin',
+    featuresAr: [
+      'استقبال طلبات القطع في ولايتك',
+      'إرسال عروض الأسعار للعملاء',
+      'تفعيل فوري لمدة 30 يومًا',
+    ],
+    featuresFr: [
+      'Accès aux demandes de votre gouvernorat',
+      'Envoi de devis aux acheteurs',
+      'Activation 30 jours',
+    ],
+  },
+  {
+    id: 'standard_30d',
+    paymentType: 'subscription',
+    amountTnd: 50,
+    durationDays: 30,
+    creditsAdded: 0,
+    tierGranted: 'standard',
+    labelAr: 'الباقة القياسية',
+    labelFr: 'Standard',
+    summaryAr: '50 د.ت / شهر عبر D17 فقط',
+    summaryFr: '50 TND / mois via D17 uniquement',
+    featuresAr: [
+      'وصول غير محدود لطلبات 24 ولاية',
+      'ظهور متجر موثّق في مقارنة الأسعار',
+      'دعم البيع المضمون (Escrow D17)',
+    ],
+    featuresFr: [
+      'Accès illimité aux 24 gouvernorats',
+      'Profil vendeur actif dans les devis',
+      'Éligible au paiement Escrow D17',
+    ],
+  },
+  {
+    id: 'pro_30d',
+    paymentType: 'subscription',
+    amountTnd: 90,
+    durationDays: 30,
+    creditsAdded: 0,
+    tierGranted: 'pro',
+    labelAr: 'باقة موثّق Pro',
+    labelFr: 'Vérifié Pro',
+    summaryAr: '90 د.ت / شهر — شارة ذهبية/خضراء وأولوية الطلبات',
+    summaryFr: '90 TND / mois — Badge Or/Émeraude & priorité',
+    featuresAr: [
+      'شارة «موثّق Pro» ذهبية/زمردية بارزة',
+      'أولوية استقبال وتنبيهات الطلبات العاجلة',
+      'ترتيب متقدم في نتائج بحث المشترين',
+    ],
+    featuresFr: [
+      'Badge « Vérifié Pro » Or / Émeraude',
+      'Priorité sur les demandes urgentes',
+      'Classement prioritaire chez les acheteurs',
+    ],
+    recommended: true,
+  },
+  {
+    id: 'credits_20',
+    paymentType: 'credits',
+    amountTnd: 20,
+    durationDays: 0,
+    creditsAdded: 20,
+    labelAr: 'باقة شحن النقاط',
+    labelFr: 'Pack Crédits',
+    summaryAr: '20 د.ت = 20 نقطة لكشف أرقام هواتف المشترين',
+    summaryFr: '20 TND = 20 crédits pour débloquer les téléphones',
+    featuresAr: [
+      '20 عملية كشف رقم هاتف عميل مباشرة',
+      'لا تنتهي صلاحيتها بانتهاء الشهر',
+      'مثالية للمبيعات الفورية السريعة',
+    ],
+    featuresFr: [
+      '20 déblocages directs de numéros clients',
+      'Crédits cumulables sans expiration mensuelle',
+      'Idéal pour les ventes rapides',
+    ],
+  },
+];
+
+export function getBillingPlanById(planId: string): BillingPlanSpec | undefined {
+  return BILLING_PLANS.find((p) => p.id === planId);
+}
+
+export function calculateEscrowBreakdown(partPriceTnd: number): {
+  partPriceTnd: number;
+  platformFeeTnd: number;
+  totalPaidTnd: number;
+} {
+  const safePrice = Math.max(0, Number(partPriceTnd) || 0);
+  const platformFeeTnd = Math.round(safePrice * (ESCROW_FEE_PERCENT / 100) * 100) / 100;
+  const totalPaidTnd = Math.round((safePrice + platformFeeTnd) * 100) / 100;
+  return {
+    partPriceTnd: Math.round(safePrice * 100) / 100,
+    platformFeeTnd,
+    totalPaidTnd,
+  };
+}

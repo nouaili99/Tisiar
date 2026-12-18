@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   Check,
@@ -33,6 +33,13 @@ import {
 } from '../types/marketplace';
 import { PartImage } from './BrandMark';
 import { SponsoredAdSlot } from './SponsoredAdSlot';
+import {
+  BillingSnapshot,
+  getBillingSnapshot,
+  subscribeBilling,
+} from '../services/billingService';
+import { EscrowOrderModal } from './EscrowOrderModal';
+import { EscrowStatusTracker } from './EscrowStatusTracker';
 
 interface QuotesComparisonHubProps {
   lang: Language;
@@ -75,6 +82,15 @@ export const QuotesComparisonHub: React.FC<QuotesComparisonHubProps> = ({
     mode: 'whatsapp' | 'call';
   } | null>(null);
   const [copiedPhone, setCopiedPhone] = useState(false);
+  const [billing, setBilling] = useState<BillingSnapshot>(() => getBillingSnapshot());
+  const [escrowTarget, setEscrowTarget] = useState<{
+    quote: PartQuote;
+    merchant: Merchant;
+  } | null>(null);
+
+  useEffect(() => {
+    return subscribeBilling(setBilling);
+  }, []);
 
   const activeRequest = useMemo(
     () => requests.find((r) => r.id === selectedRequestId) ?? requests[0],
@@ -138,7 +154,7 @@ export const QuotesComparisonHub: React.FC<QuotesComparisonHubProps> = ({
             <button
               type="button"
               onClick={onCreateFirstRequest}
-              className="h-11 px-6 rounded-lg text-sm font-semibold bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] dark:hover:bg-[#70CEFF] text-white dark:text-[#0B192C] transition-colors"
+              className="btn-primary h-11 px-6 text-sm"
             >
               {lang === 'ar' ? 'إرسال أول طلب قطعة الآن' : 'Publier votre première demande'}
             </button>
@@ -357,7 +373,7 @@ export const QuotesComparisonHub: React.FC<QuotesComparisonHubProps> = ({
                   title={t.quotes.viewCards}
                   className={`p-1.5 rounded-md transition-colors ${
                     viewMode === 'cards'
-                      ? 'bg-[#0067C0] dark:bg-[#4CC2FF] text-white dark:text-[#0B192C]'
+                      ? 'btn-crystal-active'
                       : 'text-[#5C5C5C] dark:text-[#A3A3A3]'
                   }`}
                 >
@@ -369,7 +385,7 @@ export const QuotesComparisonHub: React.FC<QuotesComparisonHubProps> = ({
                   title={t.quotes.viewMatrix}
                   className={`p-1.5 rounded-md transition-colors ${
                     viewMode === 'matrix'
-                      ? 'bg-[#0067C0] dark:bg-[#4CC2FF] text-white dark:text-[#0B192C]'
+                      ? 'btn-crystal-active'
                       : 'text-[#5C5C5C] dark:text-[#A3A3A3]'
                   }`}
                 >
@@ -391,7 +407,7 @@ export const QuotesComparisonHub: React.FC<QuotesComparisonHubProps> = ({
               <button
                 type="button"
                 onClick={onSwitchToMerchant}
-                className="h-10 px-5 rounded-lg text-sm font-semibold bg-[#0067C0] dark:bg-[#4CC2FF] text-white dark:text-[#0B192C] hover:opacity-90 transition-opacity"
+                className="btn-primary h-10 px-5 text-sm"
               >
                 {t.quotes.goToMerchant}
               </button>
@@ -569,7 +585,7 @@ export const QuotesComparisonHub: React.FC<QuotesComparisonHubProps> = ({
                             className={`w-full h-9 px-3 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
                               isAccepted
                                 ? 'bg-[#0F7B0F]/12 dark:bg-[#6CCB5F]/15 text-[#0F7B0F] dark:text-[#6CCB5F]'
-                                : 'bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] dark:hover:bg-[#70CEFF] text-white dark:text-[#0B192C]'
+                                : 'btn-crystal-active'
                             }`}
                           >
                             {isAccepted ? (
@@ -581,9 +597,60 @@ export const QuotesComparisonHub: React.FC<QuotesComparisonHubProps> = ({
                               <span>{t.quotes.acceptBtn}</span>
                             )}
                           </button>
+
+                          {(() => {
+                            const existingEscrow = billing.escrowOrders.find(
+                              (o) => o.offer_id === quote.id
+                            );
+                            if (existingEscrow) {
+                              return (
+                                <div className="text-[11px] font-semibold text-[#0369A1] dark:text-[#7DD3FC] text-center pt-0.5">
+                                  {lang === 'ar'
+                                    ? 'محمي عبر Escrow D17'
+                                    : 'Protégé via Escrow D17'}
+                                </div>
+                              );
+                            }
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => setEscrowTarget({ quote, merchant })}
+                                className="btn-crystal-soft w-full min-h-[36px] py-1.5 px-2.5 text-[11px] leading-tight text-center"
+                              >
+                                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                                <span>
+                                  {lang === 'ar'
+                                    ? 'شراء مضمون عبر المنصة (Escrow)'
+                                    : 'Achat sécurisé (Escrow)'}
+                                </span>
+                              </button>
+                            );
+                          })()}
                         </div>
                       </div>
                     </div>
+
+                    {(() => {
+                      const existingEscrow = billing.escrowOrders.find(
+                        (o) => o.offer_id === quote.id
+                      );
+                      if (!existingEscrow) return null;
+                      return (
+                        <div className="mt-4 pt-4 border-t border-[#E2E8F0] dark:border-white/[0.08] space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="font-bold text-[#0369A1] dark:text-[#7DD3FC]">
+                              {lang === 'ar'
+                                ? 'حالة طلب الشراء المضمون (Escrow D17)'
+                                : 'Suivi Escrow D17'}
+                            </span>
+                            <span className="font-mono-tabular font-semibold text-[#1B1B1B] dark:text-[#F5F5F5]">
+                              {existingEscrow.total_paid_tnd.toFixed(2)} TND
+                            </span>
+                          </div>
+                          <EscrowStatusTracker lang={lang} status={existingEscrow.status} />
+                        </div>
+                      );
+                    })()}
                   </article>
                 );
               })}
@@ -802,6 +869,18 @@ export const QuotesComparisonHub: React.FC<QuotesComparisonHubProps> = ({
             </div>
           </div>
         </div>
+      )}
+      {escrowTarget && activeRequest && (
+        <EscrowOrderModal
+          lang={lang}
+          request={activeRequest}
+          quote={escrowTarget.quote}
+          merchant={escrowTarget.merchant}
+          onClose={() => setEscrowTarget(null)}
+          onOrderCreated={() => {
+            // Reactive billing state updates automatically via subscribeBilling
+          }}
+        />
       )}
     </div>
   );

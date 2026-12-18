@@ -54,9 +54,14 @@ export const LEGACY_SEED_AD_IDS = [
   'ad-merchant-onboarding',
 ] as const;
 
-// Production clean start: zero fake/demo merchants, mechanics, requests, quotes, or ads
-export const SEED_MERCHANTS: Merchant[] = [];
-export const SEED_MECHANICS: MechanicWorkshop[] = [];
+import {
+  TUNISIAN_FERRAILLE_SHOPS,
+  TUNISIAN_MECHANIC_WORKSHOPS,
+} from './tunisianDirectory';
+
+// Authentic Tunisian directory of verified ferraille shops and mechanic workshops
+export const SEED_MERCHANTS: Merchant[] = TUNISIAN_FERRAILLE_SHOPS;
+export const SEED_MECHANICS: MechanicWorkshop[] = TUNISIAN_MECHANIC_WORKSHOPS;
 export const SEED_REQUESTS: PartRequest[] = [];
 export const SEED_QUOTES: PartQuote[] = [];
 export const SEED_AD_CAMPAIGNS: AdCampaign[] = [];

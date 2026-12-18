@@ -322,7 +322,7 @@ export const AdminAuthGateModal: React.FC<AdminAuthGateModalProps> = ({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-11 rounded-lg text-sm font-semibold bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] text-white dark:text-[#0B192C] disabled:opacity-60"
+                className="btn-primary w-full h-11 text-sm disabled:opacity-60"
               >
                 {loading
                   ? '...'
@@ -359,7 +359,7 @@ export const AdminAuthGateModal: React.FC<AdminAuthGateModalProps> = ({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-11 rounded-lg text-sm font-semibold bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] text-white dark:text-[#0B192C] disabled:opacity-60"
+                className="btn-primary w-full h-11 text-sm disabled:opacity-60"
               >
                 {loading
                   ? '...'
@@ -404,7 +404,7 @@ export const AdminAuthGateModal: React.FC<AdminAuthGateModalProps> = ({
               type="button"
               onClick={handleGoogleAdminLogin}
               disabled={loading}
-              className="w-full h-11 rounded-lg text-sm font-semibold bg-[#0067C0] hover:bg-[#005A9E] dark:bg-[#4CC2FF] text-white dark:text-[#0B192C] inline-flex items-center justify-center gap-2 disabled:opacity-60"
+              className="btn-primary w-full h-11 text-sm disabled:opacity-60"
             >
               <Mail className="w-4 h-4" />
               <span>
