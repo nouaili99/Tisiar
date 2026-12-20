@@ -406,14 +406,43 @@ export function buildProspectWhatsAppUrl(prospect: ProspectRecord, template: str
   return `https://wa.me/${intlPhone}?text=${encodeURIComponent(msg)}`;
 }
 
+export async function getWhatsAppApiStatus(): Promise<{
+  configured: boolean;
+  templateName: string;
+  templateLang: string;
+}> {
+  try {
+    const res = await fetch('/api/whatsapp/status');
+    if (res.ok) {
+      const data = (await res.json()) as {
+        configured?: boolean;
+        templateName?: string;
+        templateLang?: string;
+      };
+      return {
+        configured: Boolean(data.configured),
+        templateName: data.templateName || '',
+        templateLang: data.templateLang || 'ar',
+      };
+    }
+  } catch {
+    // Ignore network errors
+  }
+  return { configured: false, templateName: '', templateLang: 'ar' };
+}
+
 export async function sendOutreachBatch(params: {
   prospectIds?: string[];
   template?: string;
   webhookUrl?: string;
+  useWhatsAppTemplate?: boolean;
+  whatsAppTemplateName?: string;
+  whatsAppTemplateLang?: string;
+  preferBuiltinWhatsApp?: boolean;
 }): Promise<{
   ok: boolean;
   sentCount: number;
-  mode: 'webhook' | 'queued';
+  mode: 'whatsapp_api' | 'webhook' | 'queued';
   error?: string;
 }> {
   const snap = getOutreachSnapshot();
@@ -446,9 +475,44 @@ export async function sendOutreachBatch(params: {
   }));
 
   let deliveryStatus: 'sent' | 'queued' | 'failed' = 'queued';
+  let mode: 'whatsapp_api' | 'webhook' | 'queued' = 'queued';
+  let sentCount = targets.length;
   let errorMessage: string | undefined;
 
-  if (activeWebhook) {
+  // Prefer built-in Meta WhatsApp Cloud API when explicitly requested or configured without webhook
+  if (params.preferBuiltinWhatsApp) {
+    mode = 'whatsapp_api';
+    try {
+      const res = await fetch('/api/whatsapp/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          recipients: messages,
+          useTemplate: Boolean(params.useWhatsAppTemplate && params.whatsAppTemplateName?.trim()),
+          templateName: params.whatsAppTemplateName?.trim() || '',
+          templateLang: params.whatsAppTemplateLang || 'ar',
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        sentCount?: number;
+        error?: string;
+      };
+      if (res.ok && data.ok) {
+        deliveryStatus = 'sent';
+        sentCount = Number(data.sentCount ?? targets.length);
+      } else {
+        deliveryStatus = 'failed';
+        sentCount = 0;
+        errorMessage = data.error || `HTTP_${res.status}`;
+      }
+    } catch (err) {
+      deliveryStatus = 'failed';
+      sentCount = 0;
+      errorMessage = err instanceof Error ? err.message : String(err);
+    }
+  } else if (activeWebhook) {
+    mode = 'webhook';
     try {
       const res = await fetch('/api/outreach-webhook', {
         method: 'POST',
@@ -465,10 +529,12 @@ export async function sendOutreachBatch(params: {
         deliveryStatus = 'sent';
       } else {
         deliveryStatus = 'failed';
+        sentCount = 0;
         errorMessage = data.error || `HTTP_${res.status}`;
       }
     } catch (err) {
       deliveryStatus = 'failed';
+      sentCount = 0;
       errorMessage = err instanceof Error ? err.message : String(err);
     }
   }
@@ -477,9 +543,9 @@ export async function sendOutreachBatch(params: {
   const targetIds = new Set(targets.map((t) => t.id));
   const logEntry: OutreachLogRecord = {
     id: makeId('log'),
-    channel: activeWebhook ? 'webhook' : 'whatsapp',
+    channel: mode === 'webhook' ? 'webhook' : 'whatsapp',
     recipientsCount: targets.length,
-    webhookUrl: activeWebhook || undefined,
+    webhookUrl: mode === 'webhook' ? activeWebhook || undefined : undefined,
     templateSnapshot: activeTemplate.slice(0, 260),
     deliveryStatus,
     errorMessage,
@@ -516,8 +582,8 @@ export async function sendOutreachBatch(params: {
 
   return {
     ok: deliveryStatus !== 'failed',
-    sentCount: deliveryStatus === 'failed' ? 0 : targets.length,
-    mode: activeWebhook ? 'webhook' : 'queued',
+    sentCount: deliveryStatus === 'failed' ? 0 : sentCount,
+    mode,
     error: errorMessage,
   };
 }

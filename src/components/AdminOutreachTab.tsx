@@ -34,6 +34,7 @@ import {
   bulkImportProspects,
   deleteProspect,
   getOutreachSnapshot,
+  getWhatsAppApiStatus,
   renderInviteTemplate,
   sendOutreachBatch,
   subscribeOutreach,
@@ -88,6 +89,23 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({ lang }) => {
   const [sendingBatch, setSendingBatch] = useState(false);
   const [batchNotice, setBatchNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [showPreview, setShowPreview] = useState(false);
+  const [waApiConfigured, setWaApiConfigured] = useState(false);
+  const [useWaTemplate, setUseWaTemplate] = useState(false);
+  const [waTemplateName, setWaTemplateName] = useState('');
+  const [waTemplateLang, setWaTemplateLang] = useState<'ar' | 'fr'>('ar');
+
+  useEffect(() => {
+    void getWhatsAppApiStatus().then((status) => {
+      setWaApiConfigured(status.configured);
+      if (status.templateName) {
+        setWaTemplateName(status.templateName);
+        setUseWaTemplate(true);
+      }
+      if (status.templateLang === 'fr' || status.templateLang === 'ar') {
+        setWaTemplateLang(status.templateLang);
+      }
+    });
+  }, []);
 
   // AI FAQ Assistant state
   const [systemPromptDraft, setSystemPromptDraft] = useState(snap.systemPrompt);
@@ -234,19 +252,27 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({ lang }) => {
     const res = await sendOutreachBatch({
       template: templateDraft,
       webhookUrl: webhookDraft.trim(),
+      preferBuiltinWhatsApp: waApiConfigured,
+      useWhatsAppTemplate: useWaTemplate,
+      whatsAppTemplateName: waTemplateName,
+      whatsAppTemplateLang: waTemplateLang,
     });
     setSendingBatch(false);
     if (res.ok) {
       setBatchNotice({
         ok: true,
         text:
-          res.mode === 'webhook'
+          res.mode === 'whatsapp_api'
             ? lang === 'ar'
-              ? `تم إرسال دفعة الدعوات لـ ${res.sentCount} تاجر عبر الـ Webhook وتحديث حالتهم إلى «تمت دعوته».`
-              : `Lot envoyé à ${res.sentCount} prospect(s) via Webhook.`
-            : lang === 'ar'
-              ? `تم تجهيز دفعة ${res.sentCount} تاجر وتحديث حالتهم محليًا (يمكنك وضع رابط Make/n8n/Zapier للإرسال الآلي أو استخدام زر واتساب/تليغرام لكل صف).`
-              : `Lot de ${res.sentCount} prospect(s) mis en file (ajoutez un Webhook pour l'envoi auto).`,
+              ? `تم الإرسال المباشر عبر Meta WhatsApp API إلى ${res.sentCount} تاجر بنجاح.`
+              : `Envoyé via Meta WhatsApp API à ${res.sentCount} prospect(s).`
+            : res.mode === 'webhook'
+              ? lang === 'ar'
+                ? `تم إرسال دفعة الدعوات لـ ${res.sentCount} تاجر عبر الـ Webhook وتحديث حالتهم إلى «تمت دعوته».`
+                : `Lot envoyé à ${res.sentCount} prospect(s) via Webhook.`
+              : lang === 'ar'
+                ? `تم تجهيز دفعة ${res.sentCount} تاجر وتحديث حالتهم محليًا (يمكنك إضافة مفاتيح WhatsApp API أو رابط Webhook للإرسال التلقائي المباشر).`
+                : `Lot de ${res.sentCount} prospect(s) mis en file (ajoutez WhatsApp API ou Webhook pour l'envoi auto).`,
       });
     } else if (res.error === 'NO_TARGETS') {
       setBatchNotice({
@@ -261,8 +287,8 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({ lang }) => {
         ok: false,
         text:
           lang === 'ar'
-            ? `تعذر الإرسال عبر Webhook (${res.error || 'خطأ شبكة'}).`
-            : `Échec Webhook (${res.error || 'erreur réseau'}).`,
+            ? `تعذر الإرسال التلقائي (${res.error || 'خطأ شبكة'}).`
+            : `Échec de l'envoi automatique (${res.error || 'erreur réseau'}).`,
       });
     }
   };
@@ -646,6 +672,61 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({ lang }) => {
               {renderInviteTemplate(templateDraft, sampleProspect)}
             </div>
           )}
+
+          {/* Built-in Meta WhatsApp Cloud API Status & Approved Template Option */}
+          <div className="p-3.5 rounded-xl border border-[#16A34A]/25 bg-[#16A34A]/[0.05] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span className="font-bold text-[#15803D] dark:text-[#4ADE80] inline-flex items-center gap-1.5">
+                <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {waApiConfigured
+                    ? lang === 'ar'
+                      ? 'WhatsApp Cloud API متصل وجاهز للإرسال المباشر من السيرفر'
+                      : 'WhatsApp Cloud API connecté sur le serveur'
+                    : lang === 'ar'
+                      ? 'WhatsApp Cloud API المدمج بانتظار المفاتيح (WHATSAPP_TOKEN / WHATSAPP_PHONE_NUMBER_ID)'
+                      : 'WhatsApp Cloud API intégré en attente des clés serveur'}
+                </span>
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex items-center gap-2 text-[11px] font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={useWaTemplate}
+                  onChange={(e) => setUseWaTemplate(e.target.checked)}
+                  className="w-3.5 h-3.5 accent-[#16A34A]"
+                />
+                <span>
+                  {lang === 'ar'
+                    ? 'استخدام قالب Meta معتمد (Template)'
+                    : 'Utiliser un modèle Meta (Template)'}
+                </span>
+              </label>
+
+              {useWaTemplate && (
+                <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[200px]">
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={waTemplateName}
+                    onChange={(e) => setWaTemplateName(e.target.value)}
+                    placeholder="qita_merchant_invite"
+                    className="flex-1 min-w-[140px] h-8 px-2.5 text-xs font-mono rounded-lg border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#1E1E20]"
+                  />
+                  <select
+                    value={waTemplateLang}
+                    onChange={(e) => setWaTemplateLang(e.target.value === 'fr' ? 'fr' : 'ar')}
+                    className="h-8 px-2 text-xs rounded-lg border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#1E1E20]"
+                  >
+                    <option value="ar">AR</option>
+                    <option value="fr">FR</option>
+                  </select>
+                </div>
+              )}
+            </div>
+          </div>
 
           <div className="space-y-1.5">
             <label className="text-[11px] font-semibold text-[#5C5C5C] dark:text-[#A3A3A3]">

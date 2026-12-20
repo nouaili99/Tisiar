@@ -631,6 +631,210 @@ async function startServer() {
     }
   });
 
+  // Built-in Meta WhatsApp Cloud API integration (reads private env vars strictly on server)
+  function normalizeTunisiaPhone(raw: unknown): string {
+    const digits = String(raw ?? '').replace(/\D/g, '');
+    if (digits.length === 8) return `216${digits}`;
+    return digits;
+  }
+
+  async function sendMetaWhatsAppMessage(opts: {
+    to: string;
+    messageText: string;
+    templateName?: string;
+    templateLang?: string;
+    templateParams?: string[];
+  }): Promise<{ messageId?: string }> {
+    const token = process.env.WHATSAPP_TOKEN?.trim();
+    const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+    if (!token || !phoneNumberId) {
+      throw new Error('WHATSAPP_ENV_MISSING');
+    }
+
+    const endpoint = `https://graph.facebook.com/v21.0/${encodeURIComponent(phoneNumberId)}/messages`;
+    const useTemplate = Boolean(opts.templateName && opts.templateName.trim());
+
+    const payload: Record<string, unknown> = useTemplate
+      ? {
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: opts.to,
+          type: 'template',
+          template: {
+            name: opts.templateName!.trim(),
+            language: { code: (opts.templateLang || 'ar').trim() },
+            ...(opts.templateParams && opts.templateParams.length > 0
+              ? {
+                  components: [
+                    {
+                      type: 'body',
+                      parameters: opts.templateParams.map((text) => ({
+                        type: 'text',
+                        text: String(text || '—').slice(0, 120),
+                      })),
+                    },
+                  ],
+                }
+              : {}),
+          },
+        }
+      : {
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: opts.to,
+          type: 'text',
+          text: { preview_url: true, body: opts.messageText.slice(0, 4000) },
+        };
+
+    const metaRes = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(10000),
+    });
+
+    const data = (await metaRes.json().catch(() => ({}))) as {
+      messages?: Array<{ id?: string }>;
+      error?: { message?: string };
+    };
+    if (!metaRes.ok) {
+      throw new Error(data.error?.message || `META_HTTP_${metaRes.status}`);
+    }
+    return { messageId: data.messages?.[0]?.id };
+  }
+
+  app.get('/api/whatsapp/status', (_req, res) => {
+    const configured = Boolean(
+      process.env.WHATSAPP_TOKEN?.trim() && process.env.WHATSAPP_PHONE_NUMBER_ID?.trim()
+    );
+    res.json({
+      configured,
+      templateName: process.env.WHATSAPP_TEMPLATE_NAME?.trim() || '',
+      templateLang: process.env.WHATSAPP_TEMPLATE_LANG?.trim() || 'ar',
+    });
+  });
+
+  app.post('/api/whatsapp/send', async (req, res) => {
+    const token = process.env.WHATSAPP_TOKEN?.trim();
+    const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+    if (!token || !phoneNumberId) {
+      res.status(503).json({
+        ok: false,
+        configured: false,
+        error: 'WHATSAPP_ENV_MISSING',
+      });
+      return;
+    }
+
+    const recipients = Array.isArray(req.body?.recipients)
+      ? req.body.recipients.slice(0, 100)
+      : [];
+    if (recipients.length === 0) {
+      res.status(400).json({ ok: false, error: 'RECIPIENTS_REQUIRED' });
+      return;
+    }
+
+    const useTemplate = Boolean(req.body?.useTemplate);
+    const rawTemplateName =
+      typeof req.body?.templateName === 'string'
+        ? req.body.templateName.trim()
+        : process.env.WHATSAPP_TEMPLATE_NAME?.trim() || '';
+    const templateLang =
+      typeof req.body?.templateLang === 'string' && req.body.templateLang.trim()
+        ? req.body.templateLang.trim()
+        : process.env.WHATSAPP_TEMPLATE_LANG?.trim() || 'ar';
+
+    const results: Array<{ phone: string; ok: boolean; id?: string; error?: string }> = [];
+
+    for (let i = 0; i < recipients.length; i += 1) {
+      const item = recipients[i] as Record<string, unknown>;
+      const to = normalizeTunisiaPhone(item?.phone);
+      const messageText = String(item?.message ?? '').trim();
+
+      if (to.length < 11 || (!useTemplate && !messageText)) {
+        results.push({ phone: String(item?.phone ?? ''), ok: false, error: 'INVALID_RECIPIENT' });
+        continue;
+      }
+
+      try {
+        const sent = await sendMetaWhatsAppMessage({
+          to,
+          messageText,
+          templateName: useTemplate ? rawTemplateName : undefined,
+          templateLang,
+          templateParams: useTemplate
+            ? [
+                String(item?.name ?? item?.shopName ?? 'شريكنا العزيز'),
+                String(item?.governorate ?? 'تونس'),
+                String(item?.specialtyBrands ?? 'قطع الغيار'),
+              ]
+            : undefined,
+        });
+        results.push({ phone: to, ok: true, id: sent.messageId });
+      } catch (err) {
+        results.push({
+          phone: to,
+          ok: false,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+
+      if (i < recipients.length - 1) {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+      }
+    }
+
+    const sentCount = results.filter((r) => r.ok).length;
+    res.status(sentCount > 0 ? 200 : 502).json({
+      ok: sentCount > 0,
+      sentCount,
+      failedCount: results.length - sentCount,
+      total: results.length,
+      results,
+    });
+  });
+
+  // Meta webhook verification (required when subscribing to incoming WhatsApp replies)
+  app.get('/api/whatsapp/webhook', (req, res) => {
+    const mode = String(req.query['hub.mode'] ?? '');
+    const providedToken = String(req.query['hub.verify_token'] ?? '');
+    const challenge = String(req.query['hub.challenge'] ?? '');
+    const expectedToken = process.env.WHATSAPP_VERIFY_TOKEN?.trim();
+
+    if (
+      mode === 'subscribe' &&
+      expectedToken &&
+      providedToken &&
+      timingSafeCompareText(providedToken, expectedToken)
+    ) {
+      res.status(200).send(challenge);
+      return;
+    }
+    res.sendStatus(403);
+  });
+
+  app.post('/api/whatsapp/webhook', (req, res) => {
+    const appSecret = process.env.WHATSAPP_APP_SECRET?.trim();
+    if (appSecret) {
+      const signature = String(req.headers['x-hub-signature-256'] ?? '');
+      const expected =
+        'sha256=' +
+        crypto
+          .createHmac('sha256', appSecret)
+          .update(JSON.stringify(req.body ?? {}))
+          .digest('hex');
+      if (!signature || !timingSafeCompareText(signature, expected)) {
+        res.sendStatus(403);
+        return;
+      }
+    }
+    // Acknowledge quickly so Meta does not retry the webhook event
+    res.sendStatus(200);
+  });
+
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve(process.cwd(), 'dist');
 
