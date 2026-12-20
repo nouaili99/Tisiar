@@ -310,7 +310,16 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
                         : t.admin.statusRevoked}
                     </span>
                   )}
-                  {activeMerchant.tier === 'pro' ? (
+                  {liveSettings.free_launch_mode !== false ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F7B0F] dark:text-[#6CCB5F]">
+                      {activeMerchant.tier === 'pro' && <Award className="w-4 h-4 text-[#A17C12] dark:text-[#E5BD4B]" />}
+                      <span>
+                        {lang === 'ar'
+                          ? 'عضوية إطلاق مجانية — دون معاليم'
+                          : 'Accès gratuit lancement — sans frais'}
+                      </span>
+                    </span>
+                  ) : activeMerchant.tier === 'pro' ? (
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#A17C12] dark:text-[#E5BD4B]">
                       <Award className="w-4 h-4" />
                       {t.merchant.tierPro}
@@ -382,7 +391,7 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
       </section>
 
       {/* Merchant Sub-Tab Switcher: Leads vs D17 Billing & Subscriptions */}
-      {activeMerchant && (
+      {activeMerchant && liveSettings.free_launch_mode === false && (
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -415,7 +424,7 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
         </div>
       )}
 
-      {merchantSubTab === 'billing' && activeMerchant ? (
+      {merchantSubTab === 'billing' && activeMerchant && liveSettings.free_launch_mode === false ? (
         <MerchantBillingTab lang={lang} merchant={activeMerchant} />
       ) : (
         <>

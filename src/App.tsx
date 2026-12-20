@@ -809,6 +809,33 @@ export function App() {
               {t.rulesModal.aboutBtn}
             </button>
             <span aria-hidden="true" className="text-[#CBD5E1] dark:text-white/20">·</span>
+            <a
+              href="/privacy"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-[#525252] dark:text-[#B3B3B3] hover:text-[#0067C0] dark:hover:text-[#4CC2FF] hover:underline transition-colors whitespace-nowrap"
+            >
+              {lang === 'ar' ? 'سياسة الخصوصية' : 'Confidentialité'}
+            </a>
+            <span aria-hidden="true" className="text-[#CBD5E1] dark:text-white/20">·</span>
+            <a
+              href="/terms"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-[#525252] dark:text-[#B3B3B3] hover:text-[#0067C0] dark:hover:text-[#4CC2FF] hover:underline transition-colors whitespace-nowrap"
+            >
+              {lang === 'ar' ? 'الشروط' : 'Conditions'}
+            </a>
+            <span aria-hidden="true" className="text-[#CBD5E1] dark:text-white/20">·</span>
+            <a
+              href="/data-deletion"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-[#525252] dark:text-[#B3B3B3] hover:text-[#0067C0] dark:hover:text-[#4CC2FF] hover:underline transition-colors whitespace-nowrap"
+            >
+              {lang === 'ar' ? 'حذف البيانات' : 'Suppression'}
+            </a>
+            <span aria-hidden="true" className="text-[#CBD5E1] dark:text-white/20">·</span>
             <button
               type="button"
               onClick={handleFooterSecretTap}

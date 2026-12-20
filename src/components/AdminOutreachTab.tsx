@@ -120,8 +120,12 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({ lang }) => {
       role: 'assistant',
       text:
         lang === 'ar'
-          ? `عسلامة! أنا المساعد الذكي الرسمي لمنصة قطعة تونس (Qit'a TN). جرّب تسألني أي سؤال يطرحه تاجر فيراي أو قطع غيار (مثلاً: كيفاش التجربة المجانية؟ كيفاش نخلص بـ D17؟ شنو هو الـ Escrow؟)`
-          : `Bienvenue ! Je suis l'assistant IA officiel de Qit'a TN. Testez une question de marchand (ex : essai gratuit, paiement D17, Escrow 5%, badge Pro).`,
+          ? liveSettings.free_launch_mode !== false
+            ? `عسلامة! أنا المساعد الذكي الرسمي لمنصة قطعة تونس (Qit'a TN). جرّب تسألني أي سؤال يطرحه تاجر أو ميكانيكي (المنصة مجانية 100% خلال فترة الإطلاق بدون أي معاليم).`
+            : `عسلامة! أنا المساعد الذكي الرسمي لمنصة قطعة تونس (Qit'a TN). جرّب تسألني أي سؤال يطرحه تاجر فيراي أو قطع غيار (مثلاً: كيفاش التجربة المجانية؟ كيفاش نخلص بـ D17؟ شنو هو الـ Escrow؟)`
+          : liveSettings.free_launch_mode !== false
+            ? `Bienvenue ! Je suis l'assistant IA officiel de Qit'a TN. La plateforme est 100% gratuite pendant la phase de lancement (aucuns frais de service).`
+            : `Bienvenue ! Je suis l'assistant IA officiel de Qit'a TN. Testez une question de marchand (ex : essai gratuit, paiement D17, Escrow ${liveSettings.escrow_fee_percent}%, badge Pro).`,
       source: 'faq_local',
     },
   ]);

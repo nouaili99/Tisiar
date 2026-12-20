@@ -6,6 +6,8 @@ import {
   Building2,
   CalendarClock,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   CloudUpload,
   Coins,
   CreditCard,
@@ -29,6 +31,7 @@ import {
   TrendingUp,
   Wrench,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   CAR_BRANDS,
@@ -63,6 +66,7 @@ import { AdminNtfyStudio } from './AdminNtfyStudio';
 import { AdminEscrowTab, AdminSubscriptionsTab } from './AdminFinancialTabs';
 import { AdminOutreachTab } from './AdminOutreachTab';
 import { AdminPlatformSettingsTab } from './AdminPlatformSettingsTab';
+import { AdminAutoPromoTab } from './AdminAutoPromoTab';
 import {
   BillingSnapshot,
   getBillingSnapshot,
@@ -72,6 +76,10 @@ import {
   getOutreachSnapshot,
   subscribeOutreach,
 } from '../services/outreachService';
+import {
+  getAutoPromoSnapshot,
+  subscribeAutoPromo,
+} from '../services/autoPromoService';
 
 interface AdminControlPanelProps {
   lang: Language;
@@ -142,6 +150,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
   // Dedicated navigation tab inside Admin
   const [adminTab, setAdminTab] = useState<
     | 'all'
+    | 'owner_hub'
     | 'ferraille'
     | 'mechanics'
     | 'billing_d17'
@@ -153,7 +162,8 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
     | 'ntfy'
     | 'icon'
     | 'monetization'
-  >('ferraille');
+  >('owner_hub');
+  const [showAdvancedTabs, setShowAdvancedTabs] = useState(false);
   const [billingSnap, setBillingSnap] = useState<BillingSnapshot>(() => getBillingSnapshot());
   useEffect(() => subscribeBilling(setBillingSnap), []);
   const [outreachNewCount, setOutreachNewCount] = useState<number>(
@@ -163,6 +173,16 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
     () =>
       subscribeOutreach((snap) =>
         setOutreachNewCount(snap.prospects.filter((p) => p.status === 'new').length)
+      ),
+    []
+  );
+  const [queuedPromoCount, setQueuedPromoCount] = useState<number>(
+    () => getAutoPromoSnapshot().queue.filter((q) => q.status === 'queued').length
+  );
+  useEffect(
+    () =>
+      subscribeAutoPromo((snap) =>
+        setQueuedPromoCount(snap.queue.filter((q) => q.status === 'queued').length)
       ),
     []
   );
@@ -557,111 +577,186 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
         </div>
       )}
 
-      {/* Admin Quick View Switcher */}
-      <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-[#E2E8F0] dark:border-white/[0.08]">
-        {[
-          {
-            id: 'ferraille',
-            label: lang === 'ar' ? 'محلات الفيراي' : 'Ferrailles',
-            icon: Building2,
-            count: merchants.length,
-          },
-          {
-            id: 'mechanics',
-            label: lang === 'ar' ? 'ورشات الميكانيك' : 'Mécaniciens',
-            icon: Wrench,
-            count: mechanics.length,
-          },
-          {
-            id: 'kpis',
-            label: lang === 'ar' ? 'المؤشرات' : 'KPIs',
-            icon: TrendingUp,
-            count: null,
-          },
-          {
-            id: 'campaigns',
-            label: lang === 'ar' ? 'الإعلانات' : 'Campagnes',
-            icon: Award,
-            count: adCampaigns.length,
-          },
-          {
-            id: 'ntfy',
-            label: lang === 'ar' ? 'الإشعارات' : 'Alertes',
-            icon: Bell,
-            count: null,
-          },
-          {
-            id: 'icon',
-            label: lang === 'ar' ? 'الشعار والأيقونة' : 'Identité',
-            icon: Eye,
-            count: null,
-          },
-          {
-            id: 'billing_d17',
-            label: lang === 'ar' ? 'الاشتراكات وتأكيد D17' : 'Abonnements & D17',
-            icon: CreditCard,
-            count: pendingD17Count > 0 ? pendingD17Count : null,
-          },
-          {
-            id: 'escrow_sales',
-            label: lang === 'ar' ? 'الوساطة والعمولات' : 'Escrow & Commissions',
-            icon: ShieldCheck,
-            count: escrowActiveCount > 0 ? escrowActiveCount : null,
-          },
-          {
-            id: 'outreach_ai',
-            label: lang === 'ar' ? 'الاستقطاب الآلي والذكاء الاصطناعي' : 'Outreach & IA',
-            icon: Bot,
-            count: outreachNewCount > 0 ? outreachNewCount : null,
-          },
-          {
-            id: 'platform_settings',
-            label: lang === 'ar' ? 'إعدادات المنصة والاتصال' : 'Paramètres',
-            icon: Settings,
-            count: null,
-          },
-          {
-            id: 'monetization',
-            label: lang === 'ar' ? 'التسعير والربح' : 'Monétisation',
-            icon: Coins,
-            count: null,
-          },
-          {
-            id: 'all',
-            label: lang === 'ar' ? 'الكل' : 'Tout',
-            icon: Layers,
-            count: null,
-          },
-        ].map((tab) => {
-          const isActive = adminTab === tab.id;
-          const Icon = tab.icon;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setAdminTab(tab.id as typeof adminTab)}
-              className={`h-10 px-3.5 inline-flex items-center gap-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
-                isActive
-                  ? 'bg-[#0067C0] text-white dark:bg-[#4CC2FF] dark:text-[#0B192C] shadow-xs'
-                  : 'bg-white dark:bg-[#242424] border border-[#E2E8F0] dark:border-white/[0.1] text-[#5C5C5C] dark:text-[#A3A3A3] hover:text-[#1B1B1B] dark:hover:text-white'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{tab.label}</span>
-              {tab.count !== null && (
-                <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+      {/* Admin Quick View Switcher — Clean Daily Essentials + Collapsible Post-Launch Tools */}
+      <div className="space-y-2.5 pb-3 border-b border-[#E2E8F0] dark:border-white/[0.08]">
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            {
+              id: 'owner_hub',
+              label: lang === 'ar' ? 'القيادة والإشهار التلقائي' : 'Pilotage & Auto-Promo',
+              icon: Zap,
+              count: queuedPromoCount > 0 ? queuedPromoCount : null,
+            },
+            {
+              id: 'ferraille',
+              label: lang === 'ar' ? 'محلات الفيراي' : 'Ferrailles',
+              icon: Building2,
+              count: merchants.length,
+            },
+            {
+              id: 'mechanics',
+              label: lang === 'ar' ? 'ورشات الميكانيك' : 'Mécaniciens',
+              icon: Wrench,
+              count: mechanics.length,
+            },
+            {
+              id: 'outreach_ai',
+              label: lang === 'ar' ? 'الاستقطاب الآلي' : 'Outreach',
+              icon: Bot,
+              count: outreachNewCount > 0 ? outreachNewCount : null,
+            },
+            {
+              id: 'platform_settings',
+              label: lang === 'ar' ? 'إعدادات المنصة والاتصال' : 'Paramètres',
+              icon: Settings,
+              count: null,
+            },
+          ].map((tab) => {
+            const isActive = adminTab === tab.id;
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setAdminTab(tab.id as typeof adminTab)}
+                className={`h-10 px-3.5 inline-flex items-center gap-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                  isActive
+                    ? 'bg-[#0067C0] text-white dark:bg-[#4CC2FF] dark:text-[#0B192C] shadow-xs'
+                    : 'bg-white dark:bg-[#242424] border border-[#E2E8F0] dark:border-white/[0.1] text-[#5C5C5C] dark:text-[#A3A3A3] hover:text-[#1B1B1B] dark:hover:text-white'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
+                {tab.count !== null && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                      isActive
+                        ? 'bg-white/20 text-white dark:bg-black/20 dark:text-[#0B192C]'
+                        : 'bg-black/[0.06] dark:bg-white/[0.08] text-[#1B1B1B] dark:text-white'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => setShowAdvancedTabs((prev) => !prev)}
+            className={`h-10 px-3.5 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 border ${
+              showAdvancedTabs ||
+              [
+                'billing_d17',
+                'escrow_sales',
+                'monetization',
+                'campaigns',
+                'kpis',
+                'ntfy',
+                'icon',
+                'all',
+              ].includes(adminTab)
+                ? 'border-[#0067C0]/40 bg-[#0067C0]/[0.08] text-[#0067C0] dark:border-[#4CC2FF]/40 dark:bg-[#4CC2FF]/[0.1] dark:text-[#4CC2FF]'
+                : 'border-dashed border-[#CBD5E1] dark:border-white/[0.18] text-[#5C5C5C] dark:text-[#A3A3A3] hover:text-[#1B1B1B] dark:hover:text-white'
+            }`}
+          >
+            {showAdvancedTabs ? (
+              <ChevronUp className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5" />
+            )}
+            <span>
+              {lang === 'ar'
+                ? 'أدوات متقدمة (ما بعد الشهرين)'
+                : 'Avancé (après lancement)'}
+            </span>
+          </button>
+        </div>
+
+        {showAdvancedTabs && (
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-dashed border-[#E2E8F0] dark:border-white/[0.08]">
+            {[
+              {
+                id: 'campaigns',
+                label: lang === 'ar' ? 'الإعلانات والبانرات' : 'Campagnes',
+                icon: Award,
+                count: adCampaigns.length,
+              },
+              {
+                id: 'kpis',
+                label: lang === 'ar' ? 'المؤشرات' : 'KPIs',
+                icon: TrendingUp,
+                count: null,
+              },
+              {
+                id: 'billing_d17',
+                label: lang === 'ar' ? 'الاشتراكات وتأكيد D17' : 'Abonnements & D17',
+                icon: CreditCard,
+                count: pendingD17Count > 0 ? pendingD17Count : null,
+              },
+              {
+                id: 'escrow_sales',
+                label: lang === 'ar' ? 'الوساطة والعمولات' : 'Escrow & Commissions',
+                icon: ShieldCheck,
+                count: escrowActiveCount > 0 ? escrowActiveCount : null,
+              },
+              {
+                id: 'monetization',
+                label: lang === 'ar' ? 'التسعير والربح' : 'Monétisation',
+                icon: Coins,
+                count: null,
+              },
+              {
+                id: 'ntfy',
+                label: lang === 'ar' ? 'الإشعارات' : 'Alertes',
+                icon: Bell,
+                count: null,
+              },
+              {
+                id: 'icon',
+                label: lang === 'ar' ? 'الشعار والأيقونة' : 'Identité',
+                icon: Eye,
+                count: null,
+              },
+              {
+                id: 'all',
+                label: lang === 'ar' ? 'الكل' : 'Tout',
+                icon: Layers,
+                count: null,
+              },
+            ].map((tab) => {
+              const isActive = adminTab === tab.id;
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setAdminTab(tab.id as typeof adminTab)}
+                  className={`h-9 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                     isActive
-                      ? 'bg-white/20 text-white dark:bg-black/20 dark:text-[#0B192C]'
-                      : 'bg-black/[0.06] dark:bg-white/[0.08] text-[#1B1B1B] dark:text-white'
+                      ? 'bg-[#0067C0] text-white dark:bg-[#4CC2FF] dark:text-[#0B192C]'
+                      : 'bg-black/[0.03] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.08] text-[#5C5C5C] dark:text-[#A3A3A3] hover:text-[#1B1B1B] dark:hover:text-white'
                   }`}
                 >
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{tab.label}</span>
+                  {tab.count !== null && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                        isActive
+                          ? 'bg-white/20 text-white dark:bg-black/20 dark:text-[#0B192C]'
+                          : 'bg-black/[0.06] dark:bg-white/[0.08] text-[#1B1B1B] dark:text-white'
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Executive KPI Strip */}
@@ -1962,6 +2057,25 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
       {/* Tab C: Auto-Outreach & AI Bot */}
       {(adminTab === 'all' || adminTab === 'outreach_ai') && (
         <AdminOutreachTab lang={lang} />
+      )}
+
+      {/* Owner Personal Command & Autonomous Targeted Advertising Hub */}
+      {(adminTab === 'all' || adminTab === 'owner_hub') && (
+        <AdminAutoPromoTab
+          lang={lang}
+          merchants={merchants}
+          mechanics={mechanics}
+          requests={requests}
+          quotes={quotes}
+          adCampaigns={adCampaigns}
+          onAddAdCampaign={onAddAdCampaign}
+          onJumpToTab={(target) => {
+            if (['billing_d17', 'escrow_sales', 'campaigns'].includes(target)) {
+              setShowAdvancedTabs(true);
+            }
+            setAdminTab(target);
+          }}
+        />
       )}
 
       {/* Platform Settings Tab */}

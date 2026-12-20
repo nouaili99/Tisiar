@@ -29,6 +29,18 @@ const shortLinks = new Map<string, string>();
 const externalShortCache = new Map<string, string>();
 let shortLinkCounter = 1;
 
+interface WhatsAppInboxEntry {
+  id: string;
+  from: string;
+  text: string;
+  repliedText?: string;
+  optedOut?: boolean;
+  receivedAt: string;
+}
+const whatsappOptOuts = new Set<string>();
+const whatsappInbox: WhatsAppInboxEntry[] = [];
+const STOP_KEYWORD_REGEX = /^\s*(stop|unsubscribe|الغاء|إلغاء|ايقاف|إيقاف|توقف)\s*$/i;
+
 function hashPin(pin: string, saltHex: string): string {
   return crypto.scryptSync(pin, saltHex, 64).toString('hex');
 }
@@ -121,7 +133,16 @@ async function startServer() {
   const app = express();
   const httpServer = http.createServer(app);
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '1mb' }));
+  app.use(
+    express.json({
+      limit: '1mb',
+      verify: (req, _res, buf) => {
+        if (req.url?.startsWith('/api/whatsapp/webhook')) {
+          (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
+        }
+      },
+    })
+  );
 
   // Admin auth status (no secrets exposed)
   app.get('/api/admin/status', (_req, res) => {
@@ -710,10 +731,32 @@ async function startServer() {
     const configured = Boolean(
       process.env.WHATSAPP_TOKEN?.trim() && process.env.WHATSAPP_PHONE_NUMBER_ID?.trim()
     );
+    const verifyTokenConfigured = Boolean(process.env.WHATSAPP_VERIFY_TOKEN?.trim());
+    const domainVerificationConfigured = Boolean(process.env.META_DOMAIN_VERIFICATION?.trim());
     res.json({
       configured,
+      verifyTokenConfigured,
+      domainVerificationConfigured,
+      autoReplyReady: Boolean(configured && aiClient),
+      optOutCount: whatsappOptOuts.size,
+      inboxCount: whatsappInbox.length,
       templateName: process.env.WHATSAPP_TEMPLATE_NAME?.trim() || '',
       templateLang: process.env.WHATSAPP_TEMPLATE_LANG?.trim() || 'ar',
+    });
+  });
+
+  app.get('/api/whatsapp/inbox', (req, res) => {
+    const authHeader = String(req.headers.authorization ?? '');
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const payload = token ? verifyAdminToken(token) : null;
+    if (!payload || revokedTokens.has(payload.jti)) {
+      res.status(401).json({ ok: false, error: 'ADMIN_AUTH_REQUIRED' });
+      return;
+    }
+    res.json({
+      ok: true,
+      optOutCount: whatsappOptOuts.size,
+      messages: whatsappInbox.slice(0, 50),
     });
   });
 
@@ -756,6 +799,11 @@ async function startServer() {
 
       if (to.length < 11 || (!useTemplate && !messageText)) {
         results.push({ phone: String(item?.phone ?? ''), ok: false, error: 'INVALID_RECIPIENT' });
+        continue;
+      }
+
+      if (whatsappOptOuts.has(to)) {
+        results.push({ phone: to, ok: false, error: 'OPTED_OUT' });
         continue;
       }
 
@@ -820,12 +868,11 @@ async function startServer() {
     const appSecret = process.env.WHATSAPP_APP_SECRET?.trim();
     if (appSecret) {
       const signature = String(req.headers['x-hub-signature-256'] ?? '');
+      const rawBody = (req as express.Request & { rawBody?: Buffer }).rawBody;
+      const payloadForHmac = rawBody ?? Buffer.from(JSON.stringify(req.body ?? {}), 'utf8');
       const expected =
         'sha256=' +
-        crypto
-          .createHmac('sha256', appSecret)
-          .update(JSON.stringify(req.body ?? {}))
-          .digest('hex');
+        crypto.createHmac('sha256', appSecret).update(payloadForHmac).digest('hex');
       if (!signature || !timingSafeCompareText(signature, expected)) {
         res.sendStatus(403);
         return;
@@ -833,7 +880,93 @@ async function startServer() {
     }
     // Acknowledge quickly so Meta does not retry the webhook event
     res.sendStatus(200);
+
+    // Process incoming messages asynchronously (opt-out STOP handling + optional AI auto-reply)
+    const entries = Array.isArray(req.body?.entry) ? req.body.entry : [];
+    void (async () => {
+      for (const entry of entries) {
+        const changes = Array.isArray(entry?.changes) ? entry.changes : [];
+        for (const change of changes) {
+          const messages = Array.isArray(change?.value?.messages) ? change.value.messages : [];
+          for (const msg of messages) {
+            if (msg?.type !== 'text') continue;
+            const from = normalizeTunisiaPhone(msg?.from);
+            const text = String(msg?.text?.body ?? '').trim().slice(0, 1000);
+            if (!from || !text) continue;
+
+            const isStop = STOP_KEYWORD_REGEX.test(text);
+            const inboxItem: WhatsAppInboxEntry = {
+              id: String(msg?.id || crypto.randomUUID()),
+              from,
+              text,
+              optedOut: isStop,
+              receivedAt: new Date().toISOString(),
+            };
+
+            const waReady = Boolean(
+              process.env.WHATSAPP_TOKEN?.trim() && process.env.WHATSAPP_PHONE_NUMBER_ID?.trim()
+            );
+
+            if (isStop) {
+              whatsappOptOuts.add(from);
+              if (waReady) {
+                try {
+                  const reply = 'تم إيقاف الرسائل بنجاح. مرحباً بك في أي وقت على قطعة تونس (Qit\'a TN).';
+                  await sendMetaWhatsAppMessage({ to: from, messageText: reply });
+                  inboxItem.repliedText = reply;
+                } catch {
+                  // Ignore delivery failure on opt-out ack
+                }
+              }
+            } else if (waReady && aiClient && !whatsappOptOuts.has(from)) {
+              try {
+                const interaction = await aiClient.interactions.create({
+                  model: 'gemini-helium',
+                  system_instruction:
+                    "You are the official WhatsApp assistant for Qit'a TN (قطعة تونس). Reply concisely (2-3 sentences max) in friendly Tunisian Arabic or French depending on the user's message. IMPORTANT: The platform is 100% free right now during the 2-month launch phase — do NOT mention paid subscriptions, D17 fees, or commissions. Help merchants join for free and buyers post spare-part requests.",
+                  input: text,
+                  store: false,
+                });
+                const aiReply = interaction.output_text?.trim().slice(0, 1200);
+                if (aiReply) {
+                  await sendMetaWhatsAppMessage({ to: from, messageText: aiReply });
+                  inboxItem.repliedText = aiReply;
+                }
+              } catch {
+                // Keep webhook silent on transient AI or Graph API errors
+              }
+            }
+
+            whatsappInbox.unshift(inboxItem);
+            if (whatsappInbox.length > 100) whatsappInbox.length = 100;
+          }
+        }
+      }
+    })();
   });
+
+  // Public legal pages required by Meta App Dashboard (HTTP 200 static HTML, no JS required)
+  const legalPages: Array<{ route: string; file: string }> = [
+    { route: '/privacy', file: 'privacy.html' },
+    { route: '/privacy-policy', file: 'privacy.html' },
+    { route: '/terms', file: 'terms.html' },
+    { route: '/data-deletion', file: 'data-deletion.html' },
+  ];
+  for (const page of legalPages) {
+    app.get(page.route, (_req, res, next) => {
+      const baseDir =
+        process.env.NODE_ENV === 'production'
+          ? path.resolve(process.cwd(), 'dist')
+          : path.resolve(process.cwd(), 'public');
+      const target = path.join(baseDir, page.file);
+      if (fs.existsSync(target)) {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.sendFile(target);
+        return;
+      }
+      next();
+    });
+  }
 
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve(process.cwd(), 'dist');

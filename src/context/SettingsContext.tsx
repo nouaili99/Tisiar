@@ -10,6 +10,7 @@ export interface AppSettings {
   telegram_handle: string;
   ntfy_topic: string;
   outreach_webhook_url: string;
+  free_launch_mode: boolean; // true = hide all fees/D17/Escrow from users during 2-month free launch
   updated_at?: string;
 }
 
@@ -22,6 +23,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   telegram_handle: '@Katounsi',
   ntfy_topic: 'qita-tn-d17-alerts',
   outreach_webhook_url: '',
+  free_launch_mode: true,
 };
 
 const SETTINGS_STORAGE_KEY = 'qita_tn_app_settings_v1';
@@ -93,6 +95,7 @@ function normalizeSettings(raw?: Partial<AppSettings> | null): AppSettings {
         : DEFAULT_APP_SETTINGS.ntfy_topic,
     outreach_webhook_url:
       typeof raw?.outreach_webhook_url === 'string' ? raw.outreach_webhook_url.trim() : '',
+    free_launch_mode: raw?.free_launch_mode === false ? false : true,
     updated_at: typeof raw?.updated_at === 'string' ? raw.updated_at : undefined,
   };
 }

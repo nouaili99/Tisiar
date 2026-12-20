@@ -20,6 +20,7 @@ import {
 } from '../context/SettingsContext';
 import { sendTestD17NtfyAlert } from '../services/ntfyService';
 import { Language } from '../types/marketplace';
+import { AdminMetaKitCard } from './AdminMetaKitCard';
 
 interface AdminPlatformSettingsTabProps {
   lang: Language;
@@ -186,6 +187,43 @@ export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> =
           <span>{saveToast}</span>
         </div>
       )}
+
+      {/* Free 2-Month Launch Mode Switch */}
+      <section className="fluent-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-[#0F7B0F]/30 dark:border-[#6CCB5F]/30">
+        <div className="space-y-1">
+          <div className="text-sm font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
+            {lang === 'ar'
+              ? 'وضع الإطلاق المجاني (شهرين بدون معاليم أو اشتراكات)'
+              : 'Mode Lancement Gratuit (2 mois sans frais ni abonnements)'}
+          </div>
+          <p className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3]">
+            {settings.free_launch_mode !== false
+              ? lang === 'ar'
+                ? 'مفعّل حالياً: لا تظهر أي أسعار اشتراك أو عمولات D17 أو Escrow للزوار والتجار، وكل الرسائل والإشهارات تركز على الاستخدام المجاني فقط.'
+                : 'Actif : aucun tarif, D17 ou Escrow n’est affiché aux utilisateurs.'
+              : lang === 'ar'
+                ? 'متوقف حالياً: تم تفعيل باقات D17 والشراء المضمون (Escrow) للمستخدمين.'
+                : 'Inactif : les paiements D17 et l’Escrow sont visibles.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void saveSettings({ free_launch_mode: settings.free_launch_mode === false })}
+          className={`h-10 px-4 rounded-xl text-xs font-bold shrink-0 cursor-pointer transition-colors ${
+            settings.free_launch_mode !== false
+              ? 'bg-[#0F7B0F] hover:bg-[#0C660C] text-white'
+              : 'btn-secondary'
+          }`}
+        >
+          {settings.free_launch_mode !== false
+            ? lang === 'ar'
+              ? 'مجاني 100% — مفعّل'
+              : 'Gratuit 100% — ACTIF'
+            : lang === 'ar'
+              ? 'تفعيل الوضع المجاني'
+              : 'Activer le mode gratuit'}
+        </button>
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Card 1: D17 Payment Details */}
@@ -427,6 +465,8 @@ export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> =
           </span>
         </button>
       </div>
+
+      <AdminMetaKitCard lang={lang} />
     </form>
   );
 };

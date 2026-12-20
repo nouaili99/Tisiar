@@ -1,12 +1,12 @@
 export const APP_CONFIG = {
-  ADMIN_D17_PHONE: 'XX XXX XXX', // replace with your real D17 phone
-  ADMIN_EDINAR_CARD: 'XXXX XXXX XXXX XXXX', // replace with your real e-Dinar card number
+  ADMIN_D17_PHONE: '', // Set live in Admin > Platform Settings
+  ADMIN_EDINAR_CARD: '', // Set live in Admin > Platform Settings
   ADMIN_ACCOUNT_NAME: "Qit'a TN - Admin",
   ESCROW_FEE_PERCENT: 5, // 5% safe transaction fee for inter-governorate sales
   TELEGRAM_HANDLE: '@Katounsi',
   TELEGRAM_URL: 'https://t.me/Katounsi',
   NTFY_SERVER_URL: 'https://ntfy.sh',
-  NTFY_TOPIC: 'qita-tn-d17-alerts-CHANGE_ME', // private/hard-to-guess topic name
+  NTFY_TOPIC: 'qita-tn-d17-alerts', // Customize to a private topic in Admin > Platform Settings
   OUTREACH_WEBHOOK_URL: '', // ready for Make / Zapier / n8n / WhatsApp API
 } as const;
 

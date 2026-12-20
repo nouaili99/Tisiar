@@ -40,6 +40,7 @@ import {
 } from '../services/billingService';
 import { EscrowOrderModal } from './EscrowOrderModal';
 import { EscrowStatusTracker } from './EscrowStatusTracker';
+import { useAppSettings } from '../context/SettingsContext';
 
 interface QuotesComparisonHubProps {
   lang: Language;
@@ -72,6 +73,8 @@ export const QuotesComparisonHub: React.FC<QuotesComparisonHubProps> = ({
   onSwitchToMerchant,
   onCreateFirstRequest,
 }) => {
+  const { settings: liveSettings } = useAppSettings();
+  const isFreeLaunch = liveSettings.free_launch_mode !== false;
   const [sortBy, setSortBy] = useState<SortKey>('price_asc');
   const [conditionFilter, setConditionFilter] = useState<'all' | PartCondition>('all');
   const [viewMode, setViewMode] = useState<'cards' | 'matrix'>('cards');
@@ -598,7 +601,7 @@ export const QuotesComparisonHub: React.FC<QuotesComparisonHubProps> = ({
                             )}
                           </button>
 
-                          {(() => {
+                          {!isFreeLaunch && (() => {
                             const existingEscrow = billing.escrowOrders.find(
                               (o) => o.offer_id === quote.id
                             );
@@ -630,7 +633,7 @@ export const QuotesComparisonHub: React.FC<QuotesComparisonHubProps> = ({
                       </div>
                     </div>
 
-                    {(() => {
+                    {!isFreeLaunch && (() => {
                       const existingEscrow = billing.escrowOrders.find(
                         (o) => o.offer_id === quote.id
                       );

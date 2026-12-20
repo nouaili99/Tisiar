@@ -2,7 +2,6 @@ import {
   OUTREACH_AI_SYSTEM_PROMPT,
   OUTREACH_WEBHOOK_URL,
   TELEGRAM_HANDLE,
-  TELEGRAM_URL,
 } from '../config/appConfig';
 import { getStoredSettings, getTelegramUrl } from '../context/SettingsContext';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
@@ -58,9 +57,9 @@ export const DEFAULT_INVITE_TEMPLATE = `عسلامة {{name}} 👋
 نحبّوا ندعيوك تسجّل محلك المختص في {{specialty}} ({{governorate}}) مجاناً لمدة شهرين (60 يوم تجربة كاملة بلاش مصاريف) بش توصلك طلبات حقيقية من الحرفاء في 24 ولاية مباشرة على تليفونك.
 
 سجّل الآن أو ابعثلنا ميساج مباشرة على تليغرام:
-${TELEGRAM_URL} (${TELEGRAM_HANDLE})
+{{telegram}}
 
-Bonjour {{name}}, rejoignez Qit'a TN (${TELEGRAM_HANDLE}) gratuitement pendant 2 mois pour recevoir des demandes de pièces réelles dans {{governorate}}.`;
+Bonjour {{name}}, rejoignez Qit'a TN ({{telegram}}) gratuitement pendant 2 mois pour recevoir des demandes de pièces réelles dans {{governorate}}.`;
 
 export const DEFAULT_FAQ_RULES: OutreachFaqRule[] = [
   {
@@ -615,15 +614,32 @@ function matchFaqFallback(
     }
   }
 
+  const live = getStoredSettings();
+  const liveHandle = live.telegram_handle || TELEGRAM_HANDLE;
+  const liveTgUrl = getTelegramUrl(liveHandle);
+  const isFreeLaunch = live.free_launch_mode !== false;
+
   if (bestRule) {
+    if (isFreeLaunch && (bestRule.id === 'faq_d17' || bestRule.id === 'faq_escrow')) {
+      return isFrench
+        ? `Excellente nouvelle : Qit'a TN est actuellement 100% gratuit pendant toute la phase de lancement (2 mois) — aucuns frais de service, aucun abonnement ni commission ! Inscrivez-vous ou contactez-nous directement sur Telegram : ${liveTgUrl} (${liveHandle}).`
+        : `خبر ممتاز: منصة قطعة تونس (Qit'a TN) مجانية بالكامل 100% خلال فترة الإطلاق (شهرين كاملين) — لا توجد أي معاليم خدمة أو اشتراكات أو عمولات حالياً! تواصل معنا مباشرة عبر تليغرام: ${liveTgUrl} (${liveHandle}).`;
+    }
+    if (isFreeLaunch && bestRule.id === 'faq_verified') {
+      return isFrench
+        ? `La vérification de votre compte vendeur est 100% gratuite pendant la phase de lancement ! Il suffit de nous envoyer le nom de votre boutique et votre gouvernorat sur Telegram : ${liveTgUrl} (${liveHandle}).`
+        : `توثيق محلك مجاني بالكامل خلال فترة الإطلاق دون أي معاليم! يكفي إرسال اسم المحل والولاية عبر تليغرام: ${liveTgUrl} (${liveHandle}).`;
+    }
     return isFrench ? bestRule.answerFr : bestRule.answerAr;
   }
 
-  const liveHandle = getStoredSettings().telegram_handle || TELEGRAM_HANDLE;
-  const liveTgUrl = getTelegramUrl(liveHandle);
   return isFrench
-    ? `Merci pour votre message ! Qit'a TN vous offre 2 mois d'essai gratuit pour recevoir des demandes de pièces partout en Tunisie, avec paiement D17 et service Escrow sécurisé (${getStoredSettings().escrow_fee_percent}%). Pour vous inscrire ou poser une question précise, contactez-nous directement sur Telegram : ${liveTgUrl} (${liveHandle}).`
-    : `أهلاً بيك في منصة قطعة تونس (Qit'a TN)! عندك حالياً تجربة مجانية لمدة شهرين باش توصلك طلبات قطع الغيار من 24 ولاية، مع دفع حصري عبر D17 وخدمة شراء مضمون (Escrow ${getStoredSettings().escrow_fee_percent}%). سجّل الآن أو تواصل معنا مباشرة على تليغرام: ${liveTgUrl} (${liveHandle}).`;
+    ? isFreeLaunch
+      ? `Merci pour votre message ! Qit'a TN est 100% gratuit pendant la phase de lancement (2 mois) sans aucuns frais de service. Contact direct Telegram : ${liveTgUrl} (${liveHandle}).`
+      : `Merci pour votre message ! Qit'a TN vous offre 2 mois d'essai gratuit pour recevoir des demandes de pièces partout en Tunisie, avec paiement D17 et service Escrow sécurisé (${live.escrow_fee_percent}%). Pour vous inscrire ou poser une question précise, contactez-nous directement sur Telegram : ${liveTgUrl} (${liveHandle}).`
+    : isFreeLaunch
+      ? `أهلاً بيك في منصة قطعة تونس (Qit'a TN)! المنصة مجانية بالكامل حالياً خلال فترة الإطلاق (شهرين) بدون أي معاليم أو اشتراكات. سجّل الآن أو تواصل معنا مباشرة على تليغرام: ${liveTgUrl} (${liveHandle}).`
+      : `أهلاً بيك في منصة قطعة تونس (Qit'a TN)! عندك حالياً تجربة مجانية لمدة شهرين باش توصلك طلبات قطع الغيار من 24 ولاية، مع دفع حصري عبر D17 وخدمة شراء مضمون (Escrow ${live.escrow_fee_percent}%). سجّل الآن أو تواصل معنا مباشرة على تليغرام: ${liveTgUrl} (${liveHandle}).`;
 }
 
 export async function askOutreachAiAssistant(params: {
@@ -639,13 +655,27 @@ export async function askOutreachAiAssistant(params: {
     .map((r) => `Topic: ${r.topic}\nAR: ${r.answerAr}\nFR: ${r.answerFr}`)
     .join('\n\n');
 
+  const live = getStoredSettings();
+  const liveHandle = live.telegram_handle || TELEGRAM_HANDLE;
+  const liveTgUrl = getTelegramUrl(liveHandle);
+  const isFreeLaunch = live.free_launch_mode !== false;
+  const liveContext = [
+    isFreeLaunch
+      ? 'IMPORTANT POLICY: The platform is currently in a 2-month 100% FREE launch phase. Do NOT ask users for money, do NOT mention subscriptions, D17 fees, or Escrow commissions right now. Focus only on free registration, real spare-part requests, and direct WhatsApp/phone contact.'
+      : `Escrow safe fee percent: ${live.escrow_fee_percent}%`,
+    `Official Telegram: ${liveHandle} (${liveTgUrl})`,
+    live.whatsapp_number ? `Official WhatsApp: +${live.whatsapp_number.replace(/\D/g, '')}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
   try {
     const res = await fetch('/api/outreach-ai', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         question: params.question.trim(),
-        systemPrompt: `${systemPrompt}\n\nEditable Platform FAQ Knowledge Base:\n${faqContext}`,
+        systemPrompt: `${systemPrompt}\n\nCurrent Live Platform Settings:\n${liveContext}\n\nEditable Platform FAQ Knowledge Base:\n${faqContext}`,
       }),
     });
 
