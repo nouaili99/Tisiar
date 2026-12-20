@@ -101,6 +101,7 @@ export function App() {
   });
 
   const [activeTab, setActiveTab] = useState<AppTab>('buyer');
+  const [tabHistory, setTabHistory] = useState<AppTab[]>([]);
   const [snapshot, setSnapshot] = useState(() => loadMarketplaceSnapshot());
   const [selectedRequestId, setSelectedRequestId] = useState<string>(
     () => loadMarketplaceSnapshot().requests[0]?.id ?? ''
@@ -624,12 +625,33 @@ export function App() {
     }
     setAdminToken(null);
     setAdminEmail(null);
+    setTabHistory([]);
     setActiveTab('buyer');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const navigateToTab = (next: AppTab) => {
+    setActiveTab((current) => {
+      if (current !== next) {
+        setTabHistory((prev) => [...prev.slice(-11), current]);
+      }
+      return next;
+    });
+  };
+
+  const handleGoBack = () => {
+    if (tabHistory.length > 0) {
+      const prevTab = tabHistory[tabHistory.length - 1];
+      setTabHistory((prev) => prev.slice(0, -1));
+      setActiveTab(prevTab);
+    } else if (activeTab !== 'buyer') {
+      setActiveTab('buyer');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleStartNewRequest = () => {
-    setActiveTab('buyer');
+    navigateToTab('buyer');
     requestAnimationFrame(() => {
       setTimeout(() => {
         wizardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -641,7 +663,7 @@ export function App() {
     if (requestId) {
       setSelectedRequestId(requestId);
     }
-    setActiveTab('quotes');
+    navigateToTab('quotes');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -650,7 +672,7 @@ export function App() {
       openHiddenAdminGate();
       return;
     }
-    setActiveTab(tab);
+    navigateToTab(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -674,6 +696,8 @@ export function App() {
         theme={theme}
         activeTab={activeTab}
         t={t}
+        canGoBack={tabHistory.length > 0 || activeTab !== 'buyer'}
+        onGoBack={handleGoBack}
         onSelectTab={handleSelectTab}
         onToggleLanguage={() => setLang((prev) => (prev === 'ar' ? 'fr' : 'ar'))}
         onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
@@ -771,6 +795,7 @@ export function App() {
             onUpdateVerification={handleUpdateVerification}
             onToggleProTier={handleToggleProTier}
             onLockAdmin={handleLockAdmin}
+            onBack={handleGoBack}
           />
         )}
       </main>

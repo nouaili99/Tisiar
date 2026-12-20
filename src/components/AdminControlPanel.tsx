@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
   Award,
   Bell,
   Bot,
@@ -109,6 +111,7 @@ interface AdminControlPanelProps {
   onUpdateVerification: (merchantId: string, status: VerificationStatus) => void;
   onToggleProTier: (merchantId: string) => void;
   onLockAdmin: () => void;
+  onBack?: () => void;
 }
 
 export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
@@ -139,6 +142,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
   onUpdateVerification,
   onToggleProTier,
   onLockAdmin,
+  onBack,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | VerificationStatus>('all');
@@ -163,7 +167,29 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
     | 'icon'
     | 'monetization'
   >('owner_hub');
+  const [adminTabHistory, setAdminTabHistory] = useState<Array<typeof adminTab>>([]);
   const [showAdvancedTabs, setShowAdvancedTabs] = useState(false);
+
+  const selectAdminTab = (next: typeof adminTab) => {
+    setAdminTab((current) => {
+      if (current !== next) {
+        setAdminTabHistory((prev) => [...prev.slice(-11), current]);
+      }
+      return next;
+    });
+  };
+
+  const handleAdminBack = () => {
+    if (adminTabHistory.length > 0) {
+      const prevTab = adminTabHistory[adminTabHistory.length - 1];
+      setAdminTabHistory((prev) => prev.slice(0, -1));
+      setAdminTab(prevTab);
+    } else if (adminTab !== 'owner_hub') {
+      setAdminTab('owner_hub');
+    } else {
+      onBack?.();
+    }
+  };
   const [billingSnap, setBillingSnap] = useState<BillingSnapshot>(() => getBillingSnapshot());
   useEffect(() => subscribeBilling(setBillingSnap), []);
   const [outreachNewCount, setOutreachNewCount] = useState<number>(
@@ -463,11 +489,28 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
     <div className="space-y-6 pb-16">
       {/* Header with Admin Security Bar & Lock Action */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
-            {t.admin.title}
-          </h1>
-          <p className="mt-1 text-sm text-[#5C5C5C] dark:text-[#A3A3A3]">{t.admin.subtitle}</p>
+        <div className="flex items-start gap-2.5 min-w-0">
+          {(adminTabHistory.length > 0 || adminTab !== 'owner_hub' || onBack) && (
+            <button
+              type="button"
+              onClick={handleAdminBack}
+              aria-label={lang === 'ar' ? 'رجوع' : 'Retour'}
+              title={lang === 'ar' ? 'رجوع' : 'Retour'}
+              className="btn-crystal-soft w-9 h-9 !p-0 rounded-xl shrink-0 mt-0.5"
+            >
+              {lang === 'ar' ? (
+                <ArrowRight className="w-4 h-4" />
+              ) : (
+                <ArrowLeft className="w-4 h-4" />
+              )}
+            </button>
+          )}
+          <div className="min-w-0">
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
+              {t.admin.title}
+            </h1>
+            <p className="mt-1 text-sm text-[#5C5C5C] dark:text-[#A3A3A3]">{t.admin.subtitle}</p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full xl:w-auto min-w-0">
@@ -618,8 +661,8 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setAdminTab(tab.id as typeof adminTab)}
-                className={`h-10 px-3.5 inline-flex items-center gap-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                onClick={() => selectAdminTab(tab.id as typeof adminTab)}
+                className={`min-h-[38px] px-3 py-1.5 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold max-w-full text-center transition-colors cursor-pointer ${
                   isActive
                     ? 'bg-[#0067C0] text-white dark:bg-[#4CC2FF] dark:text-[#0B192C] shadow-xs'
                     : 'bg-white dark:bg-[#242424] border border-[#E2E8F0] dark:border-white/[0.1] text-[#5C5C5C] dark:text-[#A3A3A3] hover:text-[#1B1B1B] dark:hover:text-white'
@@ -645,7 +688,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
           <button
             type="button"
             onClick={() => setShowAdvancedTabs((prev) => !prev)}
-            className={`h-10 px-3.5 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 border ${
+            className={`min-h-[38px] px-3 py-1.5 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold max-w-full text-center transition-colors cursor-pointer border ${
               showAdvancedTabs ||
               [
                 'billing_d17',
@@ -732,8 +775,8 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setAdminTab(tab.id as typeof adminTab)}
-                  className={`h-9 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                  onClick={() => selectAdminTab(tab.id as typeof adminTab)}
+                  className={`min-h-[36px] px-3 py-1.5 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold max-w-full text-center transition-colors cursor-pointer ${
                     isActive
                       ? 'bg-[#0067C0] text-white dark:bg-[#4CC2FF] dark:text-[#0B192C]'
                       : 'bg-black/[0.03] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.08] text-[#5C5C5C] dark:text-[#A3A3A3] hover:text-[#1B1B1B] dark:hover:text-white'
@@ -981,7 +1024,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
             </select>
 
             {/* Verification Status filter */}
-            <div className="inline-flex p-1 rounded-lg bg-black/[0.045] dark:bg-white/[0.06]">
+            <div className="inline-flex flex-wrap max-w-full gap-0.5 p-1 rounded-lg bg-black/[0.045] dark:bg-white/[0.06]">
               {(
                 [
                   { id: 'all', label: t.admin.filterAll },
@@ -1370,7 +1413,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
               ))}
             </select>
 
-            <div className="inline-flex p-1 rounded-lg bg-black/[0.045] dark:bg-white/[0.06]">
+            <div className="inline-flex flex-wrap max-w-full gap-0.5 p-1 rounded-lg bg-black/[0.045] dark:bg-white/[0.06]">
               {(
                 [
                   { id: 'all', label: t.admin.filterAll },
@@ -1688,7 +1731,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
               onClick={() =>
                 onUpdateMonetization({ isCommercialActive: !monetization.isCommercialActive })
               }
-              className={`h-10 px-4 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`min-h-[40px] px-4 py-2 rounded-lg text-xs font-semibold max-w-full text-center transition-colors ${
                 monetization.isCommercialActive
                   ? 'border border-[#0F7B0F]/40 text-[#0F7B0F] dark:text-[#6CCB5F] hover:bg-[#0F7B0F]/10'
                   : 'bg-[#1B1B1B] dark:bg-white text-white dark:text-[#1B1B1B]'
@@ -2056,7 +2099,14 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
 
       {/* Tab C: Auto-Outreach & AI Bot */}
       {(adminTab === 'all' || adminTab === 'outreach_ai') && (
-        <AdminOutreachTab lang={lang} />
+        <AdminOutreachTab
+          lang={lang}
+          merchants={merchants}
+          mechanics={mechanics}
+          requests={requests}
+          isFirebaseAdmin={isFirebaseAdmin}
+          onConnectGoogleAdmin={onConnectGoogleAdmin}
+        />
       )}
 
       {/* Owner Personal Command & Autonomous Targeted Advertising Hub */}
@@ -2073,7 +2123,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
             if (['billing_d17', 'escrow_sales', 'campaigns'].includes(target)) {
               setShowAdvancedTabs(true);
             }
-            setAdminTab(target);
+            selectAdminTab(target);
           }}
         />
       )}
@@ -2167,7 +2217,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
               </div>
             </div>
 
-            <div className="p-5 border-t border-[#E2E8F0] dark:border-white/[0.08] flex items-center gap-2.5 bg-white/80 dark:bg-[#2C2C2C]/80">
+            <div className="p-5 border-t border-[#E2E8F0] dark:border-white/[0.08] flex flex-wrap items-center gap-2.5 bg-white/80 dark:bg-[#2C2C2C]/80">
               {inspectedMerchant.verificationStatus === 'verified' ? (
                 <button
                   type="button"

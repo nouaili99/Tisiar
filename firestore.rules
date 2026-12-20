@@ -249,6 +249,33 @@ service cloud.firestore {
       && data.updatedAt is timestamp;
     }
 
+    function isValidOutreachProspect(data) {
+      return data.keys().hasAll([
+        'id', 'name', 'shopName', 'phone', 'governorate', 'specialtyBrands',
+        'category', 'status', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'name', 'shopName', 'phone', 'governorate', 'specialtyBrands',
+        'category', 'status', 'notes', 'source', 'nextFollowUpDate',
+        'lastContactedAt', 'createdAtIso', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+      && data.shopName is string && data.shopName.size() <= 160
+      && data.phone is string && data.phone.size() <= 260
+      && data.governorate is string && data.governorate.size() <= 60
+      && data.specialtyBrands is string && data.specialtyBrands.size() <= 200
+      && data.category in ['ferraille', 'dealer', 'mechanic', 'buyer', 'facebook_group']
+      && data.status in ['new', 'invited', 'replied', 'registered', 'ignored', 'do_not_contact']
+      && (!('notes' in data) || (data.notes is string && data.notes.size() <= 600))
+      && (!('source' in data) || (data.source is string && data.source.size() <= 160))
+      && (!('nextFollowUpDate' in data) || (data.nextFollowUpDate is string && data.nextFollowUpDate.size() <= 20))
+      && (!('lastContactedAt' in data) || (data.lastContactedAt is string && data.lastContactedAt.size() <= 40))
+      && (!('createdAtIso' in data) || (data.createdAtIso is string && data.createdAtIso.size() <= 40))
+      && data.createdAt is timestamp
+      && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
     match /test/connection {
       allow get: if true;
       allow list, write: if false;
@@ -386,6 +413,23 @@ service cloud.firestore {
           (settingId == 'notifications' && isValidNotificationSettings(incoming()))
         );
       allow delete: if false;
+    }
+
+    match /outreach_prospects/{prospectId} {
+      allow get: if isValidId(prospectId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(prospectId)
+        && isValidOutreachProspect(incoming())
+        && incoming().id == prospectId
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(prospectId)
+        && isValidOutreachProspect(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(prospectId) && isAdmin();
     }
   }
 }

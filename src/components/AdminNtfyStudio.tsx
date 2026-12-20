@@ -70,8 +70,8 @@ export const AdminNtfyStudio: React.FC<AdminNtfyStudioProps> = ({
   );
   const [testMessage, setTestMessage] = useState(
     lang === 'ar'
-      ? 'تم إرسال طلب كريمايير جديد برقم VIN #VF3CC8HR... مع توصيل 24 ساعة.'
-      : 'Crémaillère demandée avec N° VIN validé. Délai express 24h.'
+      ? 'تم إرسال طلب كريمايير جديد برقم VIN #VF3CC8HR... — التنسيق المباشر مع المشتري.'
+      : 'Crémaillère demandée avec N° VIN validé. Coordination directe avec l’acheteur.'
   );
   const [isSending, setIsSending] = useState(false);
   const [sendSuccess, setSendSuccess] = useState(false);

@@ -23,3 +23,5 @@
 12. **Terminal State Bypass**: Updating an already `'awarded'` request back to `'open'` without Admin privileges -> Rejected by `existing().status == 'open'`.
 13. **Self-Verified Mechanic Bypass**: Non-admin creating `/mechanics/mech-1` with `verificationStatus: 'verified'` -> Rejected by `incoming().verificationStatus == 'pending' || isAdmin()`.
 14. **Pending Mechanic Listing Leak**: Public `list` query on `/mechanics` without `where('verificationStatus', '==', 'verified')` -> Rejected by `allow list: if existing().verificationStatus == 'verified' || isAdmin()`.
+15. **Outreach CRM PII Leak**: Non-admin `get`, `list`, `create`, `update`, or `delete` on `/outreach_prospects/{prospectId}` -> Rejected strictly by `isAdmin()`.
+

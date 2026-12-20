@@ -115,8 +115,8 @@ export const translations = {
       used_ferraille: 'مستعمل - فيراي',
     },
     delivery: {
-      nationwide_24h: 'توصيل سريع 24 ساعة (كامل الجمهورية)',
-      same_day_local: 'توصيل في نفس اليوم (نفس الولاية)',
+      nationwide_24h: 'شحن بين الولايات (حسب الاتفاق مع البائع)',
+      same_day_local: 'توصيل محلي داخل الولاية (حسب الاتفاق)',
       store_pickup: 'استلام مباشر من المحل',
     },
     quotes: {
@@ -485,8 +485,8 @@ export const translations = {
       used_ferraille: 'Occasion — Ferraille',
     },
     delivery: {
-      nationwide_24h: 'Livraison express 24h (24 gouvernorats)',
-      same_day_local: 'Livraison le jour même (locale)',
+      nationwide_24h: 'Expédition nationale (selon accord vendeur)',
+      same_day_local: 'Livraison locale (selon accord vendeur)',
       store_pickup: 'Retrait direct en magasin',
     },
     quotes: {
@@ -723,7 +723,7 @@ export const translations = {
       openRoomBtn: 'Ouvrir la salle de coordination',
       closeRoom: 'Fermer la salle',
       step1: '1. Vérification rigoureuse du N° VIN et de la compatibilité de la pièce.',
-      step2: '2. Confirmation du tarif en TND, de la garantie et des frais de livraison 24h.',
+      step2: '2. Confirmation du tarif en TND, de la garantie et des modalités de livraison avec le vendeur.',
       step3: '3. Validation de l’adresse de livraison ou de l’atelier partenaire et du mode de paiement.',
       step4: '4. Clôture de la transaction et mise à jour de l’indice de confiance.',
       activeDeals: 'Transactions en cours de coordination',

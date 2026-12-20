@@ -1,12 +1,38 @@
 import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
+import {
   OUTREACH_AI_SYSTEM_PROMPT,
   OUTREACH_WEBHOOK_URL,
   TELEGRAM_HANDLE,
 } from '../config/appConfig';
 import { getStoredSettings, getTelegramUrl } from '../context/SettingsContext';
+import {
+  OperationType,
+  auth,
+  db,
+  handleFirestoreOperationError,
+  isFirebaseConfigured,
+} from '../lib/firebase';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
-export type ProspectStatus = 'new' | 'invited' | 'replied' | 'registered' | 'ignored';
+export type ProspectStatus =
+  | 'new'
+  | 'invited'
+  | 'replied'
+  | 'registered'
+  | 'ignored'
+  | 'do_not_contact';
+export type ProspectCategory = 'ferraille' | 'dealer' | 'mechanic' | 'buyer' | 'facebook_group';
 
 export interface ProspectRecord {
   id: string;
@@ -15,8 +41,11 @@ export interface ProspectRecord {
   phone: string;
   governorate: string;
   specialtyBrands: string;
+  category?: ProspectCategory;
   status: ProspectStatus;
   notes?: string;
+  source?: string;
+  nextFollowUpDate?: string;
   lastContactedAt?: string;
   createdAt: string;
 }
@@ -40,26 +69,104 @@ export interface OutreachFaqRule {
   answerFr: string;
 }
 
+export interface DailySendLog {
+  date: string; // YYYY-MM-DD
+  count: number;
+  limit: number;
+}
+
 export interface OutreachSnapshot {
   prospects: ProspectRecord[];
   logs: OutreachLogRecord[];
   inviteTemplate: string;
+  categoryTemplates: Record<ProspectCategory, string[]>;
+  dailySendLog: DailySendLog;
   webhookUrl: string;
   systemPrompt: string;
   faqRules: OutreachFaqRule[];
+  lastCloudSyncAt?: string;
 }
 
 const STORAGE_KEY = 'qita_tn_outreach_v1';
 const OUTREACH_EVENT = 'qita_tn:outreach-updated';
+const FIRESTORE_COLLECTION = 'outreach_prospects';
+export const DEFAULT_DAILY_SEND_LIMIT = 25;
+
+export function getTodayDateStr(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function addDaysDateStr(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
 
 export const DEFAULT_INVITE_TEMPLATE = `عسلامة {{name}} 👋
 معاك فريق منصة قطعة تونس (Qit'a TN).
-نحبّوا ندعيوك تسجّل محلك المختص في {{specialty}} ({{governorate}}) مجاناً لمدة شهرين (60 يوم تجربة كاملة بلاش مصاريف) بش توصلك طلبات حقيقية من الحرفاء في 24 ولاية مباشرة على تليفونك.
+نحبّوا ندعيوك تسجّل محلك المختص في {{specialty}} ({{governorate}}) مجاناً لمدة شهرين (60 يوم تجربة كاملة بلاش معاليم) بش توصلك طلبات حقيقية من الحرفاء في 24 ولاية مباشرة على تليفونك.
 
 سجّل الآن أو ابعثلنا ميساج مباشرة على تليغرام:
 {{telegram}}
 
 Bonjour {{name}}, rejoignez Qit'a TN ({{telegram}}) gratuitement pendant 2 mois pour recevoir des demandes de pièces réelles dans {{governorate}}.`;
+
+export const DEFAULT_CATEGORY_TEMPLATES: Record<ProspectCategory, string[]> = {
+  ferraille: [
+    `عسلامة خويا {{name}} 👋
+معاك إدارة منصة **قطعة تونس (Qit'a TN)**.
+عندنا طلبات يومية على قطع الغيار المستعملة ({{specialty}}) في {{governorate}} و24 ولاية. التسجيل حالياً **مجاني 100% لمدة شهرين** بلا أي معاليم أو اشتراكات.
+كان يهمك توصلك طلبات الحرفاء مباشرة، ابعثلنا اسم المحل ولا تواصل على تليغرام: {{telegram}}`,
+    `صباح الخير / عسلامة {{name}}،
+أطلقنا منصة **قطعة تونس** لربط محلات الفيراي مباشرة بالمشترين والميكانيكيين في كامل تونس.
+لمدة شهرين الأولين الخدمة **بلاش مصاريف** — سجّل {{shop}} المختص في {{specialty}} ({{governorate}}) وتلقى الطلبات على هاتفك: {{url}}`,
+    `Bonjour {{name}},
+La plateforme Qit'a TN connecte les ferrailles de {{governorate}} directement aux acheteurs ({{specialty}}).
+Lancement 100% gratuit pendant 2 mois (aucun frais). Intéressé ? Répondez ici ou sur Telegram : {{telegram}}`,
+  ],
+  dealer: [
+    `عسلامة {{name}} 👋
+منصة **قطعة تونس (Qit'a TN)** تجمع طلبات أصحاب السيارات والورشات لقطع الغيار الجديدة ({{specialty}}) في {{governorate}}.
+التجربة الأولى **مجانية بالكامل لمدة شهرين دون أي معاليم**.
+تنجم تسجّل محلك {{shop}} توا من هنا: {{url}}`,
+    `Bonjour {{name}},
+Rejoignez l'annuaire Qit'a TN pour recevoir des demandes ciblées de pièces neuves ({{specialty}}) à {{governorate}}.
+2 mois d'accès 100% gratuit sans commission. Contact : {{telegram}}`,
+  ],
+  mechanic: [
+    `عسلامة شاف {{name}} 👋
+نحيّوكم من منصة **قطعة تونس**. عملنا دليل خاص بورشات الميكانيك والديانوستيك الموثقة في {{governorate}} باش الحرفاء يلقاوك بسهولة وتلقى أنت زادة قطع الغيار بسرعة من عدة محلات فيراي.
+التسجيل **مجاني 100% لمدة شهرين** بلا معاليم: {{url}}`,
+    `Bonjour {{name}},
+Inscrivez votre garage {{shop}} ({{governorate}}) gratuitement sur Qit'a TN : plus de visibilité client + devis pièces rapides auprès des vendeurs vérifiés ({{specialty}}).
+100% gratuit pendant 2 mois : {{telegram}}`,
+  ],
+  buyer: [
+    `عسلامة {{name}} 👋
+شكراً لتواصلك مع **قطعة تونس**. كان مازلت تلوّج على قطعة لسيارتك ({{specialty}})، تنجم تنشر طلبك مجاناً وتقارن العروض من المحلات في {{governorate}} و24 ولاية بدون عمولة.
+ادخل مباشرة من هنا: {{url}}`,
+    `Bonjour {{name}},
+Besoin d'une pièce ({{specialty}}) ? Comparez gratuitement les offres des ferrailles et magasins de {{governorate}} sur Qit'a TN : {{url}}`,
+  ],
+  facebook_group: [
+    `تلوّج على قطعة غيار (جديدة ولا فيراي) لسيارتك في {{governorate}} ولا أي ولاية في تونس؟ 🔧🚗
+اليوم أطلقنا منصة **قطعة تونس (Qit'a TN)** اللي تجمع محلات الفيراي وورشات الميكانيك في بلاصة وحدة.
+✅ إطلاق **مجاني 100% لمدة شهرين** للمشترين والتجّار والورشات — بلا أي معاليم أو اشتراكات!
+📲 ادخل جربها توا: {{url}}
+أو ابعثلنا على تليغرام: {{telegram}}`,
+    `أصحاب محلات الفيراي، قطع الغيار، وورشات الميكانيك في {{governorate}}!
+سجّلوا محلاتكم اليوم مجاناً على **قطعة تونس (Qit'a TN)** واستقبلوا طلبات حقيقية من الحرفاء في 24 ولاية — بدون معاليم خلال فترة الإطلاق (شهرين).
+🔗 رابط الدخول المباشر: {{url}}
+Contact Telegram : {{telegram}}`,
+  ],
+};
 
 export const DEFAULT_FAQ_RULES: OutreachFaqRule[] = [
   {
@@ -117,6 +224,9 @@ const INITIAL_DEMO_PROSPECTS: ProspectRecord[] = [
     phone: '+216 98 412 310',
     governorate: 'بن عروس',
     specialtyBrands: 'Peugeot, Renault, Citroën',
+    category: 'ferraille',
+    source: 'زيارة ميدانية',
+    nextFollowUpDate: getTodayDateStr(),
     status: 'new',
     createdAt: new Date(Date.now() - 1000 * 60 * 60 * 18).toISOString(),
   },
@@ -127,6 +237,9 @@ const INITIAL_DEMO_PROSPECTS: ProspectRecord[] = [
     phone: '+216 55 204 881',
     governorate: 'صفاقس',
     specialtyBrands: 'Volkswagen, Audi, Seat',
+    category: 'dealer',
+    source: 'مجموعة فيسبوك: قطع غيار تونس',
+    nextFollowUpDate: getTodayDateStr(),
     status: 'invited',
     lastContactedAt: new Date(Date.now() - 1000 * 60 * 60 * 6).toISOString(),
     createdAt: new Date(Date.now() - 1000 * 60 * 60 * 30).toISOString(),
@@ -138,6 +251,8 @@ const INITIAL_DEMO_PROSPECTS: ProspectRecord[] = [
     phone: '+216 22 771 905',
     governorate: 'سوسة',
     specialtyBrands: 'Hyundai, Kia, Toyota',
+    category: 'ferraille',
+    source: 'إحالة ميكانيكي',
     status: 'replied',
     notes: 'مهتم بالتجربة المجانية لمدة شهرين',
     lastContactedAt: new Date(Date.now() - 1000 * 60 * 90).toISOString(),
@@ -150,6 +265,8 @@ const INITIAL_DEMO_PROSPECTS: ProspectRecord[] = [
     phone: '+216 50 618 442',
     governorate: 'أريانة',
     specialtyBrands: 'BMW, Mercedes, Fiat',
+    category: 'mechanic',
+    source: 'مجموعة فيسبوك: ميكانيك تونس',
     status: 'new',
     createdAt: new Date(Date.now() - 1000 * 60 * 60 * 12).toISOString(),
   },
@@ -157,9 +274,36 @@ const INITIAL_DEMO_PROSPECTS: ProspectRecord[] = [
 
 function makeId(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
+    return `${prefix}_${crypto.randomUUID().replace(/-/g, '').slice(0, 10)}`;
   }
-  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function normalizeCategoryTemplates(
+  raw?: Partial<Record<ProspectCategory, string[]>>
+): Record<ProspectCategory, string[]> {
+  const categories: ProspectCategory[] = ['ferraille', 'dealer', 'mechanic', 'buyer', 'facebook_group'];
+  const out = {} as Record<ProspectCategory, string[]>;
+  for (const cat of categories) {
+    const arr = raw?.[cat];
+    out[cat] =
+      Array.isArray(arr) && arr.some((s) => typeof s === 'string' && s.trim())
+        ? arr.filter((s) => typeof s === 'string' && s.trim())
+        : [...DEFAULT_CATEGORY_TEMPLATES[cat]];
+  }
+  return out;
+}
+
+function normalizeDailySendLog(raw?: Partial<DailySendLog>): DailySendLog {
+  const today = getTodayDateStr();
+  const limit =
+    typeof raw?.limit === 'number' && raw.limit >= 5 && raw.limit <= 200
+      ? Math.round(raw.limit)
+      : DEFAULT_DAILY_SEND_LIMIT;
+  if (raw?.date === today && typeof raw?.count === 'number' && raw.count >= 0) {
+    return { date: today, count: Math.round(raw.count), limit };
+  }
+  return { date: today, count: 0, limit };
 }
 
 function getDefaultSnapshot(): OutreachSnapshot {
@@ -167,6 +311,8 @@ function getDefaultSnapshot(): OutreachSnapshot {
     prospects: INITIAL_DEMO_PROSPECTS,
     logs: [],
     inviteTemplate: DEFAULT_INVITE_TEMPLATE,
+    categoryTemplates: normalizeCategoryTemplates(),
+    dailySendLog: normalizeDailySendLog(),
     webhookUrl: OUTREACH_WEBHOOK_URL,
     systemPrompt: OUTREACH_AI_SYSTEM_PROMPT,
     faqRules: DEFAULT_FAQ_RULES,
@@ -185,6 +331,8 @@ export function getOutreachSnapshot(): OutreachSnapshot {
         typeof parsed.inviteTemplate === 'string' && parsed.inviteTemplate.trim()
           ? parsed.inviteTemplate
           : DEFAULT_INVITE_TEMPLATE,
+      categoryTemplates: normalizeCategoryTemplates(parsed.categoryTemplates),
+      dailySendLog: normalizeDailySendLog(parsed.dailySendLog),
       webhookUrl: typeof parsed.webhookUrl === 'string' ? parsed.webhookUrl : OUTREACH_WEBHOOK_URL,
       systemPrompt:
         typeof parsed.systemPrompt === 'string' && parsed.systemPrompt.trim()
@@ -194,6 +342,7 @@ export function getOutreachSnapshot(): OutreachSnapshot {
         Array.isArray(parsed.faqRules) && parsed.faqRules.length > 0
           ? parsed.faqRules
           : DEFAULT_FAQ_RULES,
+      lastCloudSyncAt: typeof parsed.lastCloudSyncAt === 'string' ? parsed.lastCloudSyncAt : undefined,
     };
   } catch {
     return getDefaultSnapshot();
@@ -227,12 +376,224 @@ export function subscribeOutreach(listener: (snap: OutreachSnapshot) => void): (
   };
 }
 
+// ==========================================
+// Cloud Firestore Sync (Admin-Only PII CRM)
+// ==========================================
+
+function sanitizeIdForFirestore(rawId: string): string {
+  const clean = rawId.replace(/[^a-zA-Z0-9_\-]/g, '_').slice(0, 128);
+  return clean.length >= 2 ? clean : makeId('prosp');
+}
+
+function buildFirestorePayload(record: ProspectRecord) {
+  const safeId = sanitizeIdForFirestore(record.id);
+  const payload: Record<string, unknown> = {
+    id: safeId,
+    name: (record.name || 'Contact').slice(0, 140),
+    shopName: (record.shopName || '').slice(0, 160),
+    phone: (record.phone || '').slice(0, 260),
+    governorate: (record.governorate || 'تونس').slice(0, 60),
+    specialtyBrands: (record.specialtyBrands || 'Toutes marques').slice(0, 200),
+    category: (record.category || 'ferraille') as ProspectCategory,
+    status: record.status,
+    createdAtIso: (record.createdAt || new Date().toISOString()).slice(0, 40),
+  };
+  if (record.notes && record.notes.trim()) {
+    payload.notes = record.notes.trim().slice(0, 600);
+  }
+  if (record.source && record.source.trim()) {
+    payload.source = record.source.trim().slice(0, 160);
+  }
+  if (record.nextFollowUpDate && record.nextFollowUpDate.trim()) {
+    payload.nextFollowUpDate = record.nextFollowUpDate.trim().slice(0, 20);
+  }
+  if (record.lastContactedAt && record.lastContactedAt.trim()) {
+    payload.lastContactedAt = record.lastContactedAt.trim().slice(0, 40);
+  }
+  return { safeId, payload };
+}
+
+function canSyncFirestore(): boolean {
+  return Boolean(isFirebaseConfigured && auth.currentUser);
+}
+
+async function upsertProspectInFirestore(record: ProspectRecord): Promise<void> {
+  if (!canSyncFirestore()) return;
+  const { safeId, payload } = buildFirestorePayload(record);
+  const ref = doc(db, FIRESTORE_COLLECTION, safeId);
+  try {
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, {
+        ...payload,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ...payload,
+        createdAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    try {
+      handleFirestoreOperationError(err, OperationType.WRITE, `${FIRESTORE_COLLECTION}/${safeId}`);
+    } catch {
+      // Non-fatal fallback: local snapshot remains valid if user is not yet verified admin
+    }
+  }
+}
+
+async function removeProspectFromFirestore(id: string): Promise<void> {
+  if (!canSyncFirestore()) return;
+  const safeId = sanitizeIdForFirestore(id);
+  const ref = doc(db, FIRESTORE_COLLECTION, safeId);
+  try {
+    await deleteDoc(ref);
+  } catch (err) {
+    try {
+      handleFirestoreOperationError(err, OperationType.DELETE, `${FIRESTORE_COLLECTION}/${safeId}`);
+    } catch {
+      // Non-fatal fallback
+    }
+  }
+}
+
+export async function loadProspectsFromFirestore(): Promise<{
+  ok: boolean;
+  count: number;
+  mergedCount: number;
+  error?: string;
+}> {
+  if (!isFirebaseConfigured) {
+    return { ok: false, count: 0, mergedCount: 0, error: 'FIREBASE_NOT_CONFIGURED' };
+  }
+  if (!auth.currentUser) {
+    return { ok: false, count: 0, mergedCount: 0, error: 'AUTH_REQUIRED' };
+  }
+  try {
+    const q = query(collection(db, FIRESTORE_COLLECTION), limit(500));
+    const snap = await getDocs(q);
+    const cloudRecords: ProspectRecord[] = [];
+    snap.forEach((docSnap) => {
+      const d = docSnap.data() as Record<string, unknown>;
+      cloudRecords.push({
+        id: String(d.id || docSnap.id),
+        name: String(d.name || ''),
+        shopName: String(d.shopName || ''),
+        phone: String(d.phone || ''),
+        governorate: String(d.governorate || 'تونس'),
+        specialtyBrands: String(d.specialtyBrands || 'Toutes marques'),
+        category: (d.category as ProspectCategory) || 'ferraille',
+        status: (d.status as ProspectStatus) || 'new',
+        notes: typeof d.notes === 'string' ? d.notes : undefined,
+        source: typeof d.source === 'string' ? d.source : undefined,
+        nextFollowUpDate:
+          typeof d.nextFollowUpDate === 'string' ? d.nextFollowUpDate : undefined,
+        lastContactedAt: typeof d.lastContactedAt === 'string' ? d.lastContactedAt : undefined,
+        createdAt:
+          typeof d.createdAtIso === 'string' ? d.createdAtIso : new Date().toISOString(),
+      });
+    });
+
+    const localSnap = getOutreachSnapshot();
+    const byId = new Map<string, ProspectRecord>();
+    for (const r of cloudRecords) byId.set(r.id, r);
+    for (const local of localSnap.prospects) {
+      if (!byId.has(local.id)) {
+        byId.set(local.id, local);
+      }
+    }
+    const merged = Array.from(byId.values()).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+    saveOutreachSnapshot({
+      ...localSnap,
+      prospects: merged,
+      lastCloudSyncAt: new Date().toISOString(),
+    });
+    return { ok: true, count: cloudRecords.length, mergedCount: merged.length };
+  } catch (err) {
+    try {
+      handleFirestoreOperationError(err, OperationType.LIST, FIRESTORE_COLLECTION);
+    } catch {
+      // Return friendly error
+    }
+    return {
+      ok: false,
+      count: 0,
+      mergedCount: 0,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+export async function pushAllProspectsToFirestore(): Promise<{
+  ok: boolean;
+  pushed: number;
+  error?: string;
+}> {
+  if (!isFirebaseConfigured) return { ok: false, pushed: 0, error: 'FIREBASE_NOT_CONFIGURED' };
+  if (!auth.currentUser) return { ok: false, pushed: 0, error: 'AUTH_REQUIRED' };
+  const snap = getOutreachSnapshot();
+  let pushed = 0;
+  try {
+    for (const record of snap.prospects.slice(0, 300)) {
+      await upsertProspectInFirestore(record);
+      pushed += 1;
+    }
+    saveOutreachSnapshot({
+      ...snap,
+      lastCloudSyncAt: new Date().toISOString(),
+    });
+    return { ok: true, pushed };
+  } catch (err) {
+    return {
+      ok: false,
+      pushed,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+// ==========================================
+// Daily Safe Manual Send Quota
+// ==========================================
+
+export function incrementDailySendCount(amount = 1): DailySendLog {
+  const snap = getOutreachSnapshot();
+  const current = normalizeDailySendLog(snap.dailySendLog);
+  const next: DailySendLog = {
+    ...current,
+    date: getTodayDateStr(),
+    count: current.count + Math.max(0, amount),
+  };
+  saveOutreachSnapshot({ ...snap, dailySendLog: next });
+  return next;
+}
+
+export function updateDailySendLimit(limitValue: number): void {
+  const snap = getOutreachSnapshot();
+  const cleanLimit = Math.max(5, Math.min(200, Math.round(limitValue) || DEFAULT_DAILY_SEND_LIMIT));
+  const current = normalizeDailySendLog(snap.dailySendLog);
+  saveOutreachSnapshot({
+    ...snap,
+    dailySendLog: { ...current, limit: cleanLimit },
+  });
+}
+
+// ==========================================
+// Prospects CRUD
+// ==========================================
+
 export function addProspect(input: {
   name: string;
   shopName: string;
   phone: string;
   governorate: string;
   specialtyBrands: string;
+  category?: ProspectCategory;
+  source?: string;
+  nextFollowUpDate?: string;
   notes?: string;
 }): ProspectRecord {
   const snap = getOutreachSnapshot();
@@ -243,6 +604,9 @@ export function addProspect(input: {
     phone: input.phone.trim(),
     governorate: input.governorate.trim() || 'تونس',
     specialtyBrands: input.specialtyBrands.trim() || 'Toutes marques',
+    category: input.category ?? 'ferraille',
+    source: input.source?.trim() || undefined,
+    nextFollowUpDate: input.nextFollowUpDate?.trim() || undefined,
     status: 'new',
     notes: input.notes?.trim() || undefined,
     createdAt: new Date().toISOString(),
@@ -254,7 +618,8 @@ export function addProspect(input: {
   };
   saveOutreachSnapshot(next);
 
-  // Best-effort Supabase sync if configured
+  void upsertProspectInFirestore(record);
+
   if (isSupabaseConfigured && supabase) {
     void supabase
       .from('prospects')
@@ -275,9 +640,13 @@ export function addProspect(input: {
 
 /**
  * Parses pasted CSV / semicolon / tab / pipe lines:
- * Format per line: Name, Shop, Phone, Governorate, Specialty
+ * Format per line: Name, Shop, Phone, Governorate, Specialty, Notes, Source, FollowUpDate
  */
-export function bulkImportProspects(rawText: string): { added: number; skipped: number } {
+export function bulkImportProspects(
+  rawText: string,
+  defaultCategory: ProspectCategory = 'ferraille',
+  defaultSource?: string
+): { added: number; skipped: number } {
   const lines = rawText
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -291,7 +660,6 @@ export function bulkImportProspects(rawText: string): { added: number; skipped: 
   let skipped = 0;
 
   for (const line of lines) {
-    // Skip obvious CSV header rows
     const lower = line.toLowerCase();
     if (lower.includes('phone') && (lower.includes('name') || lower.includes('shop'))) {
       skipped += 1;
@@ -304,14 +672,20 @@ export function bulkImportProspects(rawText: string): { added: number; skipped: 
     const phone = parts[2] || (parts[1] && /\d{8}/.test(parts[1]) ? parts[1] : '');
     const governorate = parts[3] || 'تونس';
     const specialtyBrands = parts[4] || 'Toutes marques';
+    const notes = parts[5] || undefined;
+    const source = parts[6] || defaultSource?.trim() || undefined;
+    const nextFollowUpDate = parts[7] || undefined;
 
     const digits = phone.replace(/\D/g, '');
-    if (name.length < 2 || digits.length < 8 || existingPhones.has(digits)) {
+    if (
+      name.length < 2 ||
+      (defaultCategory !== 'facebook_group' && (digits.length < 8 || existingPhones.has(digits)))
+    ) {
       skipped += 1;
       continue;
     }
 
-    existingPhones.add(digits);
+    if (digits.length >= 8) existingPhones.add(digits);
     newRecords.push({
       id: makeId('prosp'),
       name,
@@ -319,7 +693,11 @@ export function bulkImportProspects(rawText: string): { added: number; skipped: 
       phone,
       governorate,
       specialtyBrands,
+      category: defaultCategory,
       status: 'new',
+      notes,
+      source,
+      nextFollowUpDate,
       createdAt: new Date().toISOString(),
     });
   }
@@ -329,6 +707,10 @@ export function bulkImportProspects(rawText: string): { added: number; skipped: 
       ...snap,
       prospects: [...newRecords, ...snap.prospects],
     });
+
+    for (const r of newRecords.slice(0, 100)) {
+      void upsertProspectInFirestore(r);
+    }
 
     if (isSupabaseConfigured && supabase) {
       void supabase
@@ -350,18 +732,204 @@ export function bulkImportProspects(rawText: string): { added: number; skipped: 
   return { added: newRecords.length, skipped };
 }
 
-export function updateProspectStatus(id: string, status: ProspectStatus): void {
+export function updateProspectFields(
+  id: string,
+  patch: Partial<
+    Pick<
+      ProspectRecord,
+      'status' | 'notes' | 'category' | 'source' | 'nextFollowUpDate' | 'lastContactedAt'
+    >
+  >
+): void {
   const snap = getOutreachSnapshot();
-  const nextProspects = snap.prospects.map((p) =>
-    p.id === id
-      ? {
-          ...p,
-          status,
-          lastContactedAt: status === 'invited' || status === 'replied' ? new Date().toISOString() : p.lastContactedAt,
-        }
-      : p
-  );
+  let updatedRecord: ProspectRecord | null = null;
+  const nextProspects = snap.prospects.map((p) => {
+    if (p.id !== id) return p;
+    const merged: ProspectRecord = { ...p, ...patch };
+    if (patch.notes !== undefined) {
+      merged.notes = patch.notes.trim() || undefined;
+    }
+    if (patch.source !== undefined) {
+      merged.source = patch.source.trim() || undefined;
+    }
+    if (patch.nextFollowUpDate !== undefined) {
+      merged.nextFollowUpDate = patch.nextFollowUpDate.trim() || undefined;
+    }
+    if (patch.status === 'invited' || patch.status === 'replied') {
+      merged.lastContactedAt = patch.lastContactedAt ?? new Date().toISOString();
+    }
+    if (patch.status === 'do_not_contact' || patch.status === 'registered') {
+      merged.nextFollowUpDate = undefined;
+    }
+    updatedRecord = merged;
+    return merged;
+  });
   saveOutreachSnapshot({ ...snap, prospects: nextProspects });
+  if (updatedRecord) {
+    void upsertProspectInFirestore(updatedRecord);
+  }
+}
+
+export function updateProspectStatus(id: string, status: ProspectStatus): void {
+  const patch: Partial<ProspectRecord> = { status };
+  if (status === 'invited') {
+    // Helpful default follow-up reminder 3 days after invitation if none set
+    const current = getOutreachSnapshot().prospects.find((p) => p.id === id);
+    if (current && !current.nextFollowUpDate) {
+      patch.nextFollowUpDate = addDaysDateStr(3);
+    }
+  }
+  updateProspectFields(id, patch);
+}
+
+export function updateProspectNotes(id: string, notes: string): void {
+  updateProspectFields(id, { notes });
+}
+
+export function updateProspectCategory(id: string, category: ProspectCategory): void {
+  updateProspectFields(id, { category });
+}
+
+export function updateProspectSource(id: string, source: string): void {
+  updateProspectFields(id, { source });
+}
+
+export function updateProspectFollowUp(id: string, dateStr: string): void {
+  updateProspectFields(id, { nextFollowUpDate: dateStr });
+}
+
+export function syncPlatformAudienceToProspects(params: {
+  merchants: Array<{
+    nameAr: string;
+    nameFr: string;
+    type: 'dealer' | 'ferraille' | 'hybrid';
+    phone: string;
+    whatsapp?: string;
+    governorateId: string;
+    specialties: string[];
+    verificationStatus: string;
+  }>;
+  mechanics: Array<{
+    workshopNameAr: string;
+    workshopNameFr: string;
+    phone: string;
+    whatsapp?: string;
+    governorateId: string;
+    specialtyBrands: string[];
+    verificationStatus: string;
+  }>;
+  requests: Array<{
+    buyerName: string;
+    buyerPhone: string;
+    governorateId: string;
+    brandId: string;
+    partName: string;
+  }>;
+  govLabelResolver: (govId: string) => string;
+}): { added: number } {
+  const snap = getOutreachSnapshot();
+  const normalizePhone = (raw: string) => (raw || '').replace(/\D/g, '').slice(-8);
+  const existing = new Set(snap.prospects.map((p) => normalizePhone(p.phone)));
+  const addedRecords: ProspectRecord[] = [];
+  const now = new Date().toISOString();
+
+  for (const m of params.merchants) {
+    const rawPhone = m.whatsapp || m.phone;
+    const key = normalizePhone(rawPhone);
+    if (key.length < 8 || existing.has(key)) continue;
+    existing.add(key);
+    addedRecords.push({
+      id: makeId('prosp'),
+      name: m.nameAr || m.nameFr,
+      shopName: m.nameFr || m.nameAr,
+      phone: rawPhone,
+      governorate: params.govLabelResolver(m.governorateId),
+      specialtyBrands: m.specialties.join(', ') || 'Toutes marques',
+      category: m.type === 'dealer' ? 'dealer' : 'ferraille',
+      source: 'المنصة مباشرة',
+      status: m.verificationStatus === 'verified' ? 'registered' : 'new',
+      createdAt: now,
+    });
+  }
+
+  for (const w of params.mechanics) {
+    const rawPhone = w.whatsapp || w.phone;
+    const key = normalizePhone(rawPhone);
+    if (key.length < 8 || existing.has(key)) continue;
+    existing.add(key);
+    addedRecords.push({
+      id: makeId('prosp'),
+      name: w.workshopNameAr || w.workshopNameFr,
+      shopName: w.workshopNameFr || w.workshopNameAr,
+      phone: rawPhone,
+      governorate: params.govLabelResolver(w.governorateId),
+      specialtyBrands: w.specialtyBrands.join(', ') || 'Toutes marques',
+      category: 'mechanic',
+      source: 'المنصة مباشرة',
+      status: w.verificationStatus === 'verified' ? 'registered' : 'new',
+      createdAt: now,
+    });
+  }
+
+  for (const r of params.requests) {
+    const key = normalizePhone(r.buyerPhone);
+    if (key.length < 8 || existing.has(key)) continue;
+    existing.add(key);
+    addedRecords.push({
+      id: makeId('prosp'),
+      name: r.buyerName || 'حريف قطعة تونس',
+      shopName: r.partName || 'طلب قطعة غيار',
+      phone: r.buyerPhone,
+      governorate: params.govLabelResolver(r.governorateId),
+      specialtyBrands: r.brandId,
+      category: 'buyer',
+      source: 'طلب قطعة على المنصة',
+      status: 'new',
+      notes: `طلب: ${r.partName}`,
+      createdAt: now,
+    });
+  }
+
+  if (addedRecords.length > 0) {
+    saveOutreachSnapshot({
+      ...snap,
+      prospects: [...addedRecords, ...snap.prospects],
+    });
+    for (const r of addedRecords.slice(0, 100)) {
+      void upsertProspectInFirestore(r);
+    }
+  }
+
+  return { added: addedRecords.length };
+}
+
+export function buildProspectsCsv(prospects: ProspectRecord[]): string {
+  const escape = (val: string) => `"${(val || '').replace(/"/g, '""')}"`;
+  const header = [
+    'Name',
+    'Shop_or_Group',
+    'Phone',
+    'Governorate',
+    'Specialty',
+    'Category',
+    'Status',
+    'Source',
+    'NextFollowUp',
+    'Notes',
+  ];
+  const rows = prospects.map((p) => [
+    escape(p.name),
+    escape(p.shopName),
+    escape(p.phone),
+    escape(p.governorate),
+    escape(p.specialtyBrands),
+    escape(p.category || 'ferraille'),
+    escape(p.status),
+    escape(p.source || ''),
+    escape(p.nextFollowUpDate || ''),
+    escape(p.notes || ''),
+  ]);
+  return '\uFEFF' + [header.join(','), ...rows.map((r) => r.join(','))].join('\r\n');
 }
 
 export function deleteProspect(id: string): void {
@@ -370,10 +938,12 @@ export function deleteProspect(id: string): void {
     ...snap,
     prospects: snap.prospects.filter((p) => p.id !== id),
   });
+  void removeProspectFromFirestore(id);
 }
 
 export function updateOutreachConfig(patch: {
   inviteTemplate?: string;
+  categoryTemplates?: Record<ProspectCategory, string[]>;
   webhookUrl?: string;
   systemPrompt?: string;
   faqRules?: OutreachFaqRule[];
@@ -385,17 +955,53 @@ export function updateOutreachConfig(patch: {
   });
 }
 
+export function buildTrackedCampaignUrl(source: string, campaign = 'manual_outreach'): string {
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app';
+  const cleanSrc =
+    source
+      .trim()
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}_\-\s]/gu, '')
+      .replace(/\s+/g, '_') || 'manual';
+  const cleanCmp =
+    campaign
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_\-]/g, '_') || 'manual_outreach';
+  return `${origin}/?utm_source=${encodeURIComponent(cleanSrc)}&utm_campaign=${encodeURIComponent(cleanCmp)}`;
+}
+
 export function renderInviteTemplate(
   template: string,
-  prospect: Pick<ProspectRecord, 'name' | 'shopName' | 'governorate' | 'specialtyBrands'>
+  prospect: Pick<ProspectRecord, 'name' | 'shopName' | 'governorate' | 'specialtyBrands' | 'source' | 'category'>
 ): string {
   const liveTg = getTelegramUrl(getStoredSettings().telegram_handle);
+  const trackedUrl = buildTrackedCampaignUrl(
+    prospect.source || prospect.category || 'whatsapp',
+    'free_launch'
+  );
   return template
     .replace(/\{\{\s*name\s*\}\}/gi, prospect.name || prospect.shopName)
     .replace(/\{\{\s*shop\s*\}\}/gi, prospect.shopName || prospect.name)
     .replace(/\{\{\s*governorate\s*\}\}/gi, prospect.governorate)
     .replace(/\{\{\s*specialty\s*\}\}/gi, prospect.specialtyBrands)
-    .replace(/\{\{\s*telegram\s*\}\}/gi, liveTg);
+    .replace(/\{\{\s*telegram\s*\}\}/gi, liveTg)
+    .replace(/\{\{\s*url\s*\}\}/gi, trackedUrl);
+}
+
+export function getCategoryTemplateVariant(
+  snap: OutreachSnapshot,
+  category: ProspectCategory,
+  variantIndex = 0
+): string {
+  const list = snap.categoryTemplates?.[category];
+  if (list && list.length > 0) {
+    return list[Math.abs(variantIndex) % list.length];
+  }
+  return snap.inviteTemplate || DEFAULT_INVITE_TEMPLATE;
 }
 
 export function buildProspectWhatsAppUrl(prospect: ProspectRecord, template: string): string {
@@ -455,9 +1061,12 @@ export async function sendOutreachBatch(params: {
   ).trim();
   const liveTelegramUrl = getTelegramUrl(liveSettings.telegram_handle);
 
-  const targets = params.prospectIds?.length
-    ? snap.prospects.filter((p) => params.prospectIds!.includes(p.id))
-    : snap.prospects.filter((p) => p.status === 'new');
+  // Strictly skip opted-out ('do_not_contact') contacts
+  const targets = (
+    params.prospectIds?.length
+      ? snap.prospects.filter((p) => params.prospectIds!.includes(p.id))
+      : snap.prospects.filter((p) => p.status === 'new')
+  ).filter((p) => p.status !== 'do_not_contact');
 
   if (targets.length === 0) {
     return { ok: false, sentCount: 0, mode: 'queued', error: 'NO_TARGETS' };
@@ -478,7 +1087,6 @@ export async function sendOutreachBatch(params: {
   let sentCount = targets.length;
   let errorMessage: string | undefined;
 
-  // Prefer built-in Meta WhatsApp Cloud API when explicitly requested or configured without webhook
   if (params.preferBuiltinWhatsApp) {
     mode = 'whatsapp_api';
     try {
@@ -553,7 +1161,12 @@ export async function sendOutreachBatch(params: {
 
   const nextProspects = snap.prospects.map((p) =>
     targetIds.has(p.id) && deliveryStatus !== 'failed'
-      ? { ...p, status: 'invited' as ProspectStatus, lastContactedAt: nowIso }
+      ? {
+          ...p,
+          status: 'invited' as ProspectStatus,
+          lastContactedAt: nowIso,
+          nextFollowUpDate: p.nextFollowUpDate || addDaysDateStr(3),
+        }
       : p
   );
 
@@ -564,6 +1177,12 @@ export async function sendOutreachBatch(params: {
     prospects: nextProspects,
     logs: [logEntry, ...snap.logs].slice(0, 50),
   });
+
+  if (deliveryStatus !== 'failed') {
+    for (const p of nextProspects.filter((item) => targetIds.has(item.id)).slice(0, 50)) {
+      void upsertProspectInFirestore(p);
+    }
+  }
 
   if (isSupabaseConfigured && supabase) {
     void supabase

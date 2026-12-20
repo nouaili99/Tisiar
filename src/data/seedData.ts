@@ -96,7 +96,7 @@ Sur **Texiar (تيكسيار)**, décrivez votre pièce avec votre N° de Châss
 👉 جرّبها مجانًا من الرابط في البايو!`,
     textFr: `🎥 [Hook 3 sec] : "Stop aux appels sans fin pour trouver une pièce auto en Tunisie !"
 📱 [Démo écran] : Choisissez votre marque sur Texiar, saisissez le VIN et envoyez.
-⚡ [Résultat] : Recevez en quelques minutes des devis chiffrés avec garantie et livraison 24h.
+⚡ [Résultat] : Recevez des devis chiffrés avec garantie et modalités de livraison convenues directement.
 👉 Lien gratuit dans la bio !`,
   },
   {
@@ -126,7 +126,7 @@ Souhaitez-vous activer votre fiche Vendeur Vérifié dès aujourd'hui ?`,
     textFr: `Bonjour Chef d'atelier, ici l'équipe **Texiar (تيكسيار)** 🔧🇹🇳
 Nous avons ouvert un **Espace Mécaniciens & Garages** pour vous faire gagner du temps sur la recherche de pièces (par VIN en 30 sec) et vous apporter de nouveaux automobilistes pour le montage et le diagnostic dans votre gouvernorat.
 ✅ Inscription 100% gratuite dans notre annuaire vérifié
-✅ Commandes de pièces directes pour votre atelier avec livraison 24h
+✅ Commandes de pièces directes pour votre atelier avec retrait ou livraison convenue
 Souhaitez-vous activer la fiche de votre garage dès aujourd'hui ?`,
   },
 ];

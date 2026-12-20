@@ -490,17 +490,17 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setContactWorkshop(workshop)}
-                    className="flex-1 h-9 px-3 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold bg-[#0F7B0F] hover:bg-[#0C660C] text-white transition-colors whitespace-nowrap"
+                    className="flex-1 min-w-[110px] min-h-[36px] px-3 py-1.5 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold bg-[#0F7B0F] hover:bg-[#0C660C] text-white transition-colors text-center"
                   >
-                    <MessageCircle className="w-3.5 h-3.5" />
+                    <MessageCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{t.mechanics.whatsappBtn}</span>
                   </button>
 
                   <a
                     href={`tel:${workshop.phone.replace(/\s+/g, '')}`}
-                    className="h-9 px-3 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold border border-[#D4DBE4] dark:border-white/[0.12] text-[#1B1B1B] dark:text-[#F5F5F5] hover:bg-black/[0.03] dark:hover:bg-white/[0.06] whitespace-nowrap"
+                    className="min-h-[36px] px-3 py-1.5 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold border border-[#D4DBE4] dark:border-white/[0.12] text-[#1B1B1B] dark:text-[#F5F5F5] hover:bg-black/[0.03] dark:hover:bg-white/[0.06] text-center"
                   >
-                    <Phone className="w-3.5 h-3.5" />
+                    <Phone className="w-3.5 h-3.5 shrink-0" />
                     <span>{t.mechanics.callBtn}</span>
                   </a>
 

@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
   Bell,
   CheckCheck,
   Clock,
@@ -40,6 +42,8 @@ interface TopNavBarProps {
   onToggleTheme: () => void;
   onStartNewRequest: () => void;
   onOpenPwaModal: () => void;
+  canGoBack?: boolean;
+  onGoBack?: () => void;
 }
 
 export const TopNavBar: React.FC<TopNavBarProps> = ({
@@ -52,6 +56,8 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
   onToggleTheme,
   onStartNewRequest,
   onOpenPwaModal,
+  canGoBack = false,
+  onGoBack,
 }) => {
   const [notifications, setNotifications] = useState<AppNotification[]>(() =>
     getStoredAppNotifications()
@@ -140,23 +146,40 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
 
   return (
     <header className="sticky top-0 z-40 w-full fluent-acrylic border-b border-[#E2E8F0] dark:border-white/[0.08]">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 md:h-16 flex items-center justify-between gap-2 sm:gap-4 lg:gap-6 min-w-0">
-        {/* Zone 1: Clean Single-Line Brand Wordmark */}
-        <button
-          type="button"
-          onClick={() => onSelectTab('buyer')}
-          className="inline-flex items-center gap-2 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0067C0] dark:focus-visible:ring-[#4CC2FF] rounded-xl px-1 py-1 min-w-0 shrink cursor-pointer active:scale-[0.98] transition-transform"
-        >
-          <QitaLogoMark className="w-8 h-8 sm:w-9 sm:h-9 shrink-0" />
-          <span className="text-sm sm:text-base lg:text-lg font-bold tracking-tight text-[#1B1B1B] dark:text-[#F5F5F5] whitespace-nowrap truncate">
-            {t.brandName}
-          </span>
-        </button>
+      <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 h-14 md:h-16 flex items-center justify-between gap-1.5 sm:gap-3 lg:gap-5 min-w-0">
+        {/* Zone 1: Optional Icon-Only Back Arrow + Clean Brand Wordmark */}
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink">
+          {canGoBack && onGoBack && (
+            <button
+              type="button"
+              onClick={onGoBack}
+              aria-label={lang === 'ar' ? 'رجوع' : 'Retour'}
+              title={lang === 'ar' ? 'رجوع' : 'Retour'}
+              className="btn-crystal-soft w-8 h-8 sm:w-9 sm:h-9 !p-0 rounded-xl shrink-0"
+            >
+              {lang === 'ar' ? (
+                <ArrowRight className="w-4 h-4" />
+              ) : (
+                <ArrowLeft className="w-4 h-4" />
+              )}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onSelectTab('buyer')}
+            className="inline-flex items-center gap-2 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0067C0] dark:focus-visible:ring-[#4CC2FF] rounded-xl px-1 py-1 min-w-0 shrink cursor-pointer active:scale-[0.98] transition-transform"
+          >
+            <QitaLogoMark className="w-8 h-8 sm:w-9 sm:h-9 shrink-0" />
+            <span className="text-sm sm:text-base lg:text-lg font-bold tracking-tight text-[#1B1B1B] dark:text-[#F5F5F5] whitespace-nowrap truncate">
+              {t.brandName}
+            </span>
+          </button>
+        </div>
 
         {/* Zone 2: Clean Single-Line Text Navigation (Desktop lg+) */}
         <nav
           aria-label="Primary Navigation"
-          className="hidden lg:flex items-center gap-4 xl:gap-7 text-sm font-medium min-w-0 shrink"
+          className="hidden lg:flex items-center gap-3 xl:gap-6 text-[13px] xl:text-sm font-medium min-w-0 shrink"
         >
           {navItems.map((item) => {
             const isActive = activeTab === item.id;
@@ -185,7 +208,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
         </nav>
 
         {/* Zone 3: Quiet Utility Icons + Primary Action CTA */}
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0 max-w-full">
           <a
             href={getWhatsAppUrl(
               settings.whatsapp_number,
@@ -383,11 +406,11 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
           <button
             type="button"
             onClick={onStartNewRequest}
-            className="hidden md:inline-flex btn-primary h-9 px-3 xl:h-10 xl:px-4 ms-1 text-xs xl:text-sm whitespace-nowrap shrink-0"
+            className="hidden md:inline-flex btn-primary !min-h-[36px] h-9 !px-3 xl:h-10 xl:!px-4 ms-1 text-xs xl:text-sm max-w-[150px] xl:max-w-none truncate"
           >
             <Plus className="w-4 h-4 shrink-0" />
-            <span className="xl:hidden">{lang === 'ar' ? 'طلب قطعة' : 'Demande'}</span>
-            <span className="hidden xl:inline">{t.nav.newRequest}</span>
+            <span className="xl:hidden truncate">{lang === 'ar' ? 'طلب قطعة' : 'Demande'}</span>
+            <span className="hidden xl:inline truncate">{t.nav.newRequest}</span>
           </button>
         </div>
       </div>

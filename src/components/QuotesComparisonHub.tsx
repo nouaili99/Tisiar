@@ -345,7 +345,7 @@ export const QuotesComparisonHub: React.FC<QuotesComparisonHubProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => setConditionFilter(item.id)}
-                    className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                    className={`px-2.5 py-1.5 rounded-md text-xs font-medium max-w-full text-center transition-colors ${
                       conditionFilter === item.id
                         ? 'bg-white dark:bg-[#333333] text-[#1B1B1B] dark:text-white shadow-xs font-semibold'
                         : 'text-[#5C5C5C] dark:text-[#A3A3A3] hover:text-[#1B1B1B] dark:hover:text-white'
@@ -561,23 +561,23 @@ export const QuotesComparisonHub: React.FC<QuotesComparisonHubProps> = ({
                         </div>
 
                         <div className="space-y-2">
-                          <div className="grid grid-cols-2 gap-2">
+                          <div className="flex flex-wrap gap-2">
                             <button
                               type="button"
                               onClick={() =>
                                 setContactDialog({ merchant, quote, mode: 'whatsapp' })
                               }
-                              className="h-10 px-3 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold bg-[#0F7B0F] hover:bg-[#0C660C] text-white transition-colors whitespace-nowrap"
+                              className="flex-1 min-w-[110px] min-h-[40px] px-3 py-2 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold bg-[#0F7B0F] hover:bg-[#0C660C] text-white transition-colors text-center"
                             >
-                              <MessageCircle className="w-3.5 h-3.5" />
+                              <MessageCircle className="w-3.5 h-3.5 shrink-0" />
                               <span>{t.quotes.whatsappBtn}</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => setContactDialog({ merchant, quote, mode: 'call' })}
-                              className="h-10 px-3 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold border border-[#D4DBE4] dark:border-white/[0.14] bg-white/80 dark:bg-white/[0.04] text-[#1B1B1B] dark:text-[#F5F5F5] hover:bg-white dark:hover:bg-white/[0.08] transition-colors whitespace-nowrap"
+                              className="flex-1 min-w-[100px] min-h-[40px] px-3 py-2 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold border border-[#D4DBE4] dark:border-white/[0.14] bg-white/80 dark:bg-white/[0.04] text-[#1B1B1B] dark:text-[#F5F5F5] hover:bg-white dark:hover:bg-white/[0.08] transition-colors text-center"
                             >
-                              <Phone className="w-3.5 h-3.5" />
+                              <Phone className="w-3.5 h-3.5 shrink-0" />
                               <span>{t.quotes.callBtn}</span>
                             </button>
                           </div>
@@ -585,7 +585,7 @@ export const QuotesComparisonHub: React.FC<QuotesComparisonHubProps> = ({
                           <button
                             type="button"
                             onClick={() => onAcceptQuote(activeRequest.id, quote.id)}
-                            className={`w-full h-9 px-3 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                            className={`w-full min-h-[36px] px-3 py-2 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors text-center ${
                               isAccepted
                                 ? 'bg-[#0F7B0F]/12 dark:bg-[#6CCB5F]/15 text-[#0F7B0F] dark:text-[#6CCB5F]'
                                 : 'btn-crystal-active'

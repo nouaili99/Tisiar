@@ -216,10 +216,10 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
           </div>
 
           {activeMerchant && (
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2.5 w-full lg:w-auto min-w-0 max-w-full">
               <label
                 htmlFor="merchant-account-select"
-                className="text-xs font-semibold text-[#5C5C5C] dark:text-[#A3A3A3] whitespace-nowrap"
+                className="text-xs font-semibold text-[#5C5C5C] dark:text-[#A3A3A3] shrink-0"
               >
                 {t.merchant.activeAccount}
               </label>
@@ -227,7 +227,7 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
                 id="merchant-account-select"
                 value={activeMerchant.id}
                 onChange={(e) => onSelectActiveMerchant(e.target.value)}
-                className="h-10 px-3 text-xs sm:text-sm font-medium rounded-lg border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#242424] text-[#1B1B1B] dark:text-[#F5F5F5] max-w-[280px]"
+                className="h-10 px-3 text-xs sm:text-sm font-medium rounded-lg border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#242424] text-[#1B1B1B] dark:text-[#F5F5F5] w-full sm:w-auto sm:max-w-[280px] min-w-0 max-w-full truncate"
               >
                 {merchants.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -261,7 +261,7 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 max-w-full">
               <a
                 href={buildNtfySubscribeUrls(ntfyConfig).appDeepLink}
                 className="btn-primary !min-h-[32px] h-8 !px-3 !rounded-lg text-xs"
@@ -344,7 +344,7 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-6 shrink-0">
+              <div className="flex flex-wrap items-center gap-4 sm:gap-6 min-w-0 max-w-full">
                 <div>
                   <div className="text-xs text-[#6B7280] dark:text-[#9CA3AF]">
                     {t.quotes.trustScore}
@@ -468,8 +468,8 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
 
       {/* Filter Toolbar */}
       <section className="fluent-card rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5 flex-1">
-          <div className="relative flex-1 min-w-[200px] max-w-xs">
+        <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+          <div className="relative flex-1 min-w-[160px] max-w-full sm:max-w-xs">
             <Search className="w-4 h-4 text-[#71717A] absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
             <input
               type="text"
@@ -483,7 +483,7 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
           <select
             value={brandFilter}
             onChange={(e) => setBrandFilter(e.target.value)}
-            className="h-9 px-3 text-xs font-medium rounded-lg border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#242424] text-[#1B1B1B] dark:text-[#F5F5F5]"
+            className="h-9 px-3 text-xs font-medium rounded-lg border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#242424] text-[#1B1B1B] dark:text-[#F5F5F5] max-w-full min-w-0"
           >
             <option value="all">{t.merchant.filterBrand}</option>
             {CAR_BRANDS.map((b) => (
@@ -496,7 +496,7 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
           <select
             value={govFilter}
             onChange={(e) => setGovFilter(e.target.value)}
-            className="h-9 px-3 text-xs font-medium rounded-lg border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#242424] text-[#1B1B1B] dark:text-[#F5F5F5]"
+            className="h-9 px-3 text-xs font-medium rounded-lg border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#242424] text-[#1B1B1B] dark:text-[#F5F5F5] max-w-full min-w-0"
           >
             <option value="all">{t.merchant.filterGov}</option>
             {TUNISIA_GOVERNORATES.map((g) => (
@@ -507,8 +507,8 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
           </select>
         </div>
 
-        <div className="flex items-center justify-between lg:justify-end gap-3">
-          <div className="inline-flex p-1 rounded-lg bg-black/[0.045] dark:bg-white/[0.06]">
+        <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2.5 min-w-0 max-w-full">
+          <div className="inline-flex flex-wrap max-w-full gap-0.5 p-1 rounded-lg bg-black/[0.045] dark:bg-white/[0.06]">
             {(
               [
                 { id: 'all', label: t.merchant.filterStatusAll },
@@ -657,7 +657,7 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
                     <button
                       type="button"
                       onClick={() => openQuoteDrawer(req)}
-                      className={`h-9 px-4 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                      className={`min-h-[36px] px-3.5 py-1.5 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold max-w-full text-center transition-colors ${
                         myQuote
                           ? 'border border-[#0067C0] dark:border-[#4CC2FF] text-[#0067C0] dark:text-[#4CC2FF] hover:bg-[#0067C0]/10'
                           : 'btn-crystal-active'
@@ -788,7 +788,7 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
                       key={preset.days}
                       type="button"
                       onClick={() => setWarrantyDays(preset.days)}
-                      className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
+                      className={`px-3 py-1.5 rounded-lg border text-xs font-medium max-w-full text-center transition-colors ${
                         warrantyDays === preset.days
                           ? 'bg-[#0F7B0F]/10 dark:bg-[#6CCB5F]/15 border-[#0F7B0F] dark:border-[#6CCB5F] text-[#0F7B0F] dark:text-[#6CCB5F] font-semibold'
                           : 'bg-white dark:bg-[#1E1E1E] border-[#E2E8F0] dark:border-white/[0.1] text-[#3F3F46] dark:text-[#D4D4D8]'
