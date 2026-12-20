@@ -24,6 +24,7 @@ import {
   isFirebaseConfigured,
 } from '../lib/firebase';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { getCachedShortUrl, getPromoBaseOrigin } from './shortLinkService';
 
 export type ProspectStatus =
   | 'new'
@@ -956,10 +957,7 @@ export function updateOutreachConfig(patch: {
 }
 
 export function buildTrackedCampaignUrl(source: string, campaign = 'manual_outreach'): string {
-  const origin =
-    typeof window !== 'undefined' && window.location?.origin
-      ? window.location.origin
-      : 'https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app';
+  const origin = getPromoBaseOrigin();
   const cleanSrc =
     source
       .trim()
@@ -983,13 +981,14 @@ export function renderInviteTemplate(
     prospect.source || prospect.category || 'whatsapp',
     'free_launch'
   );
+  const displayUrl = getCachedShortUrl(trackedUrl) || trackedUrl;
   return template
     .replace(/\{\{\s*name\s*\}\}/gi, prospect.name || prospect.shopName)
     .replace(/\{\{\s*shop\s*\}\}/gi, prospect.shopName || prospect.name)
     .replace(/\{\{\s*governorate\s*\}\}/gi, prospect.governorate)
     .replace(/\{\{\s*specialty\s*\}\}/gi, prospect.specialtyBrands)
     .replace(/\{\{\s*telegram\s*\}\}/gi, liveTg)
-    .replace(/\{\{\s*url\s*\}\}/gi, trackedUrl);
+    .replace(/\{\{\s*url\s*\}\}/gi, displayUrl);
 }
 
 export function getCategoryTemplateVariant(
@@ -1044,6 +1043,7 @@ export async function sendOutreachBatch(params: {
   whatsAppTemplateName?: string;
   whatsAppTemplateLang?: string;
   preferBuiltinWhatsApp?: boolean;
+  adminToken?: string | null;
 }): Promise<{
   ok: boolean;
   sentCount: number;
@@ -1087,12 +1087,17 @@ export async function sendOutreachBatch(params: {
   let sentCount = targets.length;
   let errorMessage: string | undefined;
 
+  const authHeaders: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(params.adminToken ? { Authorization: `Bearer ${params.adminToken}` } : {}),
+  };
+
   if (params.preferBuiltinWhatsApp) {
     mode = 'whatsapp_api';
     try {
       const res = await fetch('/api/whatsapp/send', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders,
         body: JSON.stringify({
           recipients: messages,
           useTemplate: Boolean(params.useWhatsAppTemplate && params.whatsAppTemplateName?.trim()),
@@ -1123,7 +1128,7 @@ export async function sendOutreachBatch(params: {
     try {
       const res = await fetch('/api/outreach-webhook', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders,
         body: JSON.stringify({
           webhookUrl: activeWebhook,
           platform: "Qit'a TN",

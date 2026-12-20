@@ -5,26 +5,47 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Inbox,
   KeyRound,
+  Loader2,
+  MessageCircle,
   RefreshCw,
+  Send,
   ShieldCheck,
   Sparkles,
   XCircle,
 } from 'lucide-react';
+import { useAppSettings } from '../context/SettingsContext';
+import { getPromoBaseOrigin } from '../services/shortLinkService';
 import { Language } from '../types/marketplace';
 
 interface AdminMetaKitCardProps {
   lang: Language;
+  adminToken?: string | null;
 }
 
 interface WaStatusInfo {
   configured: boolean;
+  tokenConfigured?: boolean;
+  phoneIdConfigured?: boolean;
   verifyTokenConfigured?: boolean;
+  appSecretConfigured?: boolean;
+  templateConfigured?: boolean;
   domainVerificationConfigured?: boolean;
   autoReplyReady?: boolean;
   optOutCount?: number;
   inboxCount?: number;
   templateName?: string;
+  templateLang?: string;
+}
+
+interface WaInboxMessage {
+  id: string;
+  from: string;
+  text: string;
+  repliedText?: string;
+  optedOut?: boolean;
+  receivedAt: string;
 }
 
 interface UrlCheckResult {
@@ -33,11 +54,12 @@ interface UrlCheckResult {
   status: number;
 }
 
-export const AdminMetaKitCard: React.FC<AdminMetaKitCardProps> = ({ lang }) => {
-  const origin =
-    typeof window !== 'undefined' && window.location?.origin
-      ? window.location.origin
-      : 'https://qitatn.tn';
+export const AdminMetaKitCard: React.FC<AdminMetaKitCardProps> = ({
+  lang,
+  adminToken = null,
+}) => {
+  const { settings } = useAppSettings();
+  const origin = getPromoBaseOrigin(settings.custom_promo_url);
 
   const metaUrls = [
     {
@@ -95,6 +117,22 @@ Répondez STOP pour vous désinscrire.`;
   const [generatedToken, setGeneratedToken] = useState('');
   const [downloadingIcon, setDownloadingIcon] = useState(false);
 
+  // Live Test Send state
+  const [testPhone, setTestPhone] = useState(settings.whatsapp_number || '');
+  const [sendingTest, setSendingTest] = useState(false);
+  const [testFeedback, setTestFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Live Inbox state
+  const [inboxMessages, setInboxMessages] = useState<WaInboxMessage[]>([]);
+  const [loadingInbox, setLoadingInbox] = useState(false);
+  const [inboxError, setInboxError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!testPhone && settings.whatsapp_number) {
+      setTestPhone(settings.whatsapp_number);
+    }
+  }, [settings.whatsapp_number, testPhone]);
+
   const loadStatus = async () => {
     try {
       const res = await fetch('/api/whatsapp/status');
@@ -148,6 +186,109 @@ Répondez STOP pour vous désinscrire.`;
         .join('')
         .slice(0, 32);
     setGeneratedToken(token);
+  };
+
+  const handleSendTestMessage = async () => {
+    if (!adminToken) {
+      setTestFeedback({
+        ok: false,
+        text:
+          lang === 'ar'
+            ? 'يرجى تسجيل الدخول للإدارة أولاً.'
+            : 'Connexion admin requise.',
+      });
+      return;
+    }
+    setSendingTest(true);
+    setTestFeedback(null);
+    try {
+      const res = await fetch('/api/whatsapp/test', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({
+          phone: testPhone,
+          templateName: waStatus?.templateName || undefined,
+          templateLang: waStatus?.templateLang || 'ar',
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        to?: string;
+      };
+      if (res.ok && data.ok) {
+        setTestFeedback({
+          ok: true,
+          text:
+            lang === 'ar'
+              ? `تم إرسال رسالة الاختبار بنجاح إلى +${data.to || testPhone.replace(/\D/g, '')}`
+              : `Message test envoyé vers +${data.to || testPhone.replace(/\D/g, '')}`,
+        });
+      } else if (data.error === 'WHATSAPP_ENV_MISSING') {
+        setTestFeedback({
+          ok: false,
+          text:
+            lang === 'ar'
+              ? 'أضف WHATSAPP_TOKEN و WHATSAPP_PHONE_NUMBER_ID في Settings → Secrets أولاً ثم أعد المحاولة.'
+              : 'Ajoutez WHATSAPP_TOKEN et WHATSAPP_PHONE_NUMBER_ID dans Settings → Secrets.',
+        });
+      } else if (data.error === 'INVALID_PHONE') {
+        setTestFeedback({
+          ok: false,
+          text:
+            lang === 'ar'
+              ? 'أدخل رقم هاتف تونسي صحيح (8 أرقام أو بصيغة 216XXXXXXXX).'
+              : 'Saisissez un numéro tunisien valide.',
+        });
+      } else {
+        setTestFeedback({
+          ok: false,
+          text:
+            lang === 'ar'
+              ? `تعذّر الإرسال (${data.error || `HTTP ${res.status}`}).`
+              : `Échec (${data.error || `HTTP ${res.status}`}).`,
+        });
+      }
+    } catch {
+      setTestFeedback({
+        ok: false,
+        text: lang === 'ar' ? 'خطأ في الاتصال بالخادم.' : 'Erreur réseau.',
+      });
+    } finally {
+      setSendingTest(false);
+    }
+  };
+
+  const handleLoadInbox = async () => {
+    if (!adminToken) {
+      setInboxError(lang === 'ar' ? 'سجّل دخول الإدارة لعرض الرسائل.' : 'Connexion admin requise.');
+      return;
+    }
+    setLoadingInbox(true);
+    setInboxError(null);
+    try {
+      const res = await fetch('/api/whatsapp/inbox', {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        messages?: WaInboxMessage[];
+        error?: string;
+      };
+      if (res.ok && data.ok) {
+        setInboxMessages(Array.isArray(data.messages) ? data.messages : []);
+        await loadStatus();
+      } else {
+        setInboxError(data.error || `HTTP ${res.status}`);
+      }
+    } catch {
+      setInboxError(lang === 'ar' ? 'تعذّر جلب صندوق الوارد.' : 'Erreur réseau.');
+    } finally {
+      setLoadingInbox(false);
+    }
   };
 
   const handleDownloadMetaIcon = async () => {
@@ -204,6 +345,51 @@ Répondez STOP pour vous désinscrire.`;
     }
   };
 
+  const secretChecklist = [
+    {
+      name: 'WHATSAPP_TOKEN',
+      required: true,
+      ready: Boolean(waStatus?.tokenConfigured),
+      descAr: 'رمز الوصول الدائم من Meta (System User Token)',
+      descFr: 'Jeton d’accès permanent Meta',
+    },
+    {
+      name: 'WHATSAPP_PHONE_NUMBER_ID',
+      required: true,
+      ready: Boolean(waStatus?.phoneIdConfigured),
+      descAr: 'معرّف رقم واتساب للأعمال داخل لوحة Meta',
+      descFr: 'ID du numéro WhatsApp Business',
+    },
+    {
+      name: 'WHATSAPP_VERIFY_TOKEN',
+      required: true,
+      ready: Boolean(waStatus?.verifyTokenConfigured),
+      descAr: 'رمز التحقق للـ Webhook (يمكن توليده أدناه)',
+      descFr: 'Jeton de vérification du Webhook',
+    },
+    {
+      name: 'WHATSAPP_APP_SECRET',
+      required: true,
+      ready: Boolean(waStatus?.appSecretConfigured),
+      descAr: 'مفتاح توقيع الأمان لحماية Webhook من الطلبات المزوّرة',
+      descFr: 'Clé secrète de signature HMAC du Webhook',
+    },
+    {
+      name: 'WHATSAPP_TEMPLATE_NAME',
+      required: false,
+      ready: Boolean(waStatus?.templateConfigured),
+      descAr: 'اسم قالب الرسالة بعد موافقة Meta (للمراسلة الأولى)',
+      descFr: 'Nom du modèle Meta approuvé (optionnel)',
+    },
+    {
+      name: 'META_DOMAIN_VERIFICATION',
+      required: false,
+      ready: Boolean(waStatus?.domainVerificationConfigured),
+      descAr: 'رمز توثيق النطاق من Meta (يُضاف تلقائياً للصفحة الرئيسية)',
+      descFr: 'Code de vérification de domaine Meta (optionnel)',
+    },
+  ];
+
   return (
     <section className="fluent-card rounded-2xl p-5 sm:p-6 space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#E2E8F0] dark:border-white/[0.08] pb-4">
@@ -212,19 +398,19 @@ Répondez STOP pour vous désinscrire.`;
             <ShieldCheck className="w-4 h-4" />
             <span>
               {lang === 'ar'
-                ? 'حقيبة جاهزية Meta وواتساب الكاملة'
-                : 'Kit de conformité Meta & WhatsApp'}
+                ? 'مركز ربط Meta وواتساب الكامل'
+                : 'Centre d’intégration Meta & WhatsApp'}
             </span>
           </div>
           <h3 className="text-base sm:text-lg font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
             {lang === 'ar'
-              ? 'كل ما تطلبه Meta — جاهز للنسخ والفحص الفوري'
-              : 'Tous les éléments requis par Meta — prêts à copier'}
+              ? 'كل أدوات الربط جاهزة — تبقى إضافة المفاتيح السرية في Settings → Secrets'
+              : 'Intégration prête — il ne reste que les secrets serveur'}
           </h3>
           <p className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3]">
             {lang === 'ar'
-              ? 'الروابط تتحدث تلقائياً عند نقل المنصة لأي نطاق خاص (مثل qitatn.tn).'
-              : 'Les URLs s’adaptent automatiquement à votre domaine personnalisé.'}
+              ? 'لحماية حسابك لا نعرض خانات لإدخال المفاتيح السرية هنا؛ أضفها فقط في إعدادات الأسرار الآمنة بالخادم.'
+              : 'Pour votre sécurité, les jetons privés se configurent uniquement dans Settings → Secrets.'}
           </p>
         </div>
 
@@ -236,7 +422,7 @@ Répondez STOP pour vous désinscrire.`;
             className="btn-secondary h-9 px-3.5 text-xs disabled:opacity-60"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
-            <span>{lang === 'ar' ? 'فحص الروابط مباشرة' : 'Tester les URLs'}</span>
+            <span>{lang === 'ar' ? 'فحص الروابط والحالة' : 'Tester les URLs'}</span>
           </button>
 
           <button
@@ -263,23 +449,29 @@ Répondez STOP pour vous désinscrire.`;
           {[
             {
               ok: waStatus.configured,
-              labelAr: 'مفاتيح Meta WhatsApp',
-              labelFr: 'Tokens Meta WhatsApp',
-              subAr: waStatus.configured ? 'جاهز للإرسال الآلي' : 'تضاف في Secrets',
-              subFr: waStatus.configured ? 'Prêt' : 'À ajouter (Secrets)',
+              labelAr: 'إرسال Meta WhatsApp',
+              labelFr: 'Envoi Meta WhatsApp',
+              subAr: waStatus.configured ? 'متصل وجاهز' : 'ينتظر المفاتيح',
+              subFr: waStatus.configured ? 'Prêt' : 'En attente',
             },
             {
-              ok: Boolean(waStatus.verifyTokenConfigured),
-              labelAr: 'Verify Token للـ Webhook',
-              labelFr: 'Verify Token Webhook',
-              subAr: waStatus.verifyTokenConfigured ? 'مفعّل' : 'أنشئه أدناه وأضفه',
-              subFr: waStatus.verifyTokenConfigured ? 'Actif' : 'À configurer',
+              ok: Boolean(waStatus.verifyTokenConfigured && waStatus.appSecretConfigured),
+              labelAr: 'أمان الـ Webhook',
+              labelFr: 'Sécurité Webhook',
+              subAr:
+                waStatus.verifyTokenConfigured && waStatus.appSecretConfigured
+                  ? 'توقيع وتحقق مفعّلان'
+                  : 'أضف Verify و App Secret',
+              subFr:
+                waStatus.verifyTokenConfigured && waStatus.appSecretConfigured
+                  ? 'Signature active'
+                  : 'À compléter',
             },
             {
               ok: Boolean(waStatus.autoReplyReady),
-              labelAr: 'الرد التلقائي بالذكاء الاصطناعي',
+              labelAr: 'الرد التلقائي الذكي',
               labelFr: 'Réponse auto IA',
-              subAr: waStatus.autoReplyReady ? 'نشط على واتساب' : 'ينتظر الربط',
+              subAr: waStatus.autoReplyReady ? 'نشط على واتساب' : 'يتفعّل بعد الربط',
               subFr: waStatus.autoReplyReady ? 'Actif' : 'En attente',
             },
             {
@@ -292,7 +484,7 @@ Répondez STOP pour vous désinscrire.`;
           ].map((stat) => (
             <div
               key={stat.labelAr}
-              className="p-3 rounded-xl border border-[#E2E8F0] dark:border-white/[0.1] bg-white/70 dark:bg-white/[0.03] space-y-1"
+              className="p-3 rounded-xl border border-[#E2E8F0] dark:border-white/[0.1] bg-white/70 dark:bg-white/[0.03] space-y-1 min-w-0"
             >
               <div className="flex items-center gap-1.5 font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
                 {stat.ok ? (
@@ -309,6 +501,192 @@ Répondez STOP pour vous désinscrire.`;
           ))}
         </div>
       )}
+
+      {/* Server Secrets Checklist (Names only — zero secret inputs in UI!) */}
+      <div className="p-4 rounded-xl border border-[#E2E8F0] dark:border-white/[0.1] bg-black/[0.015] dark:bg-white/[0.025] space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
+            <KeyRound className="w-4 h-4 text-[#0067C0] dark:text-[#4CC2FF]" />
+            <span>
+              {lang === 'ar'
+                ? 'قائمة المتغيرات الأمنية المطلوبة في Settings → Secrets'
+                : 'Checklist Settings → Secrets (Serveur)'}
+            </span>
+          </div>
+          <span className="text-[11px] font-semibold text-[#5C5C5C] dark:text-[#A3A3A3]">
+            {secretChecklist.filter((s) => s.ready).length} / {secretChecklist.length}{' '}
+            {lang === 'ar' ? 'مضاف' : 'configurés'}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          {secretChecklist.map((item) => (
+            <div
+              key={item.name}
+              className="p-3 rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white dark:bg-[#1E1E20] flex items-center justify-between gap-2 min-w-0"
+            >
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {item.ready ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#0F7B0F] dark:text-[#6CCB5F] shrink-0" />
+                  ) : (
+                    <XCircle
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        item.required
+                          ? 'text-[#B45309] dark:text-[#FBBF24]'
+                          : 'text-[#64748B] dark:text-[#94A3B8]'
+                      }`}
+                    />
+                  )}
+                  <code dir="ltr" className="text-[11px] font-mono font-bold truncate">
+                    {item.name}
+                  </code>
+                </div>
+                <p className="text-[11px] text-[#5C5C5C] dark:text-[#A3A3A3]">
+                  {lang === 'ar' ? item.descAr : item.descFr}{' '}
+                  {!item.required && (
+                    <span className="opacity-75">
+                      ({lang === 'ar' ? 'اختياري' : 'optionnel'})
+                    </span>
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleCopy(item.name, item.name)}
+                className="btn-secondary !min-h-[28px] h-7 !px-2 text-[10px] shrink-0"
+                title={lang === 'ar' ? 'نسخ اسم المتغير' : 'Copier le nom'}
+              >
+                {copiedKey === item.name ? (
+                  <Check className="w-3 h-3 text-[#0F7B0F]" />
+                ) : (
+                  <Copy className="w-3 h-3" />
+                )}
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Live Test Message & Incoming Inbox */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Test Send */}
+        <div className="p-4 rounded-xl border border-[#E2E8F0] dark:border-white/[0.1] bg-white/75 dark:bg-white/[0.03] space-y-3">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#0F7B0F] dark:text-[#6CCB5F]">
+            <MessageCircle className="w-4 h-4 shrink-0" />
+            <span>
+              {lang === 'ar'
+                ? 'اختبار إرسال رسالة واتساب مباشرة'
+                : 'Envoyer un message WhatsApp test'}
+            </span>
+          </div>
+          <p className="text-[11px] text-[#5C5C5C] dark:text-[#A3A3A3]">
+            {lang === 'ar'
+              ? 'بعد إضافة المفاتيح في الأسرار، أدخل رقمك واضغط إرسال للتأكد أن الربط يعمل فعلياً.'
+              : 'Après ajout des clés dans Secrets, testez l’envoi vers votre propre numéro.'}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="tel"
+              dir="ltr"
+              value={testPhone}
+              onChange={(e) => setTestPhone(e.target.value)}
+              placeholder="216XXXXXXXX"
+              className="flex-1 min-w-[150px] h-9 px-3 rounded-lg border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#1E1E20] text-xs font-mono"
+            />
+            <button
+              type="button"
+              disabled={sendingTest || !testPhone.trim()}
+              onClick={() => void handleSendTestMessage()}
+              className="btn-primary !min-h-[36px] h-9 !px-3.5 text-xs shrink-0 disabled:opacity-60"
+            >
+              {sendingTest ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Send className="w-3.5 h-3.5" />
+              )}
+              <span>{lang === 'ar' ? 'إرسال اختبار' : 'Tester'}</span>
+            </button>
+          </div>
+          {testFeedback && (
+            <p
+              className={`text-xs font-semibold ${
+                testFeedback.ok
+                  ? 'text-[#0F7B0F] dark:text-[#6CCB5F]'
+                  : 'text-[#B45309] dark:text-[#FBBF24]'
+              }`}
+            >
+              {testFeedback.text}
+            </p>
+          )}
+        </div>
+
+        {/* Incoming Replies & STOP Log */}
+        <div className="p-4 rounded-xl border border-[#E2E8F0] dark:border-white/[0.1] bg-white/75 dark:bg-white/[0.03] space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#0067C0] dark:text-[#4CC2FF]">
+              <Inbox className="w-4 h-4 shrink-0" />
+              <span>
+                {lang === 'ar'
+                  ? `صندوق الوارد وردود البوت (${inboxMessages.length})`
+                  : `Boîte de réception Webhook (${inboxMessages.length})`}
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={loadingInbox}
+              onClick={() => void handleLoadInbox()}
+              className="btn-crystal-soft !min-h-[30px] h-7 !px-2.5 text-[11px] disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3 h-3 ${loadingInbox ? 'animate-spin' : ''}`} />
+              <span>{lang === 'ar' ? 'تحديث' : 'Actualiser'}</span>
+            </button>
+          </div>
+          {inboxError && (
+            <p className="text-[11px] font-semibold text-[#B91C1C] dark:text-[#FCA5A5]">
+              {inboxError}
+            </p>
+          )}
+          {inboxMessages.length === 0 ? (
+            <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+              {lang === 'ar'
+                ? 'لا توجد رسائل واردة بعد. بعد ربط الـ Webhook ستظهر هنا ردود التجار وطلبات STOP والردود الآلية.'
+                : 'Aucun message reçu pour le moment.'}
+            </p>
+          ) : (
+            <div className="max-h-48 overflow-y-auto space-y-2 pe-1">
+              {inboxMessages.map((msg) => (
+                <div
+                  key={msg.id}
+                  className="p-2.5 rounded-lg border border-[#E2E8F0] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.025] text-[11px] space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span dir="ltr" className="font-mono font-bold text-[#1B1B1B] dark:text-white">
+                      +{msg.from}
+                    </span>
+                    <span className="text-[10px] text-[#64748B] dark:text-[#94A3B8]">
+                      {msg.optedOut
+                        ? lang === 'ar'
+                          ? 'STOP · تم الاستبعاد'
+                          : 'STOP'
+                        : new Date(msg.receivedAt).toLocaleTimeString(
+                            lang === 'ar' ? 'ar-TN' : 'fr-FR',
+                            { hour: '2-digit', minute: '2-digit' }
+                          )}
+                    </span>
+                  </div>
+                  <p className="text-[#334155] dark:text-[#E2E8F0]">{msg.text}</p>
+                  {msg.repliedText && (
+                    <p className="text-[#0F7B0F] dark:text-[#6CCB5F] text-[10px]">
+                      ↳ {msg.repliedText}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
 
       {/* Copy-Paste URLs for Meta App Dashboard */}
       <div className="space-y-2.5">
@@ -400,13 +778,13 @@ Répondez STOP pour vous désinscrire.`;
           </button>
         </div>
         {generatedToken && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               type="text"
               readOnly
               dir="ltr"
               value={generatedToken}
-              className="flex-1 h-9 px-3 rounded-lg border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#1E1E20] text-xs font-mono"
+              className="flex-1 min-w-[160px] h-9 px-3 rounded-lg border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#1E1E20] text-xs font-mono"
             />
             <button
               type="button"
@@ -424,7 +802,7 @@ Répondez STOP pour vous désinscrire.`;
         )}
         <p className="text-[11px] text-[#5C5C5C] dark:text-[#A3A3A3]">
           {lang === 'ar'
-            ? 'انسخ نفس الرمز وضعه في مكانين: داخل إعدادات الأسرار باسم WHATSAPP_VERIFY_TOKEN وفي لوحة Meta تحت WhatsApp ← Configuration.'
+            ? 'انسخ نفس الرمز وضعه في مكانين: داخل Settings → Secrets باسم WHATSAPP_VERIFY_TOKEN وفي لوحة Meta تحت WhatsApp ← Configuration.'
             : 'Collez ce même jeton dans Secrets (WHATSAPP_VERIFY_TOKEN) et dans Meta WhatsApp → Configuration.'}
         </p>
       </div>

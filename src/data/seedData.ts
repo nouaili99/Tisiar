@@ -92,7 +92,7 @@ Sur **Texiar (تيكسيار)**, décrivez votre pièce avec votre N° de Châss
     labelFr: 'Script Vidéo Courte (TikTok / Reels)',
     textAr: `🎥 [أول 3 ثواني - Hook]: "تخسّر في نهار كامل تدور في الشارع على كريمايير ولا فانو؟ فمّا حل أسهل في تونس!"
 📱 [عرض الشاشة]: تدخل لـ Texiar، تختار نوع سيارتك، تحط الـ VIN ولا تصوّر القطعة.
-⚡ [النتيجة]: في دقائق يجوك عروض من بن عروس، صفاقس وسوسة بالسوم والضمان والتوصيل لباب الدار أو للورشة.
+⚡ [النتيجة]: في دقائق يجوك عروض من بن عروس، صفاقس وسوسة بالسوم والضمان وطريقة التسليم أو التوصيل حسب الاتفاق مع البائع.
 👉 جرّبها مجانًا من الرابط في البايو!`,
     textFr: `🎥 [Hook 3 sec] : "Stop aux appels sans fin pour trouver une pièce auto en Tunisie !"
 📱 [Démo écran] : Choisissez votre marque sur Texiar, saisissez le VIN et envoyez.

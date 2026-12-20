@@ -95,6 +95,7 @@ interface AdminControlPanelProps {
   activeIconId: PlatformIconId;
   ntfyConfig: NtfyConfig;
   adminEmail: string | null;
+  adminToken?: string | null;
   isFirebaseAdmin: boolean;
   isPurgingCloud: boolean;
   cloudPurgeDone: boolean;
@@ -126,6 +127,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
   activeIconId,
   ntfyConfig,
   adminEmail,
+  adminToken = null,
   isFirebaseAdmin,
   isPurgingCloud,
   cloudPurgeDone,
@@ -2105,6 +2107,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
           mechanics={mechanics}
           requests={requests}
           isFirebaseAdmin={isFirebaseAdmin}
+          adminToken={adminToken}
           onConnectGoogleAdmin={onConnectGoogleAdmin}
         />
       )}
@@ -2130,7 +2133,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
 
       {/* Platform Settings Tab */}
       {(adminTab === 'all' || adminTab === 'platform_settings') && (
-        <AdminPlatformSettingsTab lang={lang} />
+        <AdminPlatformSettingsTab lang={lang} adminToken={adminToken} />
       )}
 
       {/* Merchant Compliance Dossier Drawer */}

@@ -6,11 +6,17 @@ import {
   ExternalLink,
   ImagePlus,
   Link2,
+  Loader2,
   Megaphone,
   Plus,
 } from 'lucide-react';
 import { AD_COPY_TEMPLATES, ASSET_IMAGES } from '../data/seedData';
 import { sanitizeHttpUrl } from '../services/marketplaceRepository';
+import {
+  getCachedShortUrl,
+  getPromoBaseOrigin,
+  shortenPromoUrl,
+} from '../services/shortLinkService';
 import { AdCampaign, AdPlacement, Language } from '../types/marketplace';
 import { PartImage } from './BrandMark';
 
@@ -59,8 +65,26 @@ export const AdminCampaignsStudio: React.FC<AdminCampaignsStudioProps> = ({
 
   const [utmSource, setUtmSource] = useState('facebook');
   const [utmMedium, setUtmMedium] = useState('paid_social');
+  const [shorteningUtm, setShorteningUtm] = useState(false);
+  const [shortAlias, setShortAlias] = useState('');
+  const [shortenedUtmMap, setShortenedUtmMap] = useState<Record<string, string>>({});
 
-  const generatedUtmLink = `${typeof window !== 'undefined' ? window.location.origin : 'https://qitatn.tn'}/?utm_source=${encodeURIComponent(utmSource)}&utm_medium=${encodeURIComponent(utmMedium)}&utm_campaign=${encodeURIComponent(utmCampaign || 'launch')}`;
+  const generatedUtmLink = `${getPromoBaseOrigin()}/?utm_source=${encodeURIComponent(utmSource)}&utm_medium=${encodeURIComponent(utmMedium)}&utm_campaign=${encodeURIComponent(utmCampaign || 'launch')}`;
+  const activeUtmDisplay =
+    shortenedUtmMap[generatedUtmLink] || getCachedShortUrl(generatedUtmLink) || generatedUtmLink;
+  const isUtmShortened = activeUtmDisplay !== generatedUtmLink;
+
+  const handleShortenUtm = async () => {
+    setShorteningUtm(true);
+    const res = await shortenPromoUrl(generatedUtmLink, {
+      alias: shortAlias.trim() || undefined,
+      preferExternal: true,
+    });
+    setShorteningUtm(false);
+    if (res.shortUrl && res.shortUrl !== generatedUtmLink) {
+      setShortenedUtmMap((prev) => ({ ...prev, [generatedUtmLink]: res.shortUrl }));
+    }
+  };
 
   const handleCopy = (id: string, text: string) => {
     navigator.clipboard?.writeText(text).catch(() => {});
@@ -357,7 +381,7 @@ export const AdminCampaignsStudio: React.FC<AdminCampaignsStudioProps> = ({
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
           <select
             value={utmSource}
             onChange={(e) => setUtmSource(e.target.value)}
@@ -386,18 +410,51 @@ export const AdminCampaignsStudio: React.FC<AdminCampaignsStudioProps> = ({
             placeholder="campaign_name"
             className="h-9 px-3 text-xs font-mono-tabular rounded-lg border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#1E1E1E]"
           />
+          <input
+            type="text"
+            dir="ltr"
+            value={shortAlias}
+            onChange={(e) => setShortAlias(e.target.value.replace(/[^a-zA-Z0-9_-]/g, ''))}
+            placeholder={lang === 'ar' ? 'اسم مخصّص (اختياري)' : 'Alias court (optionnel)'}
+            className="h-9 px-3 text-xs font-mono-tabular rounded-lg border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#1E1E1E]"
+          />
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <code
             dir="ltr"
-            className="flex-1 px-3 py-2 rounded-lg bg-white dark:bg-[#1E1E1E] border border-[#E2E8F0] dark:border-white/[0.08] text-xs font-mono-tabular text-[#1B1B1B] dark:text-[#F5F5F5] truncate"
+            className="flex-1 min-w-[200px] max-w-full px-3 py-2 rounded-lg bg-white dark:bg-[#1E1E1E] border border-[#E2E8F0] dark:border-white/[0.08] text-xs font-mono-tabular text-[#1B1B1B] dark:text-[#F5F5F5] truncate"
           >
-            {generatedUtmLink}
+            {activeUtmDisplay}
           </code>
           <button
             type="button"
-            onClick={() => handleCopy('utm-link', generatedUtmLink)}
+            disabled={shorteningUtm}
+            onClick={() => void handleShortenUtm()}
+            className="btn-crystal-soft !min-h-[36px] h-9 !px-3.5 !rounded-lg text-xs disabled:opacity-60"
+          >
+            {shorteningUtm ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Link2 className="w-3.5 h-3.5" />
+            )}
+            <span>
+              {shorteningUtm
+                ? lang === 'ar'
+                  ? 'جارٍ الاختصار...'
+                  : 'Création...'
+                : isUtmShortened
+                  ? lang === 'ar'
+                    ? '✓ رابط مختصر'
+                    : '✓ Lien court'
+                  : lang === 'ar'
+                    ? 'اختصار الرابط'
+                    : 'Raccourcir'}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleCopy('utm-link', activeUtmDisplay)}
             className="btn-primary !min-h-[36px] h-9 !px-4 !rounded-lg text-xs"
           >
             {copiedId === 'utm-link' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -406,12 +463,23 @@ export const AdminCampaignsStudio: React.FC<AdminCampaignsStudioProps> = ({
                 ? lang === 'ar'
                   ? 'تم النسخ'
                   : 'Copié'
-                : lang === 'ar'
-                  ? 'نسخ الرابط'
-                  : 'Copier le lien'}
+                : isUtmShortened
+                  ? lang === 'ar'
+                    ? 'نسخ المختصر'
+                    : 'Copier court'
+                  : lang === 'ar'
+                    ? 'نسخ الرابط'
+                    : 'Copier le lien'}
             </span>
           </button>
         </div>
+        {isUtmShortened && (
+          <p className="text-[11px] text-[#0F7B0F] dark:text-[#6CCB5F] font-medium">
+            {lang === 'ar'
+              ? 'الرابط المختصر جاهز للنشر في فيسبوك وواتساب وتيك توك مع تتبّع المصدر تلقائياً.'
+              : 'Lien court prêt pour Facebook, WhatsApp et TikTok avec suivi UTM inclus.'}
+          </p>
+        )}
       </div>
 
       {/* 3. Ready-to-Publish Ad Copy Library */}

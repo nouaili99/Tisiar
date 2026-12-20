@@ -363,9 +363,38 @@ async function startServer() {
   });
 
   // Create ultra-short working redirect link (same-origin paths + cached external shortener)
+  const publicShareHost = (() => {
+    const candidates = [
+      process.env.APP_URL,
+      'https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app',
+    ];
+    for (const candidate of candidates) {
+      if (!candidate || candidate === 'MY_APP_URL') continue;
+      try {
+        const u = new URL(candidate);
+        if (u.protocol === 'https:' || u.protocol === 'http:') return u.host;
+      } catch {
+        // Ignore invalid env value
+      }
+    }
+    return '';
+  })();
+
+  const isLocalHost = (host: string): boolean => {
+    const lower = host.toLowerCase();
+    return (
+      lower.startsWith('localhost') ||
+      lower.startsWith('127.0.0.1') ||
+      lower.startsWith('[::1]') ||
+      lower.startsWith('0.0.0.0')
+    );
+  };
+
   app.post('/api/short-links', async (req, res) => {
     const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '/';
     const wantExternal = Boolean(req.body?.external);
+    const rawAlias = typeof req.body?.alias === 'string' ? req.body.alias.trim().toLowerCase() : '';
+    const safeAlias = /^[a-z0-9][a-z0-9_-]{1,28}$/.test(rawAlias) ? rawAlias : '';
     let safePath = '/';
     let fullUrlForExternal: string | null = null;
 
@@ -376,12 +405,17 @@ async function startServer() {
     try {
       if (rawUrl.startsWith('/') && !rawUrl.startsWith('//')) {
         safePath = rawUrl;
-        fullUrlForExternal = `${originBase}${safePath}`;
+        const externalOrigin =
+          publicShareHost && isLocalHost(reqHost) ? `https://${publicShareHost}` : originBase;
+        fullUrlForExternal = `${externalOrigin}${safePath}`;
       } else if (!rawUrl.startsWith('//')) {
         const parsed = new URL(rawUrl);
         if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
           safePath = `${parsed.pathname || '/'}${parsed.search || ''}${parsed.hash || ''}`;
-          if (parsed.host === reqHost) {
+          const isAllowedOwnHost =
+            parsed.host === reqHost ||
+            (publicShareHost !== '' && parsed.host === publicShareHost);
+          if (isAllowedOwnHost && !isLocalHost(parsed.host)) {
             fullUrlForExternal = parsed.toString();
           }
         }
@@ -394,7 +428,7 @@ async function startServer() {
       safePath = '/';
     }
 
-    if (wantExternal && fullUrlForExternal && !fullUrlForExternal.includes('localhost') && !fullUrlForExternal.includes('127.0.0.1')) {
+    if (wantExternal && fullUrlForExternal) {
       const cached = externalShortCache.get(fullUrlForExternal);
       if (cached) {
         res.json({ shortUrl: cached, path: safePath, provider: 'cache' });
@@ -408,9 +442,10 @@ async function startServer() {
         );
         if (isGdRes.ok) {
           const text = (await isGdRes.text()).trim();
-          if (text.startsWith('https://is.gd/')) {
-            externalShortCache.set(fullUrlForExternal, text);
-            res.json({ shortUrl: text, path: safePath, provider: 'is.gd' });
+          const parsedShort = new URL(text);
+          if (parsedShort.protocol === 'https:' && parsedShort.hostname === 'is.gd') {
+            externalShortCache.set(fullUrlForExternal, parsedShort.toString());
+            res.json({ shortUrl: parsedShort.toString(), path: safePath, provider: 'is.gd' });
             return;
           }
         }
@@ -425,9 +460,10 @@ async function startServer() {
         );
         if (tinyRes.ok) {
           const text = (await tinyRes.text()).trim();
-          if (text.startsWith('https://tinyurl.com/')) {
-            externalShortCache.set(fullUrlForExternal, text);
-            res.json({ shortUrl: text, path: safePath, provider: 'tinyurl' });
+          const parsedShort = new URL(text);
+          if (parsedShort.protocol === 'https:' && parsedShort.hostname === 'tinyurl.com') {
+            externalShortCache.set(fullUrlForExternal, parsedShort.toString());
+            res.json({ shortUrl: parsedShort.toString(), path: safePath, provider: 'tinyurl' });
             return;
           }
         }
@@ -436,13 +472,19 @@ async function startServer() {
       }
     }
 
-    const code = (shortLinkCounter++).toString(36);
+    const code = safeAlias || (shortLinkCounter++).toString(36);
     shortLinks.set(code, safePath);
-    res.json({ code, path: `/s/${code}`, target: safePath, shortUrl: `${originBase}/s/${code}` });
+    res.json({
+      code,
+      path: `/s/${code}`,
+      target: safePath,
+      shortUrl: `${originBase}/s/${code}`,
+      provider: 'local',
+    });
   });
 
   app.get('/s/:code', (req, res) => {
-    const code = String(req.params.code || '').trim();
+    const code = String(req.params.code || '').trim().toLowerCase();
     const target = shortLinks.get(code);
     const safeTarget =
       target && target.startsWith('/') && !target.startsWith('//') ? target : '/';
@@ -602,7 +644,26 @@ async function startServer() {
     return { safe: true, parsed };
   }
 
+  function requireAdminAuth(req: express.Request, res: express.Response): boolean {
+    const token = extractBearerToken(req);
+    const payload = token ? verifyAdminToken(token) : null;
+    if (!payload || revokedTokens.has(payload.jti)) {
+      res.status(401).json({ ok: false, error: 'ADMIN_AUTH_REQUIRED' });
+      return false;
+    }
+    return true;
+  }
+
+  function escapeHtmlAttr(value: string): string {
+    return value
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
   app.post('/api/outreach-webhook', async (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
     const rawWebhookUrl =
       typeof req.body?.webhookUrl === 'string' ? req.body.webhookUrl.trim() : '';
     const recipients = Array.isArray(req.body?.recipients) ? req.body.recipients.slice(0, 200) : [];
@@ -728,31 +789,31 @@ async function startServer() {
   }
 
   app.get('/api/whatsapp/status', (_req, res) => {
-    const configured = Boolean(
-      process.env.WHATSAPP_TOKEN?.trim() && process.env.WHATSAPP_PHONE_NUMBER_ID?.trim()
-    );
+    const tokenConfigured = Boolean(process.env.WHATSAPP_TOKEN?.trim());
+    const phoneIdConfigured = Boolean(process.env.WHATSAPP_PHONE_NUMBER_ID?.trim());
+    const configured = tokenConfigured && phoneIdConfigured;
     const verifyTokenConfigured = Boolean(process.env.WHATSAPP_VERIFY_TOKEN?.trim());
+    const appSecretConfigured = Boolean(process.env.WHATSAPP_APP_SECRET?.trim());
+    const templateName = process.env.WHATSAPP_TEMPLATE_NAME?.trim() || '';
     const domainVerificationConfigured = Boolean(process.env.META_DOMAIN_VERIFICATION?.trim());
     res.json({
       configured,
+      tokenConfigured,
+      phoneIdConfigured,
       verifyTokenConfigured,
+      appSecretConfigured,
+      templateConfigured: Boolean(templateName),
       domainVerificationConfigured,
       autoReplyReady: Boolean(configured && aiClient),
       optOutCount: whatsappOptOuts.size,
       inboxCount: whatsappInbox.length,
-      templateName: process.env.WHATSAPP_TEMPLATE_NAME?.trim() || '',
+      templateName,
       templateLang: process.env.WHATSAPP_TEMPLATE_LANG?.trim() || 'ar',
     });
   });
 
   app.get('/api/whatsapp/inbox', (req, res) => {
-    const authHeader = String(req.headers.authorization ?? '');
-    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-    const payload = token ? verifyAdminToken(token) : null;
-    if (!payload || revokedTokens.has(payload.jti)) {
-      res.status(401).json({ ok: false, error: 'ADMIN_AUTH_REQUIRED' });
-      return;
-    }
+    if (!requireAdminAuth(req, res)) return;
     res.json({
       ok: true,
       optOutCount: whatsappOptOuts.size,
@@ -760,7 +821,58 @@ async function startServer() {
     });
   });
 
+  app.post('/api/whatsapp/test', async (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    const token = process.env.WHATSAPP_TOKEN?.trim();
+    const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+    if (!token || !phoneNumberId) {
+      res.status(503).json({
+        ok: false,
+        configured: false,
+        error: 'WHATSAPP_ENV_MISSING',
+      });
+      return;
+    }
+
+    const to = normalizeTunisiaPhone(req.body?.phone);
+    if (to.length < 11) {
+      res.status(400).json({ ok: false, error: 'INVALID_PHONE' });
+      return;
+    }
+
+    const customText =
+      typeof req.body?.message === 'string' && req.body.message.trim()
+        ? req.body.message.trim().slice(0, 500)
+        : 'اختبار ربط WhatsApp Cloud API لمنصة قطعة تونس (Qit\'a TN) — الربط يعمل بنجاح!';
+
+    const templateName =
+      typeof req.body?.templateName === 'string' && req.body.templateName.trim()
+        ? req.body.templateName.trim()
+        : '';
+    const templateLang =
+      typeof req.body?.templateLang === 'string' && req.body.templateLang.trim()
+        ? req.body.templateLang.trim()
+        : process.env.WHATSAPP_TEMPLATE_LANG?.trim() || 'ar';
+
+    try {
+      const sent = await sendMetaWhatsAppMessage({
+        to,
+        messageText: customText,
+        templateName: templateName || undefined,
+        templateLang,
+        templateParams: templateName ? ['المالك', 'تونس', 'كل الماركات'] : undefined,
+      });
+      res.json({ ok: true, to, messageId: sent.messageId });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  });
+
   app.post('/api/whatsapp/send', async (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
     const token = process.env.WHATSAPP_TOKEN?.trim();
     const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
     if (!token || !phoneNumberId) {
@@ -998,7 +1110,19 @@ async function startServer() {
         return;
       }
       res.setHeader('Cache-Control', 'no-cache');
-      res.sendFile(path.join(distDir, 'index.html'));
+      const indexFile = path.join(distDir, 'index.html');
+      const domainToken = process.env.META_DOMAIN_VERIFICATION?.trim();
+      if (domainToken && fs.existsSync(indexFile)) {
+        const html = fs
+          .readFileSync(indexFile, 'utf8')
+          .replace(
+            '</head>',
+            `    <meta name="facebook-domain-verification" content="${escapeHtmlAttr(domainToken)}" />\n  </head>`
+          );
+        res.status(200).type('html').send(html);
+        return;
+      }
+      res.sendFile(indexFile);
     });
   } else {
     const isHmrDisabled = process.env.DISABLE_HMR === 'true';

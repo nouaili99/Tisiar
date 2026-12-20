@@ -17,6 +17,7 @@ import {
 } from '../types/marketplace';
 import { ProspectRecord } from './outreachService';
 import { MerchantSubscriptionRecord } from './billingService';
+import { getCachedShortUrl, getPromoBaseOrigin } from './shortLinkService';
 
 export type AudienceSegmentId =
   | 'ferraille_merchants'
@@ -105,10 +106,7 @@ function makeId(prefix: string): string {
 }
 
 function getBaseOrigin(): string {
-  if (typeof window !== 'undefined' && window.location?.origin) {
-    return window.location.origin;
-  }
-  return 'https://qitatn.tn';
+  return getPromoBaseOrigin();
 }
 
 export function getAutoPromoSnapshot(): AutoPromoSnapshot {
@@ -262,9 +260,10 @@ export function buildUtmLink(
   includeUtm: boolean
 ): string {
   const base = getBaseOrigin();
-  if (!includeUtm) return base;
-  const safeCampaign = campaign.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_') || 'auto_promo';
-  return `${base}/?utm_source=${encodeURIComponent(source)}&utm_medium=auto_promo&utm_campaign=${encodeURIComponent(safeCampaign)}`;
+  const full = !includeUtm
+    ? base
+    : `${base}/?utm_source=${encodeURIComponent(source)}&utm_medium=auto_promo&utm_campaign=${encodeURIComponent(campaign.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_') || 'auto_promo')}`;
+  return getCachedShortUrl(full) || full;
 }
 
 export function generateTargetedPromoDraft(params: {

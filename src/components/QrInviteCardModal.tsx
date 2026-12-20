@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
-import { CheckCircle2, Copy, Download, Printer, QrCode, X } from 'lucide-react';
+import { CheckCircle2, Copy, Download, Link2, Loader2, Printer, QrCode, X } from 'lucide-react';
 import { useAppSettings } from '../context/SettingsContext';
+import { getCachedShortUrl, getPromoBaseOrigin, shortenPromoUrl } from '../services/shortLinkService';
 import { Language } from '../types/marketplace';
 
 interface QrInviteCardModalProps {
@@ -21,16 +22,16 @@ export const QrInviteCardModal: React.FC<QrInviteCardModalProps> = ({ open, onCl
   const [customTitle, setCustomTitle] = useState('');
   const [customSubtitle, setCustomSubtitle] = useState('');
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [shortening, setShortening] = useState(false);
+  const [shortenedMap, setShortenedMap] = useState<Record<string, string>>({});
   const [qrError, setQrError] = useState<string | null>(null);
 
-  const origin = useMemo(() => {
-    if (typeof window !== 'undefined' && window.location?.origin) {
-      return window.location.origin;
-    }
-    return 'https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app';
-  }, []);
+  const origin = useMemo(
+    () => getPromoBaseOrigin(settings.custom_promo_url),
+    [settings.custom_promo_url]
+  );
 
-  const targetUrl = useMemo(() => {
+  const rawTargetUrl = useMemo(() => {
     const cleanSource = sourceTag.trim().toLowerCase().replace(/[^a-z0-9_\-]/g, '_') || 'qr_card';
     const params = new URLSearchParams({
       utm_source: cleanSource,
@@ -41,6 +42,23 @@ export const QrInviteCardModal: React.FC<QrInviteCardModalProps> = ({ open, onCl
     if (preset === 'mechanic') params.set('join', 'mechanic');
     return `${origin}/?${params.toString()}`;
   }, [origin, preset, sourceTag]);
+
+  const targetUrl =
+    shortenedMap[rawTargetUrl] || getCachedShortUrl(rawTargetUrl) || rawTargetUrl;
+  const isUrlShortened = targetUrl !== rawTargetUrl;
+
+  const handleShortenQrUrl = async () => {
+    setShortening(true);
+    const cleanSource = sourceTag.trim().toLowerCase().replace(/[^a-z0-9_\-]/g, '_') || 'qr';
+    const res = await shortenPromoUrl(rawTargetUrl, {
+      alias: `qr-${preset}-${cleanSource}`.slice(0, 28),
+      preferExternal: true,
+    });
+    setShortening(false);
+    if (res.shortUrl && res.shortUrl !== rawTargetUrl) {
+      setShortenedMap((prev) => ({ ...prev, [rawTargetUrl]: res.shortUrl }));
+    }
+  };
 
   const cardHeadline = useMemo(() => {
     if (customTitle.trim()) return customTitle.trim();
@@ -364,17 +382,53 @@ export const QrInviteCardModal: React.FC<QrInviteCardModalProps> = ({ open, onCl
             </div>
 
             <div className="p-3 rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.08] space-y-2">
-              <div className="text-[11px] font-semibold text-[#5C5C5C] dark:text-[#A3A3A3]">
-                {lang === 'ar' ? 'رابط التتبّع المضمّن داخل الكود:' : 'Lien suivi inclus :'}
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[11px] font-semibold text-[#5C5C5C] dark:text-[#A3A3A3]">
+                  {isUrlShortened
+                    ? lang === 'ar'
+                      ? 'رابط مختصر احترافي مدمج داخل الكود:'
+                      : 'Lien court professionnel inclus :'
+                    : lang === 'ar'
+                      ? 'رابط التتبّع المضمّن داخل الكود:'
+                      : 'Lien suivi inclus :'}
+                </div>
+                {isUrlShortened && (
+                  <span className="text-[10px] font-bold text-[#0F7B0F] dark:text-[#6CCB5F]">
+                    {lang === 'ar' ? '✓ مختصر' : '✓ Court'}
+                  </span>
+                )}
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="text"
                   readOnly
                   dir="ltr"
                   value={targetUrl}
-                  className="flex-1 min-w-0 h-8 px-2.5 text-[11px] font-mono rounded-lg border border-[#D4DBE4] dark:border-white/[0.1] bg-white dark:bg-[#1E1E20]"
+                  className="flex-1 min-w-[140px] h-8 px-2.5 text-[11px] font-mono rounded-lg border border-[#D4DBE4] dark:border-white/[0.1] bg-white dark:bg-[#1E1E20]"
                 />
+                <button
+                  type="button"
+                  disabled={shortening || isUrlShortened}
+                  onClick={() => void handleShortenQrUrl()}
+                  className="btn-crystal-soft !min-h-[32px] h-8 !px-2.5 text-[11px] shrink-0 disabled:opacity-60"
+                >
+                  {shortening ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Link2 className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {shortening
+                      ? '...'
+                      : isUrlShortened
+                        ? lang === 'ar'
+                          ? 'مختصر'
+                          : 'Court'
+                        : lang === 'ar'
+                          ? 'اختصار'
+                          : 'Raccourcir'}
+                  </span>
+                </button>
                 <button
                   type="button"
                   onClick={handleCopyUrl}

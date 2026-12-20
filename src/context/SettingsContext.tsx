@@ -11,6 +11,7 @@ export interface AppSettings {
   ntfy_topic: string;
   outreach_webhook_url: string;
   free_launch_mode: boolean; // true = hide all fees/D17/Escrow from users during 2-month free launch
+  custom_promo_url: string; // optional branded short domain e.g. https://qitatn.tn
   updated_at?: string;
 }
 
@@ -19,11 +20,12 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   admin_edinar_card: '',
   admin_account_name: "Qit'a TN - Admin",
   escrow_fee_percent: 5,
-  whatsapp_number: '',
+  whatsapp_number: '21623647512',
   telegram_handle: '@Katounsi',
   ntfy_topic: 'qita-tn-d17-alerts',
   outreach_webhook_url: '',
   free_launch_mode: true,
+  custom_promo_url: '',
 };
 
 const SETTINGS_STORAGE_KEY = 'qita_tn_app_settings_v1';
@@ -82,7 +84,9 @@ function normalizeSettings(raw?: Partial<AppSettings> | null): AppSettings {
         ? raw.admin_account_name.trim()
         : DEFAULT_APP_SETTINGS.admin_account_name,
     escrow_fee_percent: Number.isFinite(parsedFee) && parsedFee >= 0 && parsedFee <= 50 ? parsedFee : 5,
-    whatsapp_number: cleanWhatsAppPhone(typeof raw?.whatsapp_number === 'string' ? raw.whatsapp_number : ''),
+    whatsapp_number:
+      cleanWhatsAppPhone(typeof raw?.whatsapp_number === 'string' ? raw.whatsapp_number : '') ||
+      DEFAULT_APP_SETTINGS.whatsapp_number,
     telegram_handle:
       typeof raw?.telegram_handle === 'string' && raw.telegram_handle.trim()
         ? raw.telegram_handle.trim().startsWith('@')
@@ -96,6 +100,8 @@ function normalizeSettings(raw?: Partial<AppSettings> | null): AppSettings {
     outreach_webhook_url:
       typeof raw?.outreach_webhook_url === 'string' ? raw.outreach_webhook_url.trim() : '',
     free_launch_mode: raw?.free_launch_mode === false ? false : true,
+    custom_promo_url:
+      typeof raw?.custom_promo_url === 'string' ? raw.custom_promo_url.trim().replace(/\/+$/, '') : '',
     updated_at: typeof raw?.updated_at === 'string' ? raw.updated_at : undefined,
   };
 }

@@ -7,6 +7,8 @@ import {
   Copy,
   CreditCard,
   ExternalLink,
+  Link2,
+  Loader2,
   Megaphone,
   MessageCircle,
   Play,
@@ -35,10 +37,12 @@ import {
   getExpiringSubscriptions,
   prependPromoDraft,
   runAutonomousPromoScan,
+  saveAutoPromoSnapshot,
   subscribeAutoPromo,
   updateAutoPilotRules,
   updatePromoDraftStatus,
 } from '../services/autoPromoService';
+import { shortenUrlsInText } from '../services/shortLinkService';
 import {
   BillingSnapshot,
   getBillingSnapshot,
@@ -117,6 +121,8 @@ export const AdminAutoPromoTab: React.FC<AdminAutoPromoTabProps> = ({
   );
   const [activeDraft, setActiveDraft] = useState<PromoDraftRecord | null>(null);
   const [aiEnhancing, setAiEnhancing] = useState(false);
+  const [shorteningDraft, setShorteningDraft] = useState(false);
+  const [shorteningQueueId, setShorteningQueueId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -305,6 +311,62 @@ export const AdminAutoPromoTab: React.FC<AdminAutoPromoTabProps> = ({
         true
       );
     }
+  };
+
+  const handleShortenDraftLinks = async (draft: PromoDraftRecord, isQueueItem = false) => {
+    if (isQueueItem) {
+      setShorteningQueueId(draft.id);
+    } else {
+      setShorteningDraft(true);
+    }
+
+    const [fbAr, fbFr, waAr, waFr, tgAr, tUrl] = await Promise.all([
+      shortenUrlsInText(draft.facebookTextAr),
+      shortenUrlsInText(draft.facebookTextFr),
+      shortenUrlsInText(draft.whatsappTextAr),
+      shortenUrlsInText(draft.whatsappTextFr),
+      shortenUrlsInText(draft.telegramTextAr),
+      shortenUrlsInText(draft.targetUrl),
+    ]);
+
+    const updated: PromoDraftRecord = {
+      ...draft,
+      facebookTextAr: fbAr.text,
+      facebookTextFr: fbFr.text,
+      whatsappTextAr: waAr.text,
+      whatsappTextFr: waFr.text,
+      telegramTextAr: tgAr.text,
+      targetUrl: tUrl.text,
+    };
+
+    const totalReplaced =
+      fbAr.replacedCount + fbFr.replacedCount + waAr.replacedCount + waFr.replacedCount + tgAr.replacedCount;
+
+    if (!isQueueItem) {
+      setActiveDraft(updated);
+      setShorteningDraft(false);
+    } else {
+      setShorteningQueueId(null);
+    }
+
+    const snap = getAutoPromoSnapshot();
+    const existsInQueue = snap.queue.some((q) => q.id === draft.id);
+    if (existsInQueue) {
+      saveAutoPromoSnapshot({
+        ...snap,
+        queue: snap.queue.map((q) => (q.id === draft.id ? updated : q)),
+      });
+    }
+
+    showNotice(
+      totalReplaced > 0 || tUrl.replacedCount > 0
+        ? lang === 'ar'
+          ? 'تم اختصار الروابط داخل نصوص فيسبوك وواتساب وتليغرام بنجاح!'
+          : 'Liens raccourcis dans les textes Facebook, WhatsApp et Telegram !'
+        : lang === 'ar'
+          ? 'الروابط داخل هذا الإعلان مختصرة وجاهزة بالفعل.'
+          : 'Les liens de cette annonce sont déjà courts.'
+    );
   };
 
   const handlePublishBanner = (draft: PromoDraftRecord, placement?: Exclude<AdPlacement, 'paused'>) => {
@@ -755,16 +817,39 @@ export const AdminAutoPromoTab: React.FC<AdminAutoPromoTabProps> = ({
                   {lang === 'ar' ? activeDraft.reasonAr : activeDraft.reasonFr}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => handlePublishBanner(activeDraft, publishPlacement)}
-                className="btn-primary h-9 px-3.5 text-xs shrink-0"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>
-                  {lang === 'ar' ? 'نشر كبانر داخل المنصة' : 'Publier en bannière'}
-                </span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={shorteningDraft}
+                  onClick={() => void handleShortenDraftLinks(activeDraft, false)}
+                  className="btn-crystal-soft h-9 px-3.5 text-xs shrink-0 disabled:opacity-60"
+                >
+                  {shorteningDraft ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Link2 className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {shorteningDraft
+                      ? lang === 'ar'
+                        ? 'جارٍ الاختصار...'
+                        : 'En cours...'
+                      : lang === 'ar'
+                        ? 'اختصار الروابط'
+                        : 'Raccourcir liens'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handlePublishBanner(activeDraft, publishPlacement)}
+                  className="btn-primary h-9 px-3.5 text-xs shrink-0"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>
+                    {lang === 'ar' ? 'نشر كبانر داخل المنصة' : 'Publier en bannière'}
+                  </span>
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -920,6 +1005,19 @@ export const AdminAutoPromoTab: React.FC<AdminAutoPromoTabProps> = ({
                     <MessageCircle className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'واتساب' : 'WhatsApp'}</span>
                   </a>
+                  <button
+                    type="button"
+                    disabled={shorteningQueueId === item.id}
+                    onClick={() => void handleShortenDraftLinks(item, true)}
+                    className="btn-crystal-soft h-9 px-3 text-xs disabled:opacity-60"
+                  >
+                    {shorteningQueueId === item.id ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Link2 className="w-3.5 h-3.5" />
+                    )}
+                    <span>{lang === 'ar' ? 'اختصار' : 'Court'}</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() =>

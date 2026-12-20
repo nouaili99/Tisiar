@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   CreditCard,
   ExternalLink,
+  Link2,
   MessageCircle,
   Save,
   Send,
@@ -24,9 +25,13 @@ import { AdminMetaKitCard } from './AdminMetaKitCard';
 
 interface AdminPlatformSettingsTabProps {
   lang: Language;
+  adminToken?: string | null;
 }
 
-export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> = ({ lang }) => {
+export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> = ({
+  lang,
+  adminToken = null,
+}) => {
   const { settings, saving, syncedWithSupabase, saveSettings } = useAppSettings();
 
   const [d17Phone, setD17Phone] = useState(settings.admin_d17_phone);
@@ -37,6 +42,7 @@ export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> =
   const [telegramHandle, setTelegramHandle] = useState(settings.telegram_handle);
   const [ntfyTopic, setNtfyTopic] = useState(settings.ntfy_topic);
   const [webhookUrl, setWebhookUrl] = useState(settings.outreach_webhook_url);
+  const [customPromoUrl, setCustomPromoUrl] = useState(settings.custom_promo_url);
 
   const [saveToast, setSaveToast] = useState<string | null>(null);
   const [testingNtfy, setTestingNtfy] = useState(false);
@@ -53,6 +59,7 @@ export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> =
     setTelegramHandle(settings.telegram_handle);
     setNtfyTopic(settings.ntfy_topic);
     setWebhookUrl(settings.outreach_webhook_url);
+    setCustomPromoUrl(settings.custom_promo_url);
   }, [settings]);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -73,6 +80,7 @@ export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> =
         : '@Katounsi',
       ntfy_topic: ntfyTopic.trim() || 'qita-tn-d17-alerts',
       outreach_webhook_url: webhookUrl.trim(),
+      custom_promo_url: customPromoUrl.trim().replace(/\/+$/, ''),
     });
 
     setWhatsappNumber(cleanedWa);
@@ -437,6 +445,30 @@ export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> =
                 className="w-full h-10 px-3 text-xs font-mono rounded-xl border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#1E1E20] focus:outline-none focus:ring-2 focus:ring-[#0067C0]"
               />
             </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[#334155] dark:text-[#E2E8F0] flex items-center gap-1.5">
+                <Link2 className="w-3.5 h-3.5 text-[#0067C0] dark:text-[#4CC2FF]" />
+                <span>
+                  {lang === 'ar'
+                    ? 'نطاق مختصر مخصّص للترويج (اختياري)'
+                    : 'Domaine court personnalisé (optionnel)'}
+                </span>
+              </label>
+              <input
+                type="url"
+                dir="ltr"
+                value={customPromoUrl}
+                onChange={(e) => setCustomPromoUrl(e.target.value)}
+                placeholder="https://qitatn.tn"
+                className="w-full h-10 px-3 text-xs font-mono rounded-xl border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#1E1E20] focus:outline-none focus:ring-2 focus:ring-[#0067C0]"
+              />
+              <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                {lang === 'ar'
+                  ? 'عند ربط دومين قصير خاص بك لاحقاً، ستستخدمه جميع روابط الترويج وبطاقات QR تلقائياً.'
+                  : 'Utilisé automatiquement par tous les liens promo et cartes QR.'}
+              </p>
+            </div>
           </div>
         </section>
       </div>
@@ -466,7 +498,7 @@ export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> =
         </button>
       </div>
 
-      <AdminMetaKitCard lang={lang} />
+      <AdminMetaKitCard lang={lang} adminToken={adminToken} />
     </form>
   );
 };

@@ -14,6 +14,7 @@ import {
   ExternalLink,
   FileSpreadsheet,
   Link2,
+  Loader2,
   MessageCircle,
   Phone,
   Plus,
@@ -69,6 +70,13 @@ import {
   updateProspectSource,
   updateProspectStatus,
 } from '../services/outreachService';
+import {
+  ShortLinkCache,
+  getCachedShortUrl,
+  getShortLinksSnapshot,
+  shortenPromoUrl,
+  subscribeShortLinks,
+} from '../services/shortLinkService';
 import { Language, MechanicWorkshop, Merchant, PartRequest } from '../types/marketplace';
 import { QrInviteCardModal } from './QrInviteCardModal';
 
@@ -78,6 +86,7 @@ interface AdminOutreachTabProps {
   mechanics?: MechanicWorkshop[];
   requests?: PartRequest[];
   isFirebaseAdmin?: boolean;
+  adminToken?: string | null;
   onConnectGoogleAdmin?: () => void;
 }
 
@@ -110,6 +119,7 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
   mechanics = [],
   requests = [],
   isFirebaseAdmin = false,
+  adminToken = null,
   onConnectGoogleAdmin,
 }) => {
   const { settings: liveSettings } = useAppSettings();
@@ -157,6 +167,12 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
   const [utmSourceInput, setUtmSourceInput] = useState('fb_group_tunis');
   const [utmCampaignInput, setUtmCampaignInput] = useState('free_launch_60d');
   const [copiedUtm, setCopiedUtm] = useState(false);
+  const [shortLinksCache, setShortLinksCache] = useState<ShortLinkCache>(() =>
+    getShortLinksSnapshot()
+  );
+  const [shorteningUtm, setShorteningUtm] = useState(false);
+  const [shorteningTemplates, setShorteningTemplates] = useState(false);
+  useEffect(() => subscribeShortLinks(setShortLinksCache), []);
 
   // Bulk CSV Import
   const [showImport, setShowImport] = useState(false);
@@ -591,6 +607,7 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
       useWhatsAppTemplate: useWaTemplate,
       whatsAppTemplateName: waTemplateName,
       whatsAppTemplateLang: waTemplateLang,
+      adminToken,
     });
     setSendingBatch(false);
     if (res.ok) {
@@ -684,6 +701,37 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
   const activeCategoryVariants = categoryTemplatesDraft[activeTemplateCategory] || [''];
   const safeVariantIdx = Math.min(activeVariantIdx, Math.max(0, activeCategoryVariants.length - 1));
   const trackedUtmUrl = buildTrackedCampaignUrl(utmSourceInput, utmCampaignInput);
+  const activeUtmUrl =
+    shortLinksCache[trackedUtmUrl] || getCachedShortUrl(trackedUtmUrl) || trackedUtmUrl;
+  const isUtmShortened = activeUtmUrl !== trackedUtmUrl;
+
+  const handleShortenUtm = async () => {
+    setShorteningUtm(true);
+    await shortenPromoUrl(trackedUtmUrl, { preferExternal: true });
+    setShorteningUtm(false);
+  };
+
+  const handleShortenAllProspectLinks = async () => {
+    setShorteningTemplates(true);
+    const urls = Array.from(
+      new Set(
+        filteredProspects.map((p) =>
+          buildTrackedCampaignUrl(p.source || p.category || 'whatsapp', 'free_launch')
+        )
+      )
+    );
+    for (const u of urls.slice(0, 8)) {
+      await shortenPromoUrl(u, { preferExternal: true });
+    }
+    setShorteningTemplates(false);
+    setCrmNotice({
+      ok: true,
+      text:
+        lang === 'ar'
+          ? 'تم اختصار روابط الدعوة — كل أزرار واتساب والنسخ تستخدم الآن الروابط المختصرة الاحترافية.'
+          : 'Liens d’invitation raccourcis avec succès.',
+    });
+  };
 
   return (
     <div className="space-y-6">
@@ -838,9 +886,18 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
 
         {/* Trackable Campaign Link Builder */}
         <div className="lg:col-span-4 fluent-card rounded-2xl p-4 space-y-2">
-          <div className="text-xs font-bold text-[#1B1B1B] dark:text-white flex items-center gap-1.5">
-            <Link2 className="w-4 h-4 text-[#0067C0] dark:text-[#4CC2FF] shrink-0" />
-            <span>{lang === 'ar' ? 'مولّد رابط تتبّع الحملة (UTM)' : 'Lien suivi campagne'}</span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-bold text-[#1B1B1B] dark:text-white flex items-center gap-1.5 min-w-0">
+              <Link2 className="w-4 h-4 text-[#0067C0] dark:text-[#4CC2FF] shrink-0" />
+              <span className="truncate">
+                {lang === 'ar' ? 'مولّد رابط التتبّع المختصر' : 'Lien court suivi'}
+              </span>
+            </div>
+            {isUtmShortened && (
+              <span className="text-[10px] font-bold text-[#0F7B0F] dark:text-[#6CCB5F] shrink-0">
+                {lang === 'ar' ? '✓ مختصر' : '✓ Court'}
+              </span>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             <input
@@ -860,19 +917,42 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
               className="h-7 px-2 text-[11px] font-mono rounded-lg border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#1E1E20]"
             />
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <input
               type="text"
               readOnly
               dir="ltr"
-              value={trackedUtmUrl}
-              className="flex-1 min-w-0 h-7 px-2 text-[10px] font-mono rounded-lg border border-[#E2E8F0] dark:border-white/[0.1] bg-black/[0.025] dark:bg-white/[0.04]"
+              value={activeUtmUrl}
+              className="flex-1 min-w-[130px] h-7 px-2 text-[10px] font-mono rounded-lg border border-[#E2E8F0] dark:border-white/[0.1] bg-black/[0.025] dark:bg-white/[0.04]"
             />
+            <button
+              type="button"
+              disabled={shorteningUtm || isUtmShortened}
+              onClick={() => void handleShortenUtm()}
+              className="btn-crystal-soft !min-h-[28px] h-7 !px-2 text-[11px] shrink-0 disabled:opacity-60"
+            >
+              {shorteningUtm ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                <Link2 className="w-3 h-3" />
+              )}
+              <span>
+                {shorteningUtm
+                  ? '...'
+                  : isUtmShortened
+                    ? lang === 'ar'
+                      ? 'مختصر'
+                      : 'Court'
+                    : lang === 'ar'
+                      ? 'اختصار'
+                      : 'Court'}
+              </span>
+            </button>
             <button
               type="button"
               onClick={() => {
                 try {
-                  void navigator.clipboard?.writeText(trackedUtmUrl);
+                  void navigator.clipboard?.writeText(activeUtmUrl);
                 } catch {
                   // Ignore
                 }
@@ -885,6 +965,23 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
               <span>{copiedUtm ? '✓' : lang === 'ar' ? 'نسخ' : 'Copier'}</span>
             </button>
           </div>
+          <button
+            type="button"
+            disabled={shorteningTemplates}
+            onClick={() => void handleShortenAllProspectLinks()}
+            className="text-[10px] font-semibold text-[#0067C0] dark:text-[#4CC2FF] hover:underline inline-flex items-center gap-1 cursor-pointer disabled:opacity-60"
+          >
+            {shorteningTemplates ? (
+              <Loader2 className="w-3 h-3 animate-spin" />
+            ) : (
+              <Sparkles className="w-3 h-3" />
+            )}
+            <span>
+              {lang === 'ar'
+                ? 'اختصار روابط رسائل القائمة المعروضة تلقائياً'
+                : 'Raccourcir les liens des messages affichés'}
+            </span>
+          </button>
         </div>
       </section>
 

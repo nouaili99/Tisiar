@@ -777,6 +777,7 @@ export function App() {
             activeIconId={activeIconId}
             ntfyConfig={ntfyConfig}
             adminEmail={adminEmail}
+            adminToken={adminToken}
             isFirebaseAdmin={isFirebaseAdmin}
             isPurgingCloud={isPurgingCloud}
             cloudPurgeDone={cloudPurgeDone}
