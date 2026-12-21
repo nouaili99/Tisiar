@@ -21,7 +21,13 @@ import {
   Zap,
 } from 'lucide-react';
 import { CAR_BRANDS, TUNISIA_GOVERNORATES } from '../data/tunisiaCatalog';
-import { getTelegramUrl, getWhatsAppUrl, useAppSettings } from '../context/SettingsContext';
+import {
+  getFacebookShareUrl,
+  getMessengerUrl,
+  getTelegramUrl,
+  getWhatsAppUrl,
+  useAppSettings,
+} from '../context/SettingsContext';
 import {
   AudienceSegmentId,
   AutoPromoSnapshot,
@@ -932,6 +938,29 @@ export const AdminAutoPromoTab: React.FC<AdminAutoPromoTabProps> = ({
                     <Send className="w-3.5 h-3.5" />
                     <span>{tgHandle}</span>
                   </a>
+                  <a
+                    href={getFacebookShareUrl(
+                      activeDraft.targetUrl,
+                      lang === 'ar' ? activeDraft.facebookTextAr : activeDraft.facebookTextFr
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold bg-[#1877F2] hover:bg-[#166FE5] text-white transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'نشر على فيسبوك' : 'Partager FB'}</span>
+                  </a>
+                  {getMessengerUrl(settings.messenger_username, settings.facebook_page_url) && (
+                    <a
+                      href={getMessengerUrl(settings.messenger_username, settings.facebook_page_url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold bg-[#0084FF] hover:bg-[#0073E6] text-white transition-colors"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>{lang === 'ar' ? 'ميسنجر' : 'Messenger'}</span>
+                    </a>
+                  )}
                 </div>
               </div>
             </div>

@@ -8,6 +8,8 @@ export interface AppSettings {
   escrow_fee_percent: number;
   whatsapp_number: string; // format: 216XXXXXXXX (no + or spaces)
   telegram_handle: string;
+  facebook_page_url: string;
+  messenger_username: string;
   ntfy_topic: string;
   outreach_webhook_url: string;
   free_launch_mode: boolean; // true = hide all fees/D17/Escrow from users during 2-month free launch
@@ -22,6 +24,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   escrow_fee_percent: 5,
   whatsapp_number: '21623647512',
   telegram_handle: '@Katounsi',
+  facebook_page_url: '',
+  messenger_username: '',
   ntfy_topic: 'qita-tn-d17-alerts',
   outreach_webhook_url: '',
   free_launch_mode: true,
@@ -53,6 +57,64 @@ export function getTelegramUrl(handle: string, text?: string): string {
   const cleanText = text?.trim();
   if (!cleanText) return base;
   return `${base}?text=${encodeURIComponent(cleanText)}`;
+}
+
+export function getFacebookPageUrl(raw?: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const u = new URL(trimmed);
+      if (u.protocol === 'https:' || u.protocol === 'http:') return u.toString();
+      return '';
+    } catch {
+      return '';
+    }
+  }
+  const cleanHandle = trimmed.replace(/^@+/, '').replace(/[^a-zA-Z0-9._-]/g, '');
+  return cleanHandle ? `https://www.facebook.com/${cleanHandle}` : '';
+}
+
+export function getMessengerUrl(rawHandleOrUrl?: string, fallbackPageUrl?: string): string {
+  const trimmed = (rawHandleOrUrl || '').trim();
+  if (trimmed) {
+    if (/^https?:\/\/(www\.)?m\.me\//i.test(trimmed)) {
+      try {
+        const u = new URL(trimmed);
+        return u.protocol === 'https:' || u.protocol === 'http:' ? u.toString() : '';
+      } catch {
+        return '';
+      }
+    }
+    const clean = trimmed
+      .replace(/^@+/, '')
+      .replace(/^https?:\/\/(www\.)?facebook\.com\//i, '')
+      .replace(/\/.*$/, '')
+      .replace(/[^a-zA-Z0-9._-]/g, '');
+    if (clean) return `https://m.me/${clean}`;
+  }
+  const pageUrl = getFacebookPageUrl(fallbackPageUrl);
+  if (pageUrl) {
+    try {
+      const u = new URL(pageUrl);
+      const seg = u.pathname.replace(/^\/+|\/+$/g, '').split('/')[0];
+      if (seg && seg !== 'profile.php' && seg !== 'groups' && seg !== 'share') {
+        return `https://m.me/${encodeURIComponent(seg)}`;
+      }
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
+
+export function getFacebookShareUrl(targetUrl: string, quote?: string): string {
+  const cleanTarget = (targetUrl || '').trim();
+  const params = new URLSearchParams({ u: cleanTarget });
+  if (quote?.trim()) {
+    params.set('quote', quote.trim().slice(0, 500));
+  }
+  return `https://www.facebook.com/sharer/sharer.php?${params.toString()}`;
 }
 
 export function computeEscrowBreakdown(
@@ -93,6 +155,10 @@ function normalizeSettings(raw?: Partial<AppSettings> | null): AppSettings {
           ? raw.telegram_handle.trim()
           : `@${raw.telegram_handle.trim()}`
         : DEFAULT_APP_SETTINGS.telegram_handle,
+    facebook_page_url:
+      typeof raw?.facebook_page_url === 'string' ? raw.facebook_page_url.trim() : '',
+    messenger_username:
+      typeof raw?.messenger_username === 'string' ? raw.messenger_username.trim() : '',
     ntfy_topic:
       typeof raw?.ntfy_topic === 'string' && raw.ntfy_topic.trim()
         ? raw.ntfy_topic.trim()

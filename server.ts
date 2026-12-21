@@ -720,6 +720,35 @@ async function startServer() {
     return digits;
   }
 
+  function readEnvSmart(...candidates: string[]): string {
+    const wanted = new Set(candidates.map((c) => c.trim().toLowerCase()));
+    for (const candidate of candidates) {
+      const exact = process.env[candidate];
+      if (typeof exact === 'string' && exact.trim()) return exact.trim();
+    }
+    for (const [key, value] of Object.entries(process.env)) {
+      if (typeof value !== 'string' || !value.trim()) continue;
+      const normalizedKey = key.trim().toLowerCase();
+      if (wanted.has(normalizedKey)) return value.trim();
+    }
+    return '';
+  }
+
+  const getWhatsAppToken = () =>
+    readEnvSmart('WHATSAPP_TOKEN', 'META_WHATSAPP_TOKEN', 'WA_TOKEN', 'WHATSAPP_ACCESS_TOKEN');
+  const getWhatsAppPhoneNumberId = () =>
+    readEnvSmart('WHATSAPP_PHONE_NUMBER_ID', 'PHONE_NUMBER_ID', 'WA_PHONE_NUMBER_ID', 'META_PHONE_NUMBER_ID');
+  const getWhatsAppVerifyToken = () =>
+    readEnvSmart('WHATSAPP_VERIFY_TOKEN', 'VERIFY_TOKEN', 'META_VERIFY_TOKEN', 'WEBHOOK_VERIFY_TOKEN', 'WA_VERIFY_TOKEN');
+  const getWhatsAppAppSecret = () =>
+    readEnvSmart('WHATSAPP_APP_SECRET', 'APP_SECRET', 'META_APP_SECRET', 'FB_APP_SECRET', 'WA_APP_SECRET');
+  const getWhatsAppTemplateName = () =>
+    readEnvSmart('WHATSAPP_TEMPLATE_NAME', 'TEMPLATE_NAME', 'WA_TEMPLATE_NAME');
+  const getWhatsAppTemplateLang = () =>
+    readEnvSmart('WHATSAPP_TEMPLATE_LANG', 'TEMPLATE_LANG', 'WA_TEMPLATE_LANG') || 'ar';
+  const getMetaDomainVerification = () =>
+    readEnvSmart('META_DOMAIN_VERIFICATION', 'FACEBOOK_DOMAIN_VERIFICATION', 'FB_DOMAIN_VERIFICATION');
+
   async function sendMetaWhatsAppMessage(opts: {
     to: string;
     messageText: string;
@@ -727,8 +756,8 @@ async function startServer() {
     templateLang?: string;
     templateParams?: string[];
   }): Promise<{ messageId?: string }> {
-    const token = process.env.WHATSAPP_TOKEN?.trim();
-    const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+    const token = getWhatsAppToken();
+    const phoneNumberId = getWhatsAppPhoneNumberId();
     if (!token || !phoneNumberId) {
       throw new Error('WHATSAPP_ENV_MISSING');
     }
@@ -789,13 +818,13 @@ async function startServer() {
   }
 
   app.get('/api/whatsapp/status', (_req, res) => {
-    const tokenConfigured = Boolean(process.env.WHATSAPP_TOKEN?.trim());
-    const phoneIdConfigured = Boolean(process.env.WHATSAPP_PHONE_NUMBER_ID?.trim());
+    const tokenConfigured = Boolean(getWhatsAppToken());
+    const phoneIdConfigured = Boolean(getWhatsAppPhoneNumberId());
     const configured = tokenConfigured && phoneIdConfigured;
-    const verifyTokenConfigured = Boolean(process.env.WHATSAPP_VERIFY_TOKEN?.trim());
-    const appSecretConfigured = Boolean(process.env.WHATSAPP_APP_SECRET?.trim());
-    const templateName = process.env.WHATSAPP_TEMPLATE_NAME?.trim() || '';
-    const domainVerificationConfigured = Boolean(process.env.META_DOMAIN_VERIFICATION?.trim());
+    const verifyTokenConfigured = Boolean(getWhatsAppVerifyToken());
+    const appSecretConfigured = Boolean(getWhatsAppAppSecret());
+    const templateName = getWhatsAppTemplateName();
+    const domainVerificationConfigured = Boolean(getMetaDomainVerification());
     res.json({
       configured,
       tokenConfigured,
@@ -808,7 +837,7 @@ async function startServer() {
       optOutCount: whatsappOptOuts.size,
       inboxCount: whatsappInbox.length,
       templateName,
-      templateLang: process.env.WHATSAPP_TEMPLATE_LANG?.trim() || 'ar',
+      templateLang: getWhatsAppTemplateLang(),
     });
   });
 
@@ -823,8 +852,8 @@ async function startServer() {
 
   app.post('/api/whatsapp/test', async (req, res) => {
     if (!requireAdminAuth(req, res)) return;
-    const token = process.env.WHATSAPP_TOKEN?.trim();
-    const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+    const token = getWhatsAppToken();
+    const phoneNumberId = getWhatsAppPhoneNumberId();
     if (!token || !phoneNumberId) {
       res.status(503).json({
         ok: false,
@@ -852,7 +881,7 @@ async function startServer() {
     const templateLang =
       typeof req.body?.templateLang === 'string' && req.body.templateLang.trim()
         ? req.body.templateLang.trim()
-        : process.env.WHATSAPP_TEMPLATE_LANG?.trim() || 'ar';
+        : getWhatsAppTemplateLang();
 
     try {
       const sent = await sendMetaWhatsAppMessage({
@@ -873,8 +902,8 @@ async function startServer() {
 
   app.post('/api/whatsapp/send', async (req, res) => {
     if (!requireAdminAuth(req, res)) return;
-    const token = process.env.WHATSAPP_TOKEN?.trim();
-    const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+    const token = getWhatsAppToken();
+    const phoneNumberId = getWhatsAppPhoneNumberId();
     if (!token || !phoneNumberId) {
       res.status(503).json({
         ok: false,
@@ -896,11 +925,11 @@ async function startServer() {
     const rawTemplateName =
       typeof req.body?.templateName === 'string'
         ? req.body.templateName.trim()
-        : process.env.WHATSAPP_TEMPLATE_NAME?.trim() || '';
+        : getWhatsAppTemplateName();
     const templateLang =
       typeof req.body?.templateLang === 'string' && req.body.templateLang.trim()
         ? req.body.templateLang.trim()
-        : process.env.WHATSAPP_TEMPLATE_LANG?.trim() || 'ar';
+        : getWhatsAppTemplateLang();
 
     const results: Array<{ phone: string; ok: boolean; id?: string; error?: string }> = [];
 
@@ -962,7 +991,7 @@ async function startServer() {
     const mode = String(req.query['hub.mode'] ?? '');
     const providedToken = String(req.query['hub.verify_token'] ?? '');
     const challenge = String(req.query['hub.challenge'] ?? '');
-    const expectedToken = process.env.WHATSAPP_VERIFY_TOKEN?.trim();
+    const expectedToken = getWhatsAppVerifyToken();
 
     if (
       mode === 'subscribe' &&
@@ -977,7 +1006,7 @@ async function startServer() {
   });
 
   app.post('/api/whatsapp/webhook', (req, res) => {
-    const appSecret = process.env.WHATSAPP_APP_SECRET?.trim();
+    const appSecret = getWhatsAppAppSecret();
     if (appSecret) {
       const signature = String(req.headers['x-hub-signature-256'] ?? '');
       const rawBody = (req as express.Request & { rawBody?: Buffer }).rawBody;
@@ -1015,9 +1044,7 @@ async function startServer() {
               receivedAt: new Date().toISOString(),
             };
 
-            const waReady = Boolean(
-              process.env.WHATSAPP_TOKEN?.trim() && process.env.WHATSAPP_PHONE_NUMBER_ID?.trim()
-            );
+            const waReady = Boolean(getWhatsAppToken() && getWhatsAppPhoneNumberId());
 
             if (isStop) {
               whatsappOptOuts.add(from);
@@ -1111,7 +1138,7 @@ async function startServer() {
       }
       res.setHeader('Cache-Control', 'no-cache');
       const indexFile = path.join(distDir, 'index.html');
-      const domainToken = process.env.META_DOMAIN_VERIFICATION?.trim();
+      const domainToken = getMetaDomainVerification();
       if (domainToken && fs.existsSync(indexFile)) {
         const html = fs
           .readFileSync(indexFile, 'utf8')

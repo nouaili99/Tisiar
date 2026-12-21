@@ -14,7 +14,13 @@ import { RulesModal } from './components/RulesModal';
 import { TelegramBridgeButton } from './components/TelegramBridgeButton';
 import { TopNavBar } from './components/TopNavBar';
 import { TexiarLogoMark } from './components/BrandMark';
-import { getTelegramUrl, getWhatsAppUrl, useAppSettings } from './context/SettingsContext';
+import {
+  getFacebookPageUrl,
+  getMessengerUrl,
+  getTelegramUrl,
+  getWhatsAppUrl,
+  useAppSettings,
+} from './context/SettingsContext';
 import { translations } from './i18n/translations';
 import { auth, googleProvider, isFirebaseConfigured } from './lib/firebase';
 import { AppNotification } from './lib/nativeNotifications';
@@ -826,6 +832,32 @@ export function App() {
             >
               Telegram {liveSettings.telegram_handle}
             </a>
+            {getMessengerUrl(liveSettings.messenger_username, liveSettings.facebook_page_url) && (
+              <>
+                <span aria-hidden="true" className="text-[#CBD5E1] dark:text-white/20">·</span>
+                <a
+                  href={getMessengerUrl(liveSettings.messenger_username, liveSettings.facebook_page_url)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-[#0084FF] dark:text-[#60A5FA] hover:underline transition-colors whitespace-nowrap"
+                >
+                  Messenger
+                </a>
+              </>
+            )}
+            {getFacebookPageUrl(liveSettings.facebook_page_url) && (
+              <>
+                <span aria-hidden="true" className="text-[#CBD5E1] dark:text-white/20">·</span>
+                <a
+                  href={getFacebookPageUrl(liveSettings.facebook_page_url)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-[#1877F2] dark:text-[#60A5FA] hover:underline transition-colors whitespace-nowrap"
+                >
+                  Facebook
+                </a>
+              </>
+            )}
             <span aria-hidden="true" className="text-[#CBD5E1] dark:text-white/20">·</span>
             <button
               type="button"
