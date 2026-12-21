@@ -898,7 +898,10 @@ async function startServer() {
   }
 
   const getWhatsAppToken = () =>
-    readEnvSmart('WHATSAPP_TOKEN', 'META_WHATSAPP_TOKEN', 'WA_TOKEN', 'WHATSAPP_ACCESS_TOKEN');
+    readEnvSmart('WHATSAPP_TOKEN', 'META_WHATSAPP_TOKEN', 'WA_TOKEN', 'WHATSAPP_ACCESS_TOKEN')
+      .replace(/^["'`]+|["'`]+$/g, '')
+      .replace(/^bearer\s+/i, '')
+      .replace(/\s+/g, '');
   const getWhatsAppPhoneNumberId = () =>
     readEnvSmart('WHATSAPP_PHONE_NUMBER_ID', 'PHONE_NUMBER_ID', 'WA_PHONE_NUMBER_ID', 'META_PHONE_NUMBER_ID');
   const getWhatsAppVerifyToken = () =>
@@ -980,17 +983,60 @@ async function startServer() {
     return { messageId: data.messages?.[0]?.id };
   }
 
-  app.get('/api/whatsapp/status', (_req, res) => {
-    const tokenConfigured = Boolean(getWhatsAppToken());
-    const phoneIdConfigured = Boolean(getWhatsAppPhoneNumberId());
+  app.get('/api/whatsapp/status', async (req, res) => {
+    const token = getWhatsAppToken();
+    const phoneId = getWhatsAppPhoneNumberId();
+    const tokenConfigured = Boolean(token);
+    const tokenFormatValid = /^EAA[A-Za-z0-9_-]{30,}$/.test(token);
+    const phoneIdConfigured = Boolean(phoneId);
     const configured = tokenConfigured && phoneIdConfigured;
     const verifyTokenConfigured = Boolean(getWhatsAppVerifyToken());
     const appSecretConfigured = Boolean(getWhatsAppAppSecret());
     const templateName = getWhatsAppTemplateName();
     const domainVerificationConfigured = Boolean(getMetaDomainVerification());
+
+    let tokenLiveValid: boolean | undefined;
+    let tokenLiveError: string | undefined;
+    let businessPhoneDisplay: string | undefined;
+
+    if (req.query.verify === '1' && token && phoneId) {
+      if (!tokenFormatValid) {
+        tokenLiveValid = false;
+        tokenLiveError = 'INVALID_TOKEN_FORMAT';
+      } else {
+        try {
+          const checkRes = await fetch(
+            `https://graph.facebook.com/v21.0/${encodeURIComponent(phoneId)}?fields=display_phone_number,verified_name`,
+            {
+              headers: { Authorization: `Bearer ${token}` },
+              signal: AbortSignal.timeout(6000),
+            }
+          );
+          const checkData = (await checkRes.json().catch(() => ({}))) as {
+            display_phone_number?: string;
+            error?: { message?: string };
+          };
+          if (checkRes.ok) {
+            tokenLiveValid = true;
+            businessPhoneDisplay = checkData.display_phone_number;
+          } else {
+            tokenLiveValid = false;
+            tokenLiveError = checkData.error?.message || `META_HTTP_${checkRes.status}`;
+          }
+        } catch (err) {
+          tokenLiveValid = false;
+          tokenLiveError = err instanceof Error ? err.message : 'NETWORK_ERROR';
+        }
+      }
+    }
+
     res.json({
       configured,
       tokenConfigured,
+      tokenFormatValid,
+      tokenLiveValid,
+      tokenLiveError,
+      businessPhoneDisplay,
       phoneIdConfigured,
       verifyTokenConfigured,
       appSecretConfigured,

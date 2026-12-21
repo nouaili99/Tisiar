@@ -1005,7 +1005,7 @@ export function App() {
         onSelectTab={handleSelectTab}
         onStartNewRequest={handleStartNewRequest}
       />
-      <TelegramBridgeButton lang={lang} />
+      {activeTab !== 'admin' && <TelegramBridgeButton lang={lang} />}
       <OfflineIndicator lang={lang} />
       <InstallModal
         lang={lang}

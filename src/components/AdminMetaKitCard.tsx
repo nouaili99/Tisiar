@@ -27,6 +27,10 @@ interface AdminMetaKitCardProps {
 interface WaStatusInfo {
   configured: boolean;
   tokenConfigured?: boolean;
+  tokenFormatValid?: boolean;
+  tokenLiveValid?: boolean;
+  tokenLiveError?: string;
+  businessPhoneDisplay?: string;
   phoneIdConfigured?: boolean;
   verifyTokenConfigured?: boolean;
   appSecretConfigured?: boolean;
@@ -121,8 +125,8 @@ Répondez STOP pour vous désinscrire.`;
   const [generatedToken, setGeneratedToken] = useState('');
   const [downloadingIcon, setDownloadingIcon] = useState(false);
 
-  // Live Test Send state
-  const [testPhone, setTestPhone] = useState(settings.whatsapp_number || '');
+  // Live Test Send state (leave blank so owner enters personal test number, not the business line itself)
+  const [testPhone, setTestPhone] = useState('');
   const [sendingTest, setSendingTest] = useState(false);
   const [testFeedback, setTestFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -131,15 +135,12 @@ Répondez STOP pour vous désinscrire.`;
   const [loadingInbox, setLoadingInbox] = useState(false);
   const [inboxError, setInboxError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!testPhone && settings.whatsapp_number) {
-      setTestPhone(settings.whatsapp_number);
-    }
-  }, [settings.whatsapp_number, testPhone]);
-
-  const loadStatus = async () => {
+  const loadStatus = async (verifyLive = false) => {
     try {
-      const res = await fetch('/api/whatsapp/status');
+      const res = await fetch(
+        verifyLive ? '/api/whatsapp/status?verify=1' : '/api/whatsapp/status',
+        { cache: 'no-store' }
+      );
       if (res.ok) {
         setWaStatus((await res.json()) as WaStatusInfo);
       }
@@ -149,7 +150,7 @@ Répondez STOP pour vous désinscrire.`;
   };
 
   useEffect(() => {
-    void loadStatus();
+    void loadStatus(true);
   }, []);
 
   const handleCopy = (key: string, text: string) => {
@@ -176,7 +177,7 @@ Répondez STOP pour vous désinscrire.`;
       })
     );
     setCheckResults(next);
-    await loadStatus();
+    await loadStatus(true);
     setChecking(false);
   };
 
@@ -246,6 +247,30 @@ Répondez STOP pour vous désinscrire.`;
             lang === 'ar'
               ? 'أدخل رقم هاتف تونسي صحيح (8 أرقام أو بصيغة 216XXXXXXXX).'
               : 'Saisissez un numéro tunisien valide.',
+        });
+      } else if (
+        typeof data.error === 'string' &&
+        /cannot parse access token|invalid oauth access token|error validating access token|session has expired/i.test(
+          data.error
+        )
+      ) {
+        setTestFeedback({
+          ok: false,
+          text:
+            lang === 'ar'
+              ? 'رمز WHATSAPP_TOKEN في الأسرار غير صالح أو منتهي الصلاحية. انسخ رمز وصول System User يبدأ بـ (EAA...) من Meta بدون كلمة Bearer أو فراغات، حدّثه في Settings → Secrets ثم أعد النشر (Publish)، وجرّب الإرسال لرقمك الشخصي.'
+              : 'Le jeton WHATSAPP_TOKEN est invalide ou expiré. Copiez un System User Token (commençant par EAA...) dans Settings → Secrets puis republiez.',
+        });
+      } else if (
+        typeof data.error === 'string' &&
+        /131030|not in allowed list|131047|re-engagement|24 hours/i.test(data.error)
+      ) {
+        setTestFeedback({
+          ok: false,
+          text:
+            lang === 'ar'
+              ? 'مفتاح Meta يعمل! لكن قبل موافقة Meta على القالب: أضف الرقم في قائمة أرقام الاختبار داخل Meta أو أرسل منه رسالة «السلام عليكم» لرقم العمل أولاً ثم أعد المحاولة.'
+              : 'Votre clé Meta fonctionne ! Ajoutez ce numéro en testeur Meta ou envoyez d’abord un message vers le numéro WhatsApp Business.',
         });
       } else {
         setTestFeedback({
@@ -349,13 +374,29 @@ Répondez STOP pour vous désinscrire.`;
     }
   };
 
+  const tokenIsActuallyValid = Boolean(
+    waStatus?.tokenConfigured &&
+      waStatus?.tokenFormatValid !== false &&
+      waStatus?.tokenLiveValid !== false
+  );
+
   const secretChecklist = [
     {
       name: 'WHATSAPP_TOKEN',
       required: true,
-      ready: Boolean(waStatus?.tokenConfigured),
-      descAr: 'رمز الوصول الدائم من Meta (System User Token)',
-      descFr: 'Jeton d’accès permanent Meta',
+      ready: tokenIsActuallyValid,
+      descAr:
+        waStatus?.tokenLiveValid === true && waStatus.businessPhoneDisplay
+          ? `متصل فعلياً برقم ${waStatus.businessPhoneDisplay}`
+          : waStatus?.tokenConfigured && !tokenIsActuallyValid
+            ? 'مضاف لكن غير صالح أو منتهٍ — استبدله برمز EAA... كامل من Meta'
+            : 'رمز الوصول الدائم من Meta (System User Token يبدأ بـ EAA...)',
+      descFr:
+        waStatus?.tokenLiveValid === true && waStatus.businessPhoneDisplay
+          ? `Connecté (${waStatus.businessPhoneDisplay})`
+          : waStatus?.tokenConfigured && !tokenIsActuallyValid
+            ? 'Configuré mais invalide/expiré — remplacez par un jeton EAA...'
+            : 'Jeton d’accès permanent Meta (EAA...)',
     },
     {
       name: 'WHATSAPP_PHONE_NUMBER_ID',
@@ -452,11 +493,21 @@ Répondez STOP pour vous désinscrire.`;
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           {[
             {
-              ok: waStatus.configured,
+              ok: Boolean(waStatus.configured && tokenIsActuallyValid),
               labelAr: 'إرسال Meta WhatsApp',
               labelFr: 'Envoi Meta WhatsApp',
-              subAr: waStatus.configured ? 'متصل وجاهز' : 'ينتظر المفاتيح',
-              subFr: waStatus.configured ? 'Prêt' : 'En attente',
+              subAr:
+                waStatus.configured && tokenIsActuallyValid
+                  ? 'متصل وجاهز'
+                  : waStatus.tokenConfigured && !tokenIsActuallyValid
+                    ? 'استبدل WHATSAPP_TOKEN برمز EAA...'
+                    : 'ينتظر المفاتيح',
+              subFr:
+                waStatus.configured && tokenIsActuallyValid
+                  ? 'Prêt'
+                  : waStatus.tokenConfigured && !tokenIsActuallyValid
+                    ? 'Jeton EAA invalide'
+                    : 'En attente',
             },
             {
               ok: Boolean(waStatus.verifyTokenConfigured && waStatus.appSecretConfigured),
@@ -586,8 +637,8 @@ Répondez STOP pour vous désinscrire.`;
           </div>
           <p className="text-[11px] text-[#5C5C5C] dark:text-[#A3A3A3]">
             {lang === 'ar'
-              ? 'بعد إضافة المفاتيح في الأسرار، أدخل رقمك واضغط إرسال للتأكد أن الربط يعمل فعلياً.'
-              : 'Après ajout des clés dans Secrets, testez l’envoi vers votre propre numéro.'}
+              ? 'أدخل رقم هاتف آخر للتجربة (وليس رقم العمل نفسه) واضغط إرسال للتأكد أن الربط يعمل فعلياً.'
+              : 'Saisissez un autre numéro personnel (pas le numéro Business) pour tester l’envoi.'}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <input
