@@ -243,8 +243,8 @@ export const AdminPromoMediaKit: React.FC<AdminPromoMediaKitProps> = ({ lang }) 
               </div>
               <span className="text-[11px] text-[#5C5C5C] dark:text-[#A3A3A3]">
                 {lang === 'ar'
-                  ? 'حمّل الصورة أولاً ثم أرفقها في منشور فيسبوك مع النص الجاهز'
-                  : 'Téléchargez le visuel puis joignez-le à votre post Facebook avec le texte prêt'}
+                  ? 'لإظهار الصورة كاملة في البوست: اضغط «تحميل» وأرفقها في فيسبوك · وزر FB ينشر معاينة الرابط بعد Publish'
+                  : 'Pour publier l’image en entier : « Télécharger » puis joignez-la sur Facebook · Le bouton FB affiche l’aperçu du lien après Publish'}
               </span>
             </div>
 
@@ -253,7 +253,8 @@ export const AdminPromoMediaKit: React.FC<AdminPromoMediaKitProps> = ({ lang }) 
               {filteredAssets.map((asset) => {
                 const caption =
                   lang === 'ar' ? asset.captionAr(baseOrigin) : asset.captionFr(baseOrigin);
-                const fbShareHref = getFacebookShareUrl(baseOrigin, caption);
+                const shareTargetUrl = `${baseOrigin}/?promo=${encodeURIComponent(asset.id)}&utm_source=facebook`;
+                const fbShareHref = getFacebookShareUrl(shareTargetUrl, caption);
 
                 return (
                   <article

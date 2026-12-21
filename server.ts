@@ -662,6 +662,136 @@ async function startServer() {
       .replace(/>/g, '&gt;');
   }
 
+  const PROMO_OG_PRESETS: Record<
+    string,
+    { imagePath: string; width: string; height: string; title: string; description: string }
+  > = {
+    parts_shop_hub: {
+      imagePath: '/src/assets/images/promo_parts_shop_hub_1797814345941.jpg',
+      width: '1200',
+      height: '896',
+      title: 'قطعة تونس (Texiar) — دعوة لمحلات قطع الغيار (تسجيل مجاني)',
+      description:
+        'استقبل طلبات الحرفاء والميكانيكيين مصفّاة حسب الماركة ورقم الهيكل (VIN) في كامل ولايات تونس الـ 24 — اشتراك مجاني في فترة الإطلاق.',
+    },
+    ferraille_network: {
+      imagePath: '/src/assets/images/promo_ferraille_network_1797814345987.jpg',
+      width: '1200',
+      height: '896',
+      title: 'قطعة تونس (Texiar) — شبكة محلات الفيراي والقطع الأصلية',
+      description:
+        'وصّل قطعك المستعملة الأصلية لحرفاء من كامل تونس في دقائق وبأسلوب منظم وبدون وسطاء.',
+    },
+    mechanic_diag: {
+      imagePath: '/src/assets/images/promo_mechanic_diag_1797814347101.jpg',
+      width: '1200',
+      height: '896',
+      title: 'قطعة تونس (Texiar) — دليل ورشات الميكانيك والتشخيص الإلكتروني',
+      description:
+        'سجّل ورشتك مجاناً لاستقبال زبائن جدد للتركيب والتشخيص وطلب القطع برقم الهيكل VIN في ولايتك.',
+    },
+    mechanic_sync_3d: {
+      imagePath: '/src/assets/images/promo_mechanic_sync_3d_1797814353875.jpg',
+      width: '1024',
+      height: '1024',
+      title: 'قطعة تونس (Texiar) — ربط مباشر بين الورشة ومحلات القطع',
+      description:
+        'من التشخيص في الورشة إلى وصول القطعة المناسبة بأسرع وقت عبر 24 ولاية تونسية.',
+    },
+    vin_precision_banner: {
+      imagePath: '/src/assets/images/promo_vin_precision_banner_1797814358501.jpg',
+      width: '1280',
+      height: '720',
+      title: 'قطعة تونس (Texiar) — مطابقة دقيقة للقطع برقم الهيكل (VIN)',
+      description:
+        'تجنّب أخطاء المراجع واستلم طلبات واضحة برقم الهيكل وصورة القطعة في 24 ولاية تونسية.',
+    },
+    tunisia_b2b_glass: {
+      imagePath: '/src/assets/images/promo_tunisia_b2b_glass_1797814347858.jpg',
+      width: '1024',
+      height: '1024',
+      title: 'قطعة تونس (Texiar) — شبكة تونس المهنية للقطع والورشات',
+      description:
+        'انضم مجاناً (0 د.ت) إلى منصة قطع غيار السيارات والورشات المعتمدة في كامل الجمهورية التونسية.',
+    },
+  };
+
+  function getRequestPublicOrigin(req: express.Request): string {
+    const rawHost = String(req.get('x-forwarded-host') || req.get('host') || '')
+      .split(',')[0]
+      .trim()
+      .toLowerCase();
+    if (
+      rawHost &&
+      (/^[a-z0-9.-]+\.run\.app(?::\d+)?$/.test(rawHost) ||
+        /^localhost(?::\d+)?$/.test(rawHost) ||
+        /^127\.0\.0\.1(?::\d+)?$/.test(rawHost))
+    ) {
+      const proto = rawHost.startsWith('localhost') || rawHost.startsWith('127.') ? 'http' : 'https';
+      return `${proto}://${rawHost}`;
+    }
+    return 'https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app';
+  }
+
+  function applyMetaTagsToHtml(html: string, req: express.Request): string {
+    const origin = getRequestPublicOrigin(req);
+    const promoKey = typeof req.query?.promo === 'string' ? req.query.promo.trim() : '';
+    const preset = PROMO_OG_PRESETS[promoKey];
+    const imageUrl = `${origin}${preset ? preset.imagePath : '/src/assets/images/promo_vin_precision_banner_1797814358501.jpg'}`;
+    const pageUrl = preset ? `${origin}/?promo=${encodeURIComponent(promoKey)}` : `${origin}/`;
+
+    let out = html
+      .replace(
+        /(<meta\b[^>]*\bproperty="og:url"[^>]*\bcontent=")[^"]*(")/i,
+        `$1${escapeHtmlAttr(pageUrl)}$2`
+      )
+      .replace(
+        /(<meta\b[^>]*\bproperty="og:image"[^>]*\bcontent=")[^"]*(")/i,
+        `$1${escapeHtmlAttr(imageUrl)}$2`
+      )
+      .replace(
+        /(<meta\b[^>]*\bname="twitter:image"[^>]*\bcontent=")[^"]*(")/i,
+        `$1${escapeHtmlAttr(imageUrl)}$2`
+      );
+
+    if (preset) {
+      out = out
+        .replace(
+          /(<meta\b[^>]*\bproperty="og:image:width"[^>]*\bcontent=")[^"]*(")/i,
+          `$1${escapeHtmlAttr(preset.width)}$2`
+        )
+        .replace(
+          /(<meta\b[^>]*\bproperty="og:image:height"[^>]*\bcontent=")[^"]*(")/i,
+          `$1${escapeHtmlAttr(preset.height)}$2`
+        )
+        .replace(
+          /(<meta\b[^>]*\bproperty="og:title"[^>]*\bcontent=")[^"]*(")/i,
+          `$1${escapeHtmlAttr(preset.title)}$2`
+        )
+        .replace(
+          /(<meta\b[^>]*\bname="twitter:title"[^>]*\bcontent=")[^"]*(")/i,
+          `$1${escapeHtmlAttr(preset.title)}$2`
+        )
+        .replace(
+          /(<meta\b[^>]*\bproperty="og:description"[^>]*\bcontent=")[^"]*(")/i,
+          `$1${escapeHtmlAttr(preset.description)}$2`
+        )
+        .replace(
+          /(<meta\b[^>]*\bname="twitter:description"[^>]*\bcontent=")[^"]*(")/i,
+          `$1${escapeHtmlAttr(preset.description)}$2`
+        );
+    }
+
+    const domainToken = getMetaDomainVerification();
+    if (domainToken) {
+      out = out.replace(
+        '</head>',
+        `    <meta name="facebook-domain-verification" content="${escapeHtmlAttr(domainToken)}" />\n  </head>`
+      );
+    }
+    return out;
+  }
+
   app.post('/api/outreach-webhook', async (req, res) => {
     if (!requireAdminAuth(req, res)) return;
     const rawWebhookUrl =
@@ -1130,7 +1260,7 @@ async function startServer() {
       next();
     });
 
-    app.use(express.static(distDir));
+    app.use(express.static(distDir, { index: false }));
     app.use((req, res) => {
       if (req.originalUrl.startsWith('/api/')) {
         res.status(404).json({ error: 'API_ROUTE_NOT_FOUND' });
@@ -1138,18 +1268,12 @@ async function startServer() {
       }
       res.setHeader('Cache-Control', 'no-cache');
       const indexFile = path.join(distDir, 'index.html');
-      const domainToken = getMetaDomainVerification();
-      if (domainToken && fs.existsSync(indexFile)) {
-        const html = fs
-          .readFileSync(indexFile, 'utf8')
-          .replace(
-            '</head>',
-            `    <meta name="facebook-domain-verification" content="${escapeHtmlAttr(domainToken)}" />\n  </head>`
-          );
+      if (fs.existsSync(indexFile)) {
+        const html = applyMetaTagsToHtml(fs.readFileSync(indexFile, 'utf8'), req);
         res.status(200).type('html').send(html);
         return;
       }
-      res.sendFile(indexFile);
+      res.sendStatus(404);
     });
   } else {
     const isHmrDisabled = process.env.DISABLE_HMR === 'true';
@@ -1183,6 +1307,7 @@ async function startServer() {
 
     const publicDir = path.resolve(process.cwd(), 'public');
     app.use(express.static(publicDir));
+    app.use('/src/assets/images', express.static(path.resolve(process.cwd(), 'src/assets/images')));
 
     app.get(['/manifest.json', '/manifest.webmanifest'], (_req, res) => {
       const manifestPath = path.resolve(publicDir, 'manifest.json');
@@ -1195,6 +1320,18 @@ async function startServer() {
       vite.middlewares(req, res, next);
     });
 
+    app.get('/', async (req, res, next) => {
+      try {
+        const indexPath = path.resolve(process.cwd(), 'index.html');
+        const template = fs.readFileSync(indexPath, 'utf-8');
+        const transformed = await vite.transformIndexHtml(req.originalUrl, template);
+        const html = applyMetaTagsToHtml(transformed, req);
+        res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
+      } catch (err) {
+        next(err);
+      }
+    });
+
     app.use(vite.middlewares);
 
     app.use(async (req, res, next) => {
@@ -1205,7 +1342,8 @@ async function startServer() {
       try {
         const indexPath = path.resolve(process.cwd(), 'index.html');
         const template = fs.readFileSync(indexPath, 'utf-8');
-        const html = await vite.transformIndexHtml(req.originalUrl, template);
+        const transformed = await vite.transformIndexHtml(req.originalUrl, template);
+        const html = applyMetaTagsToHtml(transformed, req);
         res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
       } catch (err) {
         next(err);
