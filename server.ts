@@ -908,10 +908,22 @@ async function startServer() {
     readEnvSmart('WHATSAPP_VERIFY_TOKEN', 'VERIFY_TOKEN', 'META_VERIFY_TOKEN', 'WEBHOOK_VERIFY_TOKEN', 'WA_VERIFY_TOKEN');
   const getWhatsAppAppSecret = () =>
     readEnvSmart('WHATSAPP_APP_SECRET', 'APP_SECRET', 'META_APP_SECRET', 'FB_APP_SECRET', 'WA_APP_SECRET');
-  const getWhatsAppTemplateName = () =>
+  const getRawWhatsAppTemplateName = () =>
     readEnvSmart('WHATSAPP_TEMPLATE_NAME', 'TEMPLATE_NAME', 'WA_TEMPLATE_NAME');
-  const getWhatsAppTemplateLang = () =>
-    readEnvSmart('WHATSAPP_TEMPLATE_LANG', 'TEMPLATE_LANG', 'WA_TEMPLATE_LANG') || 'ar';
+  const getWhatsAppTemplateName = () => {
+    const raw = getRawWhatsAppTemplateName();
+    return /^[a-z0-9_]{2,64}$/.test(raw) && !/^\d+$/.test(raw) ? raw : '';
+  };
+  const getRawWhatsAppTemplateLang = () =>
+    readEnvSmart('WHATSAPP_TEMPLATE_LANG', 'TEMPLATE_LANG', 'WA_TEMPLATE_LANG');
+  const getWhatsAppTemplateLang = () => {
+    const raw = getRawWhatsAppTemplateLang();
+    if (!/^[a-z]{2}(?:_[a-z]{2})?$/i.test(raw)) return 'ar';
+    const [langPart, countryPart] = raw.split('_');
+    return countryPart
+      ? `${langPart.toLowerCase()}_${countryPart.toUpperCase()}`
+      : langPart.toLowerCase();
+  };
   const getMetaDomainVerification = () =>
     readEnvSmart('META_DOMAIN_VERIFICATION', 'FACEBOOK_DOMAIN_VERIFICATION', 'FB_DOMAIN_VERIFICATION');
 
@@ -985,33 +997,41 @@ async function startServer() {
 
   app.get('/api/whatsapp/status', async (req, res) => {
     const token = getWhatsAppToken();
-    const phoneId = getWhatsAppPhoneNumberId();
+    const phoneId = getWhatsAppPhoneNumberId().replace(/\D/g, '');
     const tokenConfigured = Boolean(token);
     const tokenFormatValid = /^EAA[A-Za-z0-9_-]{30,}$/.test(token);
     const phoneIdConfigured = Boolean(phoneId);
+    const phoneIdFormatValid = /^\d{13,20}$/.test(phoneId);
     const configured = tokenConfigured && phoneIdConfigured;
     const verifyTokenConfigured = Boolean(getWhatsAppVerifyToken());
     const appSecretConfigured = Boolean(getWhatsAppAppSecret());
+    const rawTemplateName = getRawWhatsAppTemplateName();
+    const rawTemplateLang = getRawWhatsAppTemplateLang();
     const templateName = getWhatsAppTemplateName();
+    const templateLang = getWhatsAppTemplateLang();
+    const templateMisconfigured = Boolean(
+      (rawTemplateName && !templateName) ||
+        (rawTemplateLang && !/^[a-z]{2}(?:_[a-z]{2})?$/i.test(rawTemplateLang))
+    );
     const domainVerificationConfigured = Boolean(getMetaDomainVerification());
 
     let tokenLiveValid: boolean | undefined;
     let tokenLiveError: string | undefined;
     let businessPhoneDisplay: string | undefined;
 
-    if (req.query.verify === '1' && token && phoneId) {
+    if (req.query.verify === '1' && token) {
       if (!tokenFormatValid) {
         tokenLiveValid = false;
         tokenLiveError = 'INVALID_TOKEN_FORMAT';
       } else {
         try {
-          const checkRes = await fetch(
-            `https://graph.facebook.com/v21.0/${encodeURIComponent(phoneId)}?fields=display_phone_number,verified_name`,
-            {
-              headers: { Authorization: `Bearer ${token}` },
-              signal: AbortSignal.timeout(6000),
-            }
-          );
+          const checkUrl = phoneIdFormatValid
+            ? `https://graph.facebook.com/v21.0/${encodeURIComponent(phoneId)}?fields=display_phone_number,verified_name`
+            : 'https://graph.facebook.com/v21.0/me?fields=id,name';
+          const checkRes = await fetch(checkUrl, {
+            headers: { Authorization: `Bearer ${token}` },
+            signal: AbortSignal.timeout(6000),
+          });
           const checkData = (await checkRes.json().catch(() => ({}))) as {
             display_phone_number?: string;
             error?: { message?: string };
@@ -1019,6 +1039,9 @@ async function startServer() {
           if (checkRes.ok) {
             tokenLiveValid = true;
             businessPhoneDisplay = checkData.display_phone_number;
+            if (!phoneIdFormatValid) {
+              tokenLiveError = phoneId ? 'INVALID_PHONE_NUMBER_ID' : 'MISSING_PHONE_NUMBER_ID';
+            }
           } else {
             tokenLiveValid = false;
             tokenLiveError = checkData.error?.message || `META_HTTP_${checkRes.status}`;
@@ -1038,15 +1061,19 @@ async function startServer() {
       tokenLiveError,
       businessPhoneDisplay,
       phoneIdConfigured,
+      phoneIdFormatValid,
       verifyTokenConfigured,
       appSecretConfigured,
       templateConfigured: Boolean(templateName),
+      templateMisconfigured,
       domainVerificationConfigured,
-      autoReplyReady: Boolean(configured && aiClient),
+      autoReplyReady: Boolean(
+        configured && tokenFormatValid && phoneIdFormatValid && tokenLiveValid !== false && aiClient
+      ),
       optOutCount: whatsappOptOuts.size,
       inboxCount: whatsappInbox.length,
       templateName,
-      templateLang: getWhatsAppTemplateLang(),
+      templateLang,
     });
   });
 
@@ -1086,14 +1113,17 @@ async function startServer() {
         ? req.body.message.trim().slice(0, 500)
         : `عسلامة! اختبار ربط WhatsApp Cloud API لمنصة قطعة تونس (Qit'a TN) — الربط يعمل بنجاح!\n🔗 ${defaultShort}`;
 
+    const reqTemplateName =
+      typeof req.body?.templateName === 'string' ? req.body.templateName.trim() : '';
     const templateName =
-      typeof req.body?.templateName === 'string' && req.body.templateName.trim()
-        ? req.body.templateName.trim()
+      /^[a-z0-9_]{2,64}$/.test(reqTemplateName) && !/^\d+$/.test(reqTemplateName)
+        ? reqTemplateName
         : '';
-    const templateLang =
-      typeof req.body?.templateLang === 'string' && req.body.templateLang.trim()
-        ? req.body.templateLang.trim()
-        : getWhatsAppTemplateLang();
+    const reqTemplateLang =
+      typeof req.body?.templateLang === 'string' ? req.body.templateLang.trim() : '';
+    const templateLang = /^[a-z]{2}(?:_[a-z]{2})?$/i.test(reqTemplateLang)
+      ? reqTemplateLang
+      : getWhatsAppTemplateLang();
 
     try {
       const sent = await sendMetaWhatsAppMessage({
@@ -1134,14 +1164,17 @@ async function startServer() {
     }
 
     const useTemplate = Boolean(req.body?.useTemplate);
+    const reqSendTemplateName =
+      typeof req.body?.templateName === 'string' ? req.body.templateName.trim() : '';
     const rawTemplateName =
-      typeof req.body?.templateName === 'string'
-        ? req.body.templateName.trim()
+      /^[a-z0-9_]{2,64}$/.test(reqSendTemplateName) && !/^\d+$/.test(reqSendTemplateName)
+        ? reqSendTemplateName
         : getWhatsAppTemplateName();
-    const templateLang =
-      typeof req.body?.templateLang === 'string' && req.body.templateLang.trim()
-        ? req.body.templateLang.trim()
-        : getWhatsAppTemplateLang();
+    const reqSendTemplateLang =
+      typeof req.body?.templateLang === 'string' ? req.body.templateLang.trim() : '';
+    const templateLang = /^[a-z]{2}(?:_[A-Z]{2})?$/i.test(reqSendTemplateLang)
+      ? reqSendTemplateLang
+      : getWhatsAppTemplateLang();
 
     const results: Array<{ phone: string; ok: boolean; id?: string; error?: string }> = [];
 

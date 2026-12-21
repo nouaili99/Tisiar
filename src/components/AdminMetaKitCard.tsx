@@ -32,9 +32,11 @@ interface WaStatusInfo {
   tokenLiveError?: string;
   businessPhoneDisplay?: string;
   phoneIdConfigured?: boolean;
+  phoneIdFormatValid?: boolean;
   verifyTokenConfigured?: boolean;
   appSecretConfigured?: boolean;
   templateConfigured?: boolean;
+  templateMisconfigured?: boolean;
   domainVerificationConfigured?: boolean;
   autoReplyReady?: boolean;
   optOutCount?: number;
@@ -272,6 +274,17 @@ Répondez STOP pour vous désinscrire.`;
               ? 'مفتاح Meta يعمل! لكن قبل موافقة Meta على القالب: أضف الرقم في قائمة أرقام الاختبار داخل Meta أو أرسل منه رسالة «السلام عليكم» لرقم العمل أولاً ثم أعد المحاولة.'
               : 'Votre clé Meta fonctionne ! Ajoutez ce numéro en testeur Meta ou envoyez d’abord un message vers le numéro WhatsApp Business.',
         });
+      } else if (
+        typeof data.error === 'string' &&
+        /does not exist|unsupported post request/i.test(data.error)
+      ) {
+        setTestFeedback({
+          ok: false,
+          text:
+            lang === 'ar'
+              ? 'القيمة الموضوعة في WHATSAPP_PHONE_NUMBER_ID هي رقم هاتف وليست معرّف Meta! انسخ الرقم الطويل (حوالي 15 رقماً) تحت «Identifiant du numéro de téléphone / Phone number ID» في صفحة WhatsApp ← API Setup وضعه في Settings → Secrets ثم اضغط Publish.'
+              : 'WHATSAPP_PHONE_NUMBER_ID contient un numéro de téléphone au lieu du Phone Number ID Meta (~15 chiffres dans API Setup). Corrigez-le dans Settings → Secrets puis republiez.',
+        });
       } else {
         setTestFeedback({
           ok: false,
@@ -380,6 +393,10 @@ Répondez STOP pour vous désinscrire.`;
       waStatus?.tokenLiveValid !== false
   );
 
+  const phoneIdIsActuallyValid = Boolean(
+    waStatus?.phoneIdConfigured && waStatus?.phoneIdFormatValid !== false
+  );
+
   const secretChecklist = [
     {
       name: 'WHATSAPP_TOKEN',
@@ -401,9 +418,15 @@ Répondez STOP pour vous désinscrire.`;
     {
       name: 'WHATSAPP_PHONE_NUMBER_ID',
       required: true,
-      ready: Boolean(waStatus?.phoneIdConfigured),
-      descAr: 'معرّف رقم واتساب للأعمال داخل لوحة Meta',
-      descFr: 'ID du numéro WhatsApp Business',
+      ready: phoneIdIsActuallyValid,
+      descAr:
+        waStatus?.phoneIdConfigured && !phoneIdIsActuallyValid
+          ? 'خطأ: أُلصق رقم هاتف (+216) بدل Phone Number ID الطويل (15 رقماً من Meta API Setup)'
+          : 'معرّف رقم واتساب للأعمال داخل لوحة Meta (15 رقماً تحت API Setup)',
+      descFr:
+        waStatus?.phoneIdConfigured && !phoneIdIsActuallyValid
+          ? 'Erreur : numéro saisi au lieu du Phone Number ID Meta (~15 chiffres)'
+          : 'ID du numéro WhatsApp Business (~15 chiffres)',
     },
     {
       name: 'WHATSAPP_VERIFY_TOKEN',
@@ -423,8 +446,12 @@ Répondez STOP pour vous désinscrire.`;
       name: 'WHATSAPP_TEMPLATE_NAME',
       required: false,
       ready: Boolean(waStatus?.templateConfigured),
-      descAr: 'اسم قالب الرسالة بعد موافقة Meta (للمراسلة الأولى)',
-      descFr: 'Nom du modèle Meta approuvé (optionnel)',
+      descAr: waStatus?.templateMisconfigured
+        ? 'تنبيه: وُضعت قيمة غير صالحة في خانات القالب (معرّف أو رمز) — امسح WHATSAPP_TEMPLATE_NAME و WHATSAPP_TEMPLATE_LANG حالياً'
+        : 'اسم قالب الرسالة بعد موافقة Meta (للمراسلة الأولى)',
+      descFr: waStatus?.templateMisconfigured
+        ? 'Alerte : valeur invalide détectée — videz WHATSAPP_TEMPLATE_NAME et WHATSAPP_TEMPLATE_LANG'
+        : 'Nom du modèle Meta approuvé (optionnel)',
     },
     {
       name: 'META_DOMAIN_VERIFICATION',
@@ -493,21 +520,27 @@ Répondez STOP pour vous désinscrire.`;
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           {[
             {
-              ok: Boolean(waStatus.configured && tokenIsActuallyValid),
+              ok: Boolean(
+                waStatus.configured && tokenIsActuallyValid && phoneIdIsActuallyValid
+              ),
               labelAr: 'إرسال Meta WhatsApp',
               labelFr: 'Envoi Meta WhatsApp',
               subAr:
-                waStatus.configured && tokenIsActuallyValid
+                waStatus.configured && tokenIsActuallyValid && phoneIdIsActuallyValid
                   ? 'متصل وجاهز'
-                  : waStatus.tokenConfigured && !tokenIsActuallyValid
-                    ? 'استبدل WHATSAPP_TOKEN برمز EAA...'
-                    : 'ينتظر المفاتيح',
+                  : waStatus.phoneIdConfigured && !phoneIdIsActuallyValid
+                    ? 'صحّح WHATSAPP_PHONE_NUMBER_ID'
+                    : waStatus.tokenConfigured && !tokenIsActuallyValid
+                      ? 'استبدل WHATSAPP_TOKEN برمز EAA...'
+                      : 'ينتظر المفاتيح',
               subFr:
-                waStatus.configured && tokenIsActuallyValid
+                waStatus.configured && tokenIsActuallyValid && phoneIdIsActuallyValid
                   ? 'Prêt'
-                  : waStatus.tokenConfigured && !tokenIsActuallyValid
-                    ? 'Jeton EAA invalide'
-                    : 'En attente',
+                  : waStatus.phoneIdConfigured && !phoneIdIsActuallyValid
+                    ? 'Phone Number ID invalide'
+                    : waStatus.tokenConfigured && !tokenIsActuallyValid
+                      ? 'Jeton EAA invalide'
+                      : 'En attente',
             },
             {
               ok: Boolean(waStatus.verifyTokenConfigured && waStatus.appSecretConfigured),
