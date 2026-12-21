@@ -326,8 +326,8 @@ export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> =
                   <MessageCircle className="w-3.5 h-3.5 text-[#16A34A] dark:text-[#4ADE80]" />
                   <span>
                     {lang === 'ar'
-                      ? 'رقم واتساب الرسمي (216XXXXXXXX)'
-                      : 'Numéro WhatsApp officiel (216XXXXXXXX)'}
+                      ? 'رقم واتساب للأتمتة فقط (اختياري — تواصل المالك عبر تليغرام)'
+                      : 'Numéro WhatsApp automatisation (optionnel)'}
                   </span>
                 </label>
                 {previewWa ? (
@@ -378,7 +378,11 @@ export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> =
               <div className="flex items-center justify-between gap-2">
                 <label className="text-xs font-semibold text-[#334155] dark:text-[#E2E8F0] flex items-center gap-1.5">
                   <Send className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#38BDF8]" />
-                  <span>{lang === 'ar' ? 'معرّف تليغرام' : 'Identifiant Telegram'}</span>
+                  <span>
+                    {lang === 'ar'
+                      ? 'معرّف تليغرام الرسمي للتواصل مع المالك'
+                      : 'Telegram principal Admin'}
+                  </span>
                 </label>
                 <a
                   href={previewTg}
@@ -554,8 +558,8 @@ export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> =
       <div className="fluent-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <p className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3]">
           {lang === 'ar'
-            ? 'عند الضغط على حفظ الإعدادات تتحدث فورًا جميع أزرار واتساب وتليغرام، نوافذ D17 والوساطة، وإشعارات ntfy.'
-            : 'La sauvegarde met à jour instantanément WhatsApp, Telegram, D17, Escrow et les alertes ntfy partout.'}
+            ? 'عند الضغط على حفظ الإعدادات تتحدث فورًا جميع روابط تليغرام، وإشعارات ntfy العاجلة، وإعدادات الدفع والوساطة.'
+            : 'La sauvegarde met à jour instantanément Telegram, les alertes urgentes ntfy, D17 et Escrow partout.'}
         </p>
         <button
           type="submit"

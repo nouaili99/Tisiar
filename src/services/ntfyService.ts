@@ -94,17 +94,18 @@ export async function notifyAdminD17Payment(
     // Fall through to direct ntfy.sh POST
   }
 
-  // Attempt 2: Direct POST to ${NTFY_SERVER_URL}/${NTFY_TOPIC} with requested headers
+  // Attempt 2: Direct JSON POST to ${serverUrl}/ (uses user's own IP if cloud server IP hits 429 quota)
   try {
-    const directRes = await fetch(`${serverUrl}/${encodeURIComponent(topic)}`, {
+    const directRes = await fetch(`${serverUrl}/`, {
       method: 'POST',
-      headers: {
-        Title: title,
-        Priority: 'high',
-        Tags: 'money_with_wings,car',
-        'Content-Type': 'text/plain; charset=utf-8',
-      },
-      body,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        topic,
+        title,
+        message: body,
+        priority: 4,
+        tags: ['money_with_wings', 'car'],
+      }),
     });
     if (directRes.ok) {
       return { ok: true, via: 'direct' };

@@ -1319,8 +1319,7 @@ export async function askOutreachAiAssistant(params: {
       ? 'IMPORTANT POLICY: The platform is currently in a 2-month 100% FREE launch phase. Do NOT ask users for money, do NOT mention subscriptions, D17 fees, or Escrow commissions right now. Focus only on free registration, real spare-part requests, and direct WhatsApp/phone contact.'
       : `Escrow safe fee percent: ${live.escrow_fee_percent}%`,
     `Official Short Platform Link (always include in greetings/invitations): ${shortPlatformUrl}`,
-    `Official Telegram: ${liveHandle} (${liveTgUrl})`,
-    live.whatsapp_number ? `Official WhatsApp: +${live.whatsapp_number.replace(/\D/g, '')}` : '',
+    `Official Admin Telegram (all admin support & urgent contact): ${liveHandle} (${liveTgUrl})`,
   ]
     .filter(Boolean)
     .join('\n');

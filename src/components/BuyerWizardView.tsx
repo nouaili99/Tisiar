@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   ImagePlus,
   MapPin,
-  MessageCircle,
   Search,
   Send,
   ShieldCheck,
@@ -19,7 +18,7 @@ import {
   User,
   Wrench,
 } from 'lucide-react';
-import { getTelegramUrl, getWhatsAppUrl, useAppSettings } from '../context/SettingsContext';
+import { getTelegramUrl, useAppSettings } from '../context/SettingsContext';
 import {
   BRAND_SAMPLE_VINS,
   CAR_BRANDS,
@@ -472,34 +471,19 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
                     `رقم الشاسيه (VIN): ${submittedRequest.vin || 'غير محدد'}`,
                   ].join('\n');
                   return (
-                    <>
-                      <a
-                        href={getWhatsAppUrl(liveSettings.whatsapp_number, summary)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="h-11 px-5 max-w-full justify-center text-sm font-bold inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#22C55E] to-[#15803D] hover:from-[#16A34A] hover:to-[#166534] text-white border border-white/25 shadow-md shadow-[#16A34A]/25 transition-all"
-                      >
-                        <MessageCircle className="w-4 h-4 shrink-0" />
-                        <span className="truncate">
-                          {lang === 'ar'
-                            ? 'أرسل الطلب عبر واتساب'
-                            : 'Envoyer via WhatsApp'}
-                        </span>
-                      </a>
-                      <a
-                        href={getTelegramUrl(liveSettings.telegram_handle, summary)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn-crystal-active h-11 px-5 max-w-full justify-center text-sm inline-flex items-center gap-2 rounded-xl"
-                      >
-                        <Send className="w-4 h-4 shrink-0" />
-                        <span className="truncate">
-                          {lang === 'ar'
-                            ? `أرسل أيضاً عبر تليغرام ${liveSettings.telegram_handle}`
-                            : `Aussi sur Telegram ${liveSettings.telegram_handle}`}
-                        </span>
-                      </a>
-                    </>
+                    <a
+                      href={getTelegramUrl(liveSettings.telegram_handle, summary)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-crystal-active h-11 px-5 max-w-full justify-center text-sm inline-flex items-center gap-2 rounded-xl"
+                    >
+                      <Send className="w-4 h-4 shrink-0" />
+                      <span className="truncate">
+                        {lang === 'ar'
+                          ? `أرسل الطلب للإدارة على تليغرام ${liveSettings.telegram_handle}`
+                          : `Contacter l'admin sur Telegram ${liveSettings.telegram_handle}`}
+                      </span>
+                    </a>
                   );
                 })()}
               </div>

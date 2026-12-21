@@ -26,6 +26,7 @@ import {
   Plus,
   Search,
   Settings,
+  Share2,
   ShieldAlert,
   ShieldCheck,
   ShieldOff,
@@ -70,6 +71,7 @@ import { AdminEscrowTab, AdminSubscriptionsTab } from './AdminFinancialTabs';
 import { AdminOutreachTab } from './AdminOutreachTab';
 import { AdminPlatformSettingsTab } from './AdminPlatformSettingsTab';
 import { AdminAutoPromoTab } from './AdminAutoPromoTab';
+import { AdminFacebookGroupsTab } from './AdminFacebookGroupsTab';
 import {
   AdminLaunchPlaybookModal,
   TOTAL_PLAYBOOK_STEPS,
@@ -172,6 +174,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
     | 'billing_d17'
     | 'escrow_sales'
     | 'outreach_ai'
+    | 'fb_groups'
     | 'platform_settings'
     | 'kpis'
     | 'campaigns'
@@ -207,11 +210,17 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
   const [outreachNewCount, setOutreachNewCount] = useState<number>(
     () => getOutreachSnapshot().prospects.filter((p) => p.status === 'new').length
   );
+  const [fbGroupsCount, setFbGroupsCount] = useState<number>(
+    () => getOutreachSnapshot().prospects.filter((p) => p.category === 'facebook_group').length
+  );
   useEffect(
     () =>
-      subscribeOutreach((snap) =>
-        setOutreachNewCount(snap.prospects.filter((p) => p.status === 'new').length)
-      ),
+      subscribeOutreach((snap) => {
+        setOutreachNewCount(snap.prospects.filter((p) => p.status === 'new').length);
+        setFbGroupsCount(
+          snap.prospects.filter((p) => p.category === 'facebook_group').length
+        );
+      }),
     []
   );
   const [queuedPromoCount, setQueuedPromoCount] = useState<number>(
@@ -673,6 +682,12 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
               label: lang === 'ar' ? 'الاستقطاب الآلي' : 'Outreach',
               icon: Bot,
               count: outreachNewCount > 0 ? outreachNewCount : null,
+            },
+            {
+              id: 'fb_groups',
+              label: lang === 'ar' ? 'مجموعات فيسبوك والإحصائيات' : 'Groupes FB & Stats',
+              icon: Share2,
+              count: fbGroupsCount > 0 ? fbGroupsCount : null,
             },
             {
               id: 'platform_settings',
@@ -2130,6 +2145,21 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
           merchants={merchants}
           mechanics={mechanics}
           requests={requests}
+          isFirebaseAdmin={isFirebaseAdmin}
+          adminToken={adminToken}
+          onConnectGoogleAdmin={onConnectGoogleAdmin}
+        />
+      )}
+
+      {/* Tab D: Facebook Groups Library & Live AI Acquisition Stats */}
+      {(adminTab === 'all' || adminTab === 'fb_groups') && (
+        <AdminFacebookGroupsTab
+          lang={lang}
+          merchants={merchants}
+          mechanics={mechanics}
+          requests={requests}
+          quotes={quotes}
+          adCampaigns={adCampaigns}
           isFirebaseAdmin={isFirebaseAdmin}
           adminToken={adminToken}
           onConnectGoogleAdmin={onConnectGoogleAdmin}

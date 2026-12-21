@@ -19,7 +19,6 @@ import {
   getFacebookPageUrl,
   getMessengerUrl,
   getTelegramUrl,
-  getWhatsAppUrl,
   useAppSettings,
 } from './context/SettingsContext';
 import { translations } from './i18n/translations';
@@ -907,15 +906,6 @@ export function App() {
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-            <a
-              href={getWhatsAppUrl(liveSettings.whatsapp_number)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-bold text-[#16A34A] dark:text-[#4ADE80] hover:underline transition-colors whitespace-nowrap"
-            >
-              WhatsApp
-            </a>
-            <span aria-hidden="true" className="text-[#CBD5E1] dark:text-white/20">·</span>
             <a
               href={getTelegramUrl(liveSettings.telegram_handle)}
               target="_blank"

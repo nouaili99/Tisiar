@@ -157,7 +157,8 @@ export async function publishNtfyNotification(
   });
 
   // 2. Dispatch to server-side notification proxy endpoint (/api/notify)
-  // This bypasses browser cross-site blocks on ntfy.sh and handles UTF-8 safely
+  // If the shared server IP hits ntfy.sh's daily quota (429), fall back to a direct browser JSON POST.
+  let proxyError: string | undefined;
   try {
     const res = await fetch('/api/notify', {
       method: 'POST',
@@ -175,21 +176,44 @@ export async function publishNtfyNotification(
       }),
     });
 
-    if (!res.ok) {
-      const errJson = (await res.json().catch(() => null)) as { error?: string } | null;
-      const rawError = errJson?.error || `HTTP ${res.status}`;
-      return {
-        ok: false,
-        error: rawError,
-        inAppDelivered: true,
-      };
+    if (res.ok) {
+      return { ok: true, inAppDelivered: true };
     }
+    const errJson = (await res.json().catch(() => null)) as { error?: string } | null;
+    proxyError = errJson?.error || `HTTP ${res.status}`;
+  } catch (err) {
+    proxyError = err instanceof Error ? err.message : String(err);
+  }
 
-    return { ok: true, inAppDelivered: true };
+  // 3. Direct browser fallback (uses user's own IP & safe UTF-8 JSON body for Arabic titles)
+  try {
+    const directPayload: Record<string, unknown> = {
+      topic: safeTopic,
+      title: payload.title.trim().slice(0, 140),
+      message: payload.message.trim().slice(0, 1500),
+      priority: payload.priority ?? 3,
+      tags: payload.tags && payload.tags.length > 0 ? payload.tags : ['wrench', 'car'],
+    };
+    if (payload.clickUrl) {
+      directPayload.click = payload.clickUrl;
+    }
+    const directRes = await fetch(`${safeServer}/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(directPayload),
+    });
+    if (directRes.ok) {
+      return { ok: true, inAppDelivered: true };
+    }
+    return {
+      ok: false,
+      error: proxyError || `HTTP ${directRes.status}`,
+      inAppDelivered: true,
+    };
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : String(err),
+      error: proxyError || (err instanceof Error ? err.message : String(err)),
       inAppDelivered: true,
     };
   }

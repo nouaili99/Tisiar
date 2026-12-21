@@ -299,9 +299,6 @@ export function generateTargetedPromoDraft(params: {
 
   const tgHandle = params.settings.telegram_handle || '@Katounsi';
   const tgUrl = getTelegramUrl(tgHandle);
-  const waDirect = params.settings.whatsapp_number
-    ? getWhatsAppUrl(params.settings.whatsapp_number)
-    : tgUrl;
   const feePct = params.settings.escrow_fee_percent ?? 5;
   const isFreeLaunch = params.settings.free_launch_mode !== false;
 
@@ -418,7 +415,7 @@ export function generateTargetedPromoDraft(params: {
     }
   }
 
-  const telegramTextAr = `${titleAr}\n\n${facebookTextAr}\n\n📲 واتساب الإدارة: ${waDirect}`;
+  const telegramTextAr = `${titleAr}\n\n${facebookTextAr}\n\n📲 تليغرام الإدارة: ${tgUrl} (${tgHandle})`;
 
   return {
     id: makeId('promo'),

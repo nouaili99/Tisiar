@@ -210,8 +210,7 @@ export const QrInviteCardModal: React.FC<QrInviteCardModalProps> = ({ open, onCl
         ctx.fillStyle = '#334155';
         ctx.font = '600 26px "Segoe UI", system-ui, sans-serif';
         const tg = settings.telegram_handle || '@Katounsi';
-        const waDigits = (settings.whatsapp_number || '').replace(/\D/g, '');
-        const contactLine = waDigits ? `Telegram: ${tg}  ·  WhatsApp: +${waDigits}` : `Telegram: ${tg}`;
+        const contactLine = `Telegram: ${tg}`;
         ctx.fillText(contactLine, W / 2, cardY + cardH - 54);
       } catch (err) {
         if (!cancelled) {
@@ -224,7 +223,7 @@ export const QrInviteCardModal: React.FC<QrInviteCardModalProps> = ({ open, onCl
     return () => {
       cancelled = true;
     };
-  }, [open, targetUrl, cardHeadline, cardSubtitle, settings.telegram_handle, settings.whatsapp_number]);
+  }, [open, targetUrl, cardHeadline, cardSubtitle, settings.telegram_handle]);
 
   if (!open) return null;
 

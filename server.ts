@@ -41,6 +41,30 @@ interface WhatsAppInboxEntry {
 }
 const whatsappOptOuts = new Set<string>();
 const whatsappInbox: WhatsAppInboxEntry[] = [];
+const aiAcquisitionMetrics = {
+  aiDraftsGenerated: 0,
+  waAutoRepliesSent: 0,
+  waOutboundSent: 0,
+};
+const urgentAlertCooldowns = new Map<string, number>();
+interface PlatformDigestSnapshot {
+  requestsTotal: number;
+  openRequests: number;
+  openNoQuotes: number;
+  merchantsTotal: number;
+  verifiedMerchants: number;
+  pendingMerchants: number;
+  mechanicsTotal: number;
+  pendingMechanics: number;
+  quotesTotal: number;
+  fbGroupsCount: number;
+  fbGroupsPosted: number;
+  outreachTotal: number;
+  outreachRegistered: number;
+  gapGovernorates: string[];
+  updatedAt: string;
+}
+let latestPlatformDigestSnapshot: PlatformDigestSnapshot | null = null;
 const STOP_KEYWORD_REGEX = /^\s*(stop|unsubscribe|الغاء|إلغاء|ايقاف|إيقاف|توقف)\s*$/i;
 
 function hashPin(pin: string, saltHex: string): string {
@@ -636,6 +660,7 @@ async function startServer() {
         return;
       }
       const reply = /https?:\/\//i.test(replyRaw) ? replyRaw : `${replyRaw}\n🔗 ${defaultShort}`;
+      aiAcquisitionMetrics.aiDraftsGenerated += 1;
       res.json({ ok: true, reply, model: 'gemini-helium' });
     } catch (err) {
       res.json({
@@ -1045,6 +1070,12 @@ async function startServer() {
           } else {
             tokenLiveValid = false;
             tokenLiveError = checkData.error?.message || `META_HTTP_${checkRes.status}`;
+            void pushUrgentOwnerAlert(
+              'meta_token_invalid',
+              'تنبيه عاجل: صلاحية رمز WhatsApp',
+              `فشل فحص Meta Graph API: ${tokenLiveError}. افتح لوحة الإدارة لتحديث الرمز إذا كنت تستخدم الإرسال التلقائي.`,
+              { priority: 5, tags: ['rotating_light', 'warning'], cooldownMs: 30 * 60 * 1000 }
+            );
           }
         } catch (err) {
           tokenLiveValid = false;
@@ -1070,10 +1101,19 @@ async function startServer() {
       autoReplyReady: Boolean(
         configured && tokenFormatValid && phoneIdFormatValid && tokenLiveValid !== false && aiClient
       ),
+      aiAvailable: Boolean(aiClient),
+      aiMetrics: {
+        ...aiAcquisitionMetrics,
+        shortLinksCount: shortLinks.size,
+      },
       optOutCount: whatsappOptOuts.size,
       inboxCount: whatsappInbox.length,
       templateName,
       templateLang,
+      telegramHandle: '@Katounsi',
+      telegramBotConfigured: Boolean(getTelegramBotToken() && getTelegramChatId()),
+      defaultNtfyTopic: getDefaultNtfyTopic(),
+      defaultNtfyServerUrl: getDefaultNtfyServerUrl(),
     });
   });
 
@@ -1133,6 +1173,7 @@ async function startServer() {
         templateLang,
         templateParams: templateName ? ['المالك', 'تونس', 'كل الماركات'] : undefined,
       });
+      aiAcquisitionMetrics.waOutboundSent += 1;
       res.json({ ok: true, to, messageId: sent.messageId });
     } catch (err) {
       res.status(502).json({
@@ -1207,6 +1248,7 @@ async function startServer() {
               ]
             : undefined,
         });
+        aiAcquisitionMetrics.waOutboundSent += 1;
         results.push({ phone: to, ok: true, id: sent.messageId });
       } catch (err) {
         results.push({
@@ -1228,6 +1270,441 @@ async function startServer() {
       failedCount: results.length - sentCount,
       total: results.length,
       results,
+    });
+  });
+
+  const getTelegramBotToken = () => readEnvSmart('TELEGRAM_BOT_TOKEN', 'TG_BOT_TOKEN');
+  const getTelegramChatId = () =>
+    readEnvSmart('TELEGRAM_CHAT_ID', 'TELEGRAM_OWNER_CHAT_ID', 'TG_CHAT_ID');
+  const getDefaultNtfyServerUrl = () => {
+    const raw = readEnvSmart('NTFY_SERVER_URL') || 'https://ntfy.sh';
+    return raw.replace(/\/+$/, '');
+  };
+  const getDefaultNtfyTopic = () => {
+    const raw = readEnvSmart('NTFY_TOPIC', 'OWNER_NTFY_TOPIC') || 'qitatn_tunis_alerts_2026';
+    return /^[a-zA-Z0-9_-]{3,80}$/.test(raw) ? raw : 'qitatn_tunis_alerts_2026';
+  };
+
+  async function sendServerNtfyAlert(opts: {
+    title: string;
+    message: string;
+    priority?: 1 | 2 | 3 | 4 | 5;
+    tags?: string[];
+    topic?: string;
+    serverUrl?: string;
+    clickUrl?: string;
+  }): Promise<{ ok: boolean; topic: string; serverUrl: string; error?: string }> {
+    const rawTopic = (opts.topic || getDefaultNtfyTopic()).trim();
+    const safeTopic = /^[a-zA-Z0-9_-]{3,80}$/.test(rawTopic)
+      ? rawTopic
+      : getDefaultNtfyTopic();
+    const rawServer = (opts.serverUrl || getDefaultNtfyServerUrl()).trim().replace(/\/+$/, '');
+    let safeServer = getDefaultNtfyServerUrl();
+    try {
+      const parsed = new URL(rawServer);
+      if (parsed.protocol === 'https:') {
+        safeServer = parsed.toString().replace(/\/+$/, '');
+      }
+    } catch {
+      // Keep default server
+    }
+
+    const authToken = process.env.NTFY_TOKEN?.trim();
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (authToken) {
+      headers['Authorization'] = `Bearer ${authToken}`;
+    }
+
+    try {
+      const ntfyRes = await fetch(`${safeServer}/`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          topic: safeTopic,
+          title: opts.title.slice(0, 140),
+          message: opts.message.slice(0, 1500),
+          priority: opts.priority ?? 4,
+          tags: opts.tags && opts.tags.length > 0 ? opts.tags.slice(0, 6) : ['wrench', 'car'],
+          click: opts.clickUrl || PUBLIC_SHARE_ORIGIN,
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (ntfyRes.ok) {
+        return { ok: true, topic: safeTopic, serverUrl: safeServer };
+      }
+      const txt = await ntfyRes.text().catch(() => '');
+      return {
+        ok: false,
+        topic: safeTopic,
+        serverUrl: safeServer,
+        error: txt.slice(0, 200) || `HTTP_${ntfyRes.status}`,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        topic: safeTopic,
+        serverUrl: safeServer,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
+  async function sendTelegramBotMessage(
+    text: string
+  ): Promise<{ ok: boolean; configured: boolean; messageId?: number; error?: string }> {
+    const botToken = getTelegramBotToken();
+    const chatId = getTelegramChatId();
+    if (!botToken || !chatId) {
+      return { ok: false, configured: false, error: 'TELEGRAM_BOT_NOT_CONFIGURED' };
+    }
+    try {
+      const tgRes = await fetch(
+        `https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: chatId,
+            text: text.slice(0, 4000),
+            disable_web_page_preview: false,
+          }),
+          signal: AbortSignal.timeout(9000),
+        }
+      );
+      const data = (await tgRes.json().catch(() => ({}))) as {
+        ok?: boolean;
+        result?: { message_id?: number };
+        description?: string;
+      };
+      if (tgRes.ok && data.ok) {
+        return { ok: true, configured: true, messageId: data.result?.message_id };
+      }
+      return {
+        ok: false,
+        configured: true,
+        error: data.description || `TELEGRAM_HTTP_${tgRes.status}`,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        configured: true,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
+  async function pushUrgentOwnerAlert(
+    key: string,
+    title: string,
+    message: string,
+    options?: { priority?: 4 | 5; tags?: string[]; cooldownMs?: number; clickUrl?: string }
+  ): Promise<void> {
+    const cooldown = options?.cooldownMs ?? 5 * 60 * 1000;
+    if (cooldown > 0) {
+      const last = urgentAlertCooldowns.get(key) ?? 0;
+      if (Date.now() - last < cooldown) return;
+      urgentAlertCooldowns.set(key, Date.now());
+    }
+
+    const defaultTopic = getDefaultNtfyTopic();
+    const tasks: Array<Promise<unknown>> = [
+      sendServerNtfyAlert({
+        title,
+        message,
+        priority: options?.priority ?? 5,
+        tags: options?.tags ?? ['rotating_light', 'car'],
+        topic: defaultTopic,
+        clickUrl: options?.clickUrl || PUBLIC_SHARE_ORIGIN,
+      }),
+    ];
+    if (defaultTopic !== 'qita-tn-d17-alerts') {
+      tasks.push(
+        sendServerNtfyAlert({
+          title,
+          message,
+          priority: options?.priority ?? 5,
+          tags: options?.tags ?? ['rotating_light', 'car'],
+          topic: 'qita-tn-d17-alerts',
+          clickUrl: options?.clickUrl || PUBLIC_SHARE_ORIGIN,
+        })
+      );
+    }
+    if (getTelegramBotToken() && getTelegramChatId()) {
+      tasks.push(sendTelegramBotMessage(`🚨 ${title}\n\n${message}\n🔗 ${PUBLIC_SHARE_ORIGIN}`));
+    }
+    await Promise.allSettled(tasks);
+  }
+
+  async function buildOwnerDiagnosticBriefing(
+    snapshotInput?: Partial<PlatformDigestSnapshot>
+  ): Promise<{
+    text: string;
+    ntfySummary: string;
+    hasUrgentIssues: boolean;
+    urgentCount: number;
+    source: 'gemini' | 'structured';
+  }> {
+    const snap: PlatformDigestSnapshot = {
+      requestsTotal: Number(snapshotInput?.requestsTotal ?? latestPlatformDigestSnapshot?.requestsTotal ?? 0),
+      openRequests: Number(snapshotInput?.openRequests ?? latestPlatformDigestSnapshot?.openRequests ?? 0),
+      openNoQuotes: Number(snapshotInput?.openNoQuotes ?? latestPlatformDigestSnapshot?.openNoQuotes ?? 0),
+      merchantsTotal: Number(snapshotInput?.merchantsTotal ?? latestPlatformDigestSnapshot?.merchantsTotal ?? 0),
+      verifiedMerchants: Number(snapshotInput?.verifiedMerchants ?? latestPlatformDigestSnapshot?.verifiedMerchants ?? 0),
+      pendingMerchants: Number(snapshotInput?.pendingMerchants ?? latestPlatformDigestSnapshot?.pendingMerchants ?? 0),
+      mechanicsTotal: Number(snapshotInput?.mechanicsTotal ?? latestPlatformDigestSnapshot?.mechanicsTotal ?? 0),
+      pendingMechanics: Number(snapshotInput?.pendingMechanics ?? latestPlatformDigestSnapshot?.pendingMechanics ?? 0),
+      quotesTotal: Number(snapshotInput?.quotesTotal ?? latestPlatformDigestSnapshot?.quotesTotal ?? 0),
+      fbGroupsCount: Number(snapshotInput?.fbGroupsCount ?? latestPlatformDigestSnapshot?.fbGroupsCount ?? 0),
+      fbGroupsPosted: Number(snapshotInput?.fbGroupsPosted ?? latestPlatformDigestSnapshot?.fbGroupsPosted ?? 0),
+      outreachTotal: Number(snapshotInput?.outreachTotal ?? latestPlatformDigestSnapshot?.outreachTotal ?? 0),
+      outreachRegistered: Number(snapshotInput?.outreachRegistered ?? latestPlatformDigestSnapshot?.outreachRegistered ?? 0),
+      gapGovernorates: Array.isArray(snapshotInput?.gapGovernorates)
+        ? snapshotInput!.gapGovernorates.map((g) => String(g).slice(0, 40)).slice(0, 6)
+        : latestPlatformDigestSnapshot?.gapGovernorates ?? [],
+      updatedAt: new Date().toISOString(),
+    };
+
+    const issues: string[] = [];
+    const suggestions: string[] = [];
+
+    if (snap.openNoQuotes > 0) {
+      issues.push(`توجد ${snap.openNoQuotes} طلبات قطع مفتوحة بدون أي عرض سعر من التجار حتى الآن.`);
+      suggestions.push('ادخل لتبويب القيادة والإشهار وروّج الطلبات بدون عروض أو راسل تجار نفس الولاية.');
+    }
+    if (snap.pendingMerchants > 0 || snap.pendingMechanics > 0) {
+      issues.push(`بانتظار المراجعة: ${snap.pendingMerchants} محل تجاري و ${snap.pendingMechanics} ورشة ميكانيك.`);
+      suggestions.push('راجع وفعّل الحسابات المنتظرة بسرعة لتظهر للزبائن.');
+    }
+    if (snap.gapGovernorates.length > 0) {
+      issues.push(`ولايات فيها طلبات دون تجار موثقين: ${snap.gapGovernorates.join('، ')}.`);
+      suggestions.push(`افتح مكتبة مجموعات فيسبوك وانشر في مجموعات: ${snap.gapGovernorates.slice(0, 3).join('، ')}.`);
+    }
+    if (snap.fbGroupsPosted === 0) {
+      suggestions.push('ابدأ بنشر منشور واحد بالذكاء الاصطناعي في 3 مجموعات فيسبوك تونسية مستهدفة اليوم.');
+    }
+
+    const urgentCount = issues.length;
+    const hasUrgentIssues =
+      snap.openNoQuotes > 0 ||
+      snap.pendingMerchants > 0 ||
+      snap.pendingMechanics > 0 ||
+      snap.gapGovernorates.length > 0;
+
+    if (issues.length === 0) {
+      issues.push('لا توجد مشاكل عاجلة الآن — الأنظمة الأساسية والذكاء الاصطناعي تعمل بشكل سليم.');
+    }
+    if (suggestions.length === 0) {
+      suggestions.push('واصل متابعة مجموعات فيسبوك وتحديث قائمة التجار الموثقين يومياً.');
+    }
+
+    const shortLink =
+      externalShortCache.get(`${PUBLIC_SHARE_ORIGIN}/`) || DEFAULT_PLATFORM_SHORT_URL;
+
+    const ntfySummary = [
+      `الطلبات: ${snap.requestsTotal} (${snap.openNoQuotes} بلا عروض) · التجار: ${snap.verifiedMerchants}/${snap.merchantsTotal}`,
+      hasUrgentIssues ? `⚠️ ${issues[0]}` : '✅ الوضع مستقر بدون حالات حرجة',
+      `💡 ${suggestions[0]}`,
+    ]
+      .join('\n')
+      .slice(0, 900);
+
+    const structuredFallback = [
+      `📊 تقرير قطعة تونس (Qit'a TN)`,
+      `• الطلبات: ${snap.requestsTotal} (${snap.openRequests} مفتوح · ${snap.openNoQuotes} بلا عروض)`,
+      `• التجار والورشات: ${snap.verifiedMerchants}/${snap.merchantsTotal} تاجر · ${snap.mechanicsTotal} ورشة`,
+      `• الاستقطاب: ${snap.outreachRegistered}/${snap.outreachTotal} مسجّل · مجموعات فيسبوك منشورة: ${snap.fbGroupsPosted}/${snap.fbGroupsCount}`,
+      `• الذكاء الاصطناعي: ${aiAcquisitionMetrics.aiDraftsGenerated} صياغة · ${whatsappInbox.length} رسالة واردة · ${aiAcquisitionMetrics.waAutoRepliesSent} رد آلي`,
+      ``,
+      `⚠️ المشاكل والتنبيهات العاجلة:`,
+      ...issues.map((i) => `- ${i}`),
+      ``,
+      `💡 الاقتراحات العملية الآن:`,
+      ...suggestions.map((s) => `- ${s}`),
+      ``,
+      `🔗 ${shortLink}`,
+    ].join('\n');
+
+    if (!aiClient) {
+      return {
+        text: structuredFallback,
+        ntfySummary,
+        hasUrgentIssues,
+        urgentCount,
+        source: 'structured',
+      };
+    }
+
+    try {
+      const prompt = `اكتب تقريراً تنفيذياً مختصراً وواضحاً بالعربية لمالك منصة "قطعة تونس (Qit'a TN)" ليصله على تليغرام وتنبيهات ntfy.
+البيانات الحقيقية الحالية (لا تخترع أي رقم خارجها):
+- إجمالي الطلبات: ${snap.requestsTotal} (المفتوحة: ${snap.openRequests}، المفتوحة بدون أي عرض سعر: ${snap.openNoQuotes})
+- التجار: ${snap.merchantsTotal} (الموثقون: ${snap.verifiedMerchants}، بانتظار التفعيل: ${snap.pendingMerchants})
+- الورشات: ${snap.mechanicsTotal} (بانتظار التفعيل: ${snap.pendingMechanics})
+- عروض الأسعار المقدمة: ${snap.quotesTotal}
+- ولايات فيها طلبات بلا تجار موثقين: ${snap.gapGovernorates.join('، ') || 'لا يوجد'}
+- سجل الاستقطاب: ${snap.outreachTotal} جهة (${snap.outreachRegistered} مسجّلة)
+- مجموعات فيسبوك: ${snap.fbGroupsCount} محفوظة (${snap.fbGroupsPosted} تم النشر فيها)
+- نشاط الذكاء الاصطناعي على الخادم: ${aiAcquisitionMetrics.aiDraftsGenerated} صياغة محتوى، ${whatsappInbox.length} رسالة واردة، ${aiAcquisitionMetrics.waAutoRepliesSent} رد آلي ذكي.
+
+نسّق التقرير بـ 3 أقسام مختصرة ومباشرة لقراءة الهاتف على تليغرام:
+1) 📊 ملخص الوضع بالأرقام
+2) ⚠️ أهم المشاكل أو الحالات العاجلة التي تنتظر تدخل المالك
+3) 💡 3 اقتراحات عملية فورية لزيادة الحرفاء والتجار اليوم
+واختم بالرابط: ${shortLink}`;
+
+      const interaction = await aiClient.interactions.create({
+        model: 'gemini-helium',
+        system_instruction:
+          'You are the Executive AI Operations Advisor for the owner of Qit\'a TN (قطعة تونس). Be honest, concise, practical, strictly grounded in the provided real metrics (never invent numbers), and write clean Arabic suitable for Telegram and mobile alerts.',
+        input: prompt,
+        store: false,
+      });
+      const aiText = interaction.output_text?.trim().slice(0, 2200);
+      if (aiText) {
+        aiAcquisitionMetrics.aiDraftsGenerated += 1;
+        return {
+          text: aiText,
+          ntfySummary,
+          hasUrgentIssues,
+          urgentCount,
+          source: 'gemini',
+        };
+      }
+    } catch {
+      // Fallback to deterministic report
+    }
+    return {
+      text: structuredFallback,
+      ntfySummary,
+      hasUrgentIssues,
+      urgentCount,
+      source: 'structured',
+    };
+  }
+
+  app.post('/api/owner/briefing', async (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+
+    if (req.body?.snapshot && typeof req.body.snapshot === 'object') {
+      const s = req.body.snapshot as Partial<PlatformDigestSnapshot>;
+      latestPlatformDigestSnapshot = {
+        requestsTotal: Number(s.requestsTotal ?? 0),
+        openRequests: Number(s.openRequests ?? 0),
+        openNoQuotes: Number(s.openNoQuotes ?? 0),
+        merchantsTotal: Number(s.merchantsTotal ?? 0),
+        verifiedMerchants: Number(s.verifiedMerchants ?? 0),
+        pendingMerchants: Number(s.pendingMerchants ?? 0),
+        mechanicsTotal: Number(s.mechanicsTotal ?? 0),
+        pendingMechanics: Number(s.pendingMechanics ?? 0),
+        quotesTotal: Number(s.quotesTotal ?? 0),
+        fbGroupsCount: Number(s.fbGroupsCount ?? 0),
+        fbGroupsPosted: Number(s.fbGroupsPosted ?? 0),
+        outreachTotal: Number(s.outreachTotal ?? 0),
+        outreachRegistered: Number(s.outreachRegistered ?? 0),
+        gapGovernorates: Array.isArray(s.gapGovernorates)
+          ? s.gapGovernorates.map((g) => String(g).slice(0, 40)).slice(0, 6)
+          : [],
+        updatedAt: new Date().toISOString(),
+      };
+    }
+
+    const channelRaw = typeof req.body?.channel === 'string' ? req.body.channel : 'preview';
+    const sendNtfy = channelRaw === 'ntfy' || channelRaw === 'both';
+    const sendTelegram = channelRaw === 'telegram' || channelRaw === 'both';
+
+    const report = await buildOwnerDiagnosticBriefing(req.body?.snapshot);
+    const shortLink =
+      externalShortCache.get(`${PUBLIC_SHARE_ORIGIN}/`) || DEFAULT_PLATFORM_SHORT_URL;
+
+    const rawHandle =
+      typeof req.body?.telegramHandle === 'string' && req.body.telegramHandle.trim()
+        ? req.body.telegramHandle.trim()
+        : '@Katounsi';
+    const cleanHandle =
+      rawHandle.replace(/^@+/, '').replace(/^https?:\/\/t\.me\//i, '').replace(/[^a-zA-Z0-9_]/g, '') ||
+      'Katounsi';
+
+    const telegramDirectUrl = `https://t.me/${cleanHandle}?text=${encodeURIComponent(
+      report.text.slice(0, 1800)
+    )}`;
+    const telegramShareUrl = `https://t.me/share/url?url=${encodeURIComponent(
+      shortLink
+    )}&text=${encodeURIComponent(report.text.slice(0, 1800))}`;
+
+    let ntfyResult: { ok: boolean; topic: string; serverUrl: string; error?: string } | null = null;
+    if (sendNtfy) {
+      const requestedTopic =
+        typeof req.body?.ntfyTopic === 'string' ? req.body.ntfyTopic.trim() : '';
+      const requestedSecondary =
+        typeof req.body?.ntfyTopicSecondary === 'string'
+          ? req.body.ntfyTopicSecondary.trim()
+          : '';
+      const requestedServer =
+        typeof req.body?.ntfyServerUrl === 'string' ? req.body.ntfyServerUrl.trim() : '';
+
+      const ntfyTitle = report.hasUrgentIssues
+        ? `🚨 تنبيه عاجل — قطعة تونس (${report.urgentCount} حالات)`
+        : "📊 تقرير قطعة تونس (Qit'a TN)";
+
+      ntfyResult = await sendServerNtfyAlert({
+        title: ntfyTitle,
+        message: report.ntfySummary,
+        priority: report.hasUrgentIssues ? 5 : 3,
+        tags: report.hasUrgentIssues
+          ? ['rotating_light', 'wrench']
+          : ['chart_with_upwards_trend', 'car'],
+        topic: requestedTopic || undefined,
+        serverUrl: requestedServer || undefined,
+        clickUrl: PUBLIC_SHARE_ORIGIN,
+      });
+
+      if (
+        requestedSecondary &&
+        requestedSecondary !== ntfyResult.topic &&
+        /^[a-zA-Z0-9_-]{3,80}$/.test(requestedSecondary)
+      ) {
+        await sendServerNtfyAlert({
+          title: ntfyTitle,
+          message: report.ntfySummary,
+          priority: report.hasUrgentIssues ? 5 : 3,
+          tags: report.hasUrgentIssues
+            ? ['rotating_light', 'wrench']
+            : ['chart_with_upwards_trend', 'car'],
+          topic: requestedSecondary,
+          serverUrl: requestedServer || undefined,
+          clickUrl: PUBLIC_SHARE_ORIGIN,
+        });
+      }
+    }
+
+    let telegramResult: {
+      ok: boolean;
+      configured: boolean;
+      messageId?: number;
+      error?: string;
+    } | null = null;
+    if (sendTelegram) {
+      telegramResult = await sendTelegramBotMessage(report.text);
+    }
+
+    res.json({
+      ok: sendNtfy ? Boolean(ntfyResult?.ok) || Boolean(telegramResult?.ok) : true,
+      reportText: report.text,
+      ntfySummary: report.ntfySummary,
+      hasUrgentIssues: report.hasUrgentIssues,
+      urgentCount: report.urgentCount,
+      source: report.source,
+      ntfySent: Boolean(ntfyResult?.ok),
+      ntfyTopic: ntfyResult?.topic,
+      ntfyError: ntfyResult && !ntfyResult.ok ? ntfyResult.error : undefined,
+      telegramBotConfigured: Boolean(getTelegramBotToken() && getTelegramChatId()),
+      telegramBotSent: Boolean(telegramResult?.ok),
+      telegramError:
+        telegramResult && telegramResult.configured && !telegramResult.ok
+          ? telegramResult.error
+          : undefined,
+      telegramDirectUrl,
+      telegramShareUrl,
     });
   });
 
@@ -1320,11 +1797,21 @@ async function startServer() {
                     ? aiReplyRaw
                     : `${aiReplyRaw}\n🔗 ${shortLink}`;
                   await sendMetaWhatsAppMessage({ to: from, messageText: aiReply });
+                  aiAcquisitionMetrics.waAutoRepliesSent += 1;
                   inboxItem.repliedText = aiReply;
                 }
               } catch {
                 // Keep webhook silent on transient AI or Graph API errors
               }
+            }
+
+            if (!isStop) {
+              void pushUrgentOwnerAlert(
+                `wa_in_${inboxItem.id}`,
+                `رسالة واردة جديدة (+${from})`,
+                `المرسل: +${from}\nالنص: ${text}${inboxItem.repliedText ? `\n🤖 الرد الآلي: ${inboxItem.repliedText.slice(0, 300)}` : ''}`,
+                { priority: 4, tags: ['incoming_envelope', 'car'], cooldownMs: 0 }
+              );
             }
 
             whatsappInbox.unshift(inboxItem);
