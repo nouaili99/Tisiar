@@ -15,6 +15,12 @@ export const ASSET_IMAGES = {
   turboAssembly: '/src/assets/images/part_turbo_assembly_1797447173825.jpg',
   adVinPrecision: '/src/assets/images/ad_campaign_vin_precision_1797450642551.jpg',
   adMerchantNetwork: '/src/assets/images/ad_campaign_merchant_network_1797450642068.jpg',
+  promoPartsShop: '/src/assets/images/promo_parts_shop_hub_1797814345941.jpg',
+  promoFerrailleNetwork: '/src/assets/images/promo_ferraille_network_1797814345987.jpg',
+  promoMechanicDiag: '/src/assets/images/promo_mechanic_diag_1797814347101.jpg',
+  promoMechanicSync: '/src/assets/images/promo_mechanic_sync_3d_1797814353875.jpg',
+  promoVinBanner: '/src/assets/images/promo_vin_precision_banner_1797814358501.jpg',
+  promoTunisiaGlass: '/src/assets/images/promo_tunisia_b2b_glass_1797814347858.jpg',
 } as const;
 
 export const LEGACY_SEED_MERCHANT_IDS = [

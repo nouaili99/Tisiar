@@ -21,6 +21,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { CAR_BRANDS, TUNISIA_GOVERNORATES } from '../data/tunisiaCatalog';
+import { AdminPromoMediaKit } from './AdminPromoMediaKit';
 import {
   getFacebookShareUrl,
   getMessengerUrl,
@@ -1078,6 +1079,9 @@ export const AdminAutoPromoTab: React.FC<AdminAutoPromoTabProps> = ({
           </div>
         )}
       </section>
+
+      {/* Compact, collapsed-by-default 6-image Promo Kit for Facebook & Outreach */}
+      <AdminPromoMediaKit lang={lang} />
 
       {/* 5. Auto-Pilot Rules & Expiring Subscription Quick Reminders */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">

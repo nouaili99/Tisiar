@@ -29,6 +29,42 @@ interface AdminCampaignsStudioProps {
 
 const STUDIO_IMAGES = [
   {
+    id: 'promo-parts-shop',
+    labelAr: 'ترويج 4:3 — محل قطع غيار متصل بالمنصة',
+    labelFr: 'Promo 4:3 — Magasin de pièces connecté',
+    src: ASSET_IMAGES.promoPartsShop,
+  },
+  {
+    id: 'promo-ferraille',
+    labelAr: 'ترويج 4:3 — شبكة الفيراي والقطع المستعملة',
+    labelFr: 'Promo 4:3 — Réseau Ferrailles Pro',
+    src: ASSET_IMAGES.promoFerrailleNetwork,
+  },
+  {
+    id: 'promo-mechanic-diag',
+    labelAr: 'ترويج 4:3 — ورشة الميكانيك والتشخيص',
+    labelFr: 'Promo 4:3 — Garage & Diagnostic',
+    src: ASSET_IMAGES.promoMechanicDiag,
+  },
+  {
+    id: 'promo-mechanic-sync',
+    labelAr: 'ترويج 1:1 — ربط الورشة بمحلات القطع',
+    labelFr: 'Promo 1:1 — Synchronisation Atelier/Vendeur',
+    src: ASSET_IMAGES.promoMechanicSync,
+  },
+  {
+    id: 'promo-vin-banner',
+    labelAr: 'ترويج 16:9 — دقة القطع برقم الهيكل (VIN)',
+    labelFr: 'Promo 16:9 — Précision Châssis VIN',
+    src: ASSET_IMAGES.promoVinBanner,
+  },
+  {
+    id: 'promo-tunisia-glass',
+    labelAr: 'ترويج 1:1 — شبكة تونس 24 ولاية (Fluent)',
+    labelFr: 'Promo 1:1 — Réseau Tunisie 24 Gouv.',
+    src: ASSET_IMAGES.promoTunisiaGlass,
+  },
+  {
     id: 'vin',
     labelAr: 'بانر إعلاني 16:9 — دقة رقم الهيكل (VIN)',
     labelFr: 'Bannière 16:9 — Précision Châssis VIN',
