@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Award,
   Bell,
+  BookOpen,
   Bot,
   Building2,
   CalendarClock,
@@ -69,6 +70,11 @@ import { AdminEscrowTab, AdminSubscriptionsTab } from './AdminFinancialTabs';
 import { AdminOutreachTab } from './AdminOutreachTab';
 import { AdminPlatformSettingsTab } from './AdminPlatformSettingsTab';
 import { AdminAutoPromoTab } from './AdminAutoPromoTab';
+import {
+  AdminLaunchPlaybookModal,
+  TOTAL_PLAYBOOK_STEPS,
+  getLaunchPlaybookDoneCount,
+} from './AdminLaunchPlaybookModal';
 import {
   BillingSnapshot,
   getBillingSnapshot,
@@ -152,6 +158,10 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
   const [merchantGovFilter, setMerchantGovFilter] = useState<string>('all');
   const [inspectedMerchantId, setInspectedMerchantId] = useState<string | null>(null);
   const [showAddMerchant, setShowAddMerchant] = useState(false);
+  const [showPlaybookModal, setShowPlaybookModal] = useState(false);
+  const [playbookDoneCount, setPlaybookDoneCount] = useState<number>(() =>
+    getLaunchPlaybookDoneCount()
+  );
 
   // Dedicated navigation tab inside Admin
   const [adminTab, setAdminTab] = useState<
@@ -592,6 +602,20 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                 : lang === 'ar'
                   ? 'مزامنة Firestore'
                   : 'Sync Cloud'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowPlaybookModal(true)}
+            className="btn-primary !min-h-[36px] h-9 !px-3 !rounded-lg text-xs whitespace-nowrap shrink-0"
+          >
+            <BookOpen className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {lang === 'ar' ? 'خطة العمل والـ Webhook' : 'Plan & Webhook'}
+            </span>
+            <span className="font-mono-tabular opacity-90">
+              {playbookDoneCount}/{TOTAL_PLAYBOOK_STEPS}
             </span>
           </button>
 
@@ -2251,6 +2275,14 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
           </div>
         </div>
       )}
+
+      <AdminLaunchPlaybookModal
+        open={showPlaybookModal}
+        onClose={() => setShowPlaybookModal(false)}
+        lang={lang}
+        onJumpToTab={(tab) => selectAdminTab(tab)}
+        onProgressChange={setPlaybookDoneCount}
+      />
     </div>
   );
 };

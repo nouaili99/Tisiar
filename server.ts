@@ -28,7 +28,8 @@ const failedAttempts = new Map<string, { count: number; lockedUntil: number }>()
 const shortLinks = new Map<string, string>();
 const externalShortCache = new Map<string, string>();
 let shortLinkCounter = 1;
-const DEFAULT_PLATFORM_SHORT_URL = 'https://is.gd/v5qWka';
+const DEFAULT_PLATFORM_SHORT_URL = 'https://is.gd/HWcfFd';
+const PUBLIC_SHARE_ORIGIN = 'https://qit-a-tn.ai.studio';
 
 interface WhatsAppInboxEntry {
   id: string;
@@ -365,10 +366,7 @@ async function startServer() {
 
   // Create ultra-short working redirect link (same-origin paths + cached external shortener)
   const publicShareHost = (() => {
-    const candidates = [
-      process.env.APP_URL,
-      'https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app',
-    ];
+    const candidates = [process.env.APP_URL, PUBLIC_SHARE_ORIGIN];
     for (const candidate of candidates) {
       if (!candidate || candidate === 'MY_APP_URL') continue;
       try {
@@ -378,7 +376,7 @@ async function startServer() {
         // Ignore invalid env value
       }
     }
-    return '';
+    return 'qit-a-tn.ai.studio';
   })();
 
   const isLocalHost = (host: string): boolean => {
@@ -413,9 +411,11 @@ async function startServer() {
         const parsed = new URL(rawUrl);
         if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
           safePath = `${parsed.pathname || '/'}${parsed.search || ''}${parsed.hash || ''}`;
+          const parsedHost = parsed.host.toLowerCase();
           const isAllowedOwnHost =
-            parsed.host === reqHost ||
-            (publicShareHost !== '' && parsed.host === publicShareHost);
+            parsedHost === reqHost.toLowerCase() ||
+            (publicShareHost !== '' && parsedHost === publicShareHost.toLowerCase()) ||
+            /^[a-z0-9.-]+\.ai\.studio(?::\d+)?$/.test(parsedHost);
           if (isAllowedOwnHost && !isLocalHost(parsed.host)) {
             fullUrlForExternal = parsed.toString();
           }
@@ -485,7 +485,7 @@ async function startServer() {
   });
 
   app.get('/api/short-links/default', async (_req, res) => {
-    const targetUrl = 'https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app/';
+    const targetUrl = `${PUBLIC_SHARE_ORIGIN}/`;
     const cached = externalShortCache.get(targetUrl);
     if (cached) {
       res.json({ shortUrl: cached, provider: 'cache' });
@@ -621,8 +621,7 @@ async function startServer() {
     }
 
     const defaultShort =
-      externalShortCache.get('https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app/') ||
-      DEFAULT_PLATFORM_SHORT_URL;
+      externalShortCache.get(`${PUBLIC_SHARE_ORIGIN}/`) || DEFAULT_PLATFORM_SHORT_URL;
 
     try {
       const interaction = await aiClient.interactions.create({
@@ -756,14 +755,15 @@ async function startServer() {
       .toLowerCase();
     if (
       rawHost &&
-      (/^[a-z0-9.-]+\.run\.app(?::\d+)?$/.test(rawHost) ||
+      (/^[a-z0-9.-]+\.ai\.studio(?::\d+)?$/.test(rawHost) ||
+        (/^[a-z0-9.-]+\.run\.app(?::\d+)?$/.test(rawHost) && !rawHost.startsWith('ais-dev-') && !rawHost.startsWith('ais-pre-')) ||
         /^localhost(?::\d+)?$/.test(rawHost) ||
         /^127\.0\.0\.1(?::\d+)?$/.test(rawHost))
     ) {
       const proto = rawHost.startsWith('localhost') || rawHost.startsWith('127.') ? 'http' : 'https';
       return `${proto}://${rawHost}`;
     }
-    return 'https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app';
+    return PUBLIC_SHARE_ORIGIN;
   }
 
   function applyMetaTagsToHtml(html: string, req: express.Request): string {
@@ -1033,8 +1033,7 @@ async function startServer() {
     }
 
     const defaultShort =
-      externalShortCache.get('https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app/') ||
-      DEFAULT_PLATFORM_SHORT_URL;
+      externalShortCache.get(`${PUBLIC_SHARE_ORIGIN}/`) || DEFAULT_PLATFORM_SHORT_URL;
 
     const customText =
       typeof req.body?.message === 'string' && req.body.message.trim()
@@ -1214,8 +1213,7 @@ async function startServer() {
             const waReady = Boolean(getWhatsAppToken() && getWhatsAppPhoneNumberId());
 
             const shortLink =
-              externalShortCache.get('https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app/') ||
-              DEFAULT_PLATFORM_SHORT_URL;
+              externalShortCache.get(`${PUBLIC_SHARE_ORIGIN}/`) || DEFAULT_PLATFORM_SHORT_URL;
 
             if (isStop) {
               whatsappOptOuts.add(from);

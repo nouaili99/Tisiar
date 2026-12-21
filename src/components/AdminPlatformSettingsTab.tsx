@@ -105,24 +105,13 @@ export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> =
     setTimeout(() => setSaveToast(null), 4500);
   };
 
-  const handleTestWhatsApp = () => {
-    const cleaned = cleanWhatsAppPhone(whatsappNumber);
-    if (!cleaned) {
-      setWaHint(
-        lang === 'ar'
-          ? 'أدخل رقم واتساب الرسمي أولاً بصيغة 216XXXXXXXX'
-          : 'Saisissez d’abord le numéro WhatsApp (216XXXXXXXX)'
-      );
-      setTimeout(() => setWaHint(null), 3500);
-      return;
-    }
-    const url = getWhatsAppUrl(
-      cleaned,
+  const handleMissingWhatsAppHint = () => {
+    setWaHint(
       lang === 'ar'
-        ? 'اختبار قناة واتساب الرسمية لمنصة قطعة تونس (Qit\'a TN) — الربط يعمل بنجاح!'
-        : "Test WhatsApp officiel Qit'a TN — la connexion fonctionne !"
+        ? 'أدخل رقم واتساب الرسمي أولاً بصيغة 216XXXXXXXX'
+        : 'Saisissez d’abord le numéro WhatsApp (216XXXXXXXX)'
     );
-    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => setWaHint(null), 3500);
   };
 
   const handleTestNtfy = async () => {
@@ -341,14 +330,31 @@ export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> =
                       : 'Numéro WhatsApp officiel (216XXXXXXXX)'}
                   </span>
                 </label>
-                <button
-                  type="button"
-                  onClick={handleTestWhatsApp}
-                  className="btn-secondary !min-h-[28px] h-7 !px-2.5 text-[11px] shrink-0"
-                >
-                  <MessageCircle className="w-3 h-3 text-[#16A34A] dark:text-[#4ADE80]" />
-                  <span>{lang === 'ar' ? 'اختبار واتساب' : 'Tester WA'}</span>
-                </button>
+                {previewWa ? (
+                  <a
+                    href={getWhatsAppUrl(
+                      previewWa,
+                      lang === 'ar'
+                        ? "اختبار قناة واتساب الرسمية لمنصة قطعة تونس (Qit'a TN) — الربط يعمل بنجاح!"
+                        : "Test WhatsApp officiel Qit'a TN — la connexion fonctionne !"
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-secondary !min-h-[28px] h-7 !px-2.5 text-[11px] shrink-0"
+                  >
+                    <MessageCircle className="w-3 h-3 text-[#16A34A] dark:text-[#4ADE80]" />
+                    <span>{lang === 'ar' ? 'اختبار واتساب' : 'Tester WA'}</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleMissingWhatsAppHint}
+                    className="btn-secondary !min-h-[28px] h-7 !px-2.5 text-[11px] shrink-0"
+                  >
+                    <MessageCircle className="w-3 h-3 text-[#16A34A] dark:text-[#4ADE80]" />
+                    <span>{lang === 'ar' ? 'اختبار واتساب' : 'Tester WA'}</span>
+                  </button>
+                )}
               </div>
               <input
                 type="tel"

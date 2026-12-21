@@ -183,45 +183,45 @@ export const DEFAULT_FAQ_RULES: OutreachFaqRule[] = [
     topic: 'Free Trial / شهرين مجاني',
     keywords: ['مجاني', 'مجانا', 'بلاش', 'تجربة', 'شهرين', 'trial', 'gratuit', 'free', 'essai', '60'],
     answerAr:
-      'مرحبا بيك في قطعة تونس! حالياً عندك تجربة مجانية لمدة شهرين (60 يوم) باش تستقبل طلبات حقيقية من 24 ولاية وتجرّب المنصة بكل أريحية. سجّل مباشرة عبر الرابط: https://is.gd/v5qWka أو تواصل معنا على @Katounsi!',
+      'مرحبا بيك في قطعة تونس! حالياً عندك تجربة مجانية لمدة شهرين (60 يوم) باش تستقبل طلبات حقيقية من 24 ولاية وتجرّب المنصة بكل أريحية. سجّل مباشرة عبر الرابط: https://is.gd/HWcfFd أو تواصل معنا على @Katounsi!',
     answerFr:
-      "Bienvenue sur Qit'a TN ! Vous bénéficiez de 2 mois d'essai gratuit (60 jours) pour recevoir des demandes réelles sur les 24 gouvernorats. Inscrivez-vous ici : https://is.gd/v5qWka ou écrivez-nous sur Telegram @Katounsi !",
+      "Bienvenue sur Qit'a TN ! Vous bénéficiez de 2 mois d'essai gratuit (60 jours) pour recevoir des demandes réelles sur les 24 gouvernorats. Inscrivez-vous ici : https://is.gd/HWcfFd ou écrivez-nous sur Telegram @Katounsi !",
   },
   {
     id: 'faq_d17',
     topic: 'D17 Payment / الدفع عبر D17',
     keywords: ['d17', 'دفع', 'فلوس', 'اشتراك', 'خلص', 'تحويل', 'دينار', 'paiement', 'abonnement', 'tarif', 'prix', 'standard', 'pro', '50', '90', '20', 'نقاط', 'crédit'],
     answerAr:
-      'الدفع على منصة قطعة تونس حصري عبر تطبيق D17 أو بطاقة e-Dinar: الباقة القياسية 50 د.ت/شهر، باقة موثّق Pro بـ 90 د.ت/شهر (شارة ذهبية + أولوية الطلبات)، أو شحن 20 نقطة بـ 20 د.ت لكشف أرقام المشترين. بعد التحويل ترفع صورة الوصل ورقم العملية وتتفعل الباقة في وقت قياسي. 🔗 https://is.gd/v5qWka | @Katounsi',
+      'الدفع على منصة قطعة تونس حصري عبر تطبيق D17 أو بطاقة e-Dinar: الباقة القياسية 50 د.ت/شهر، باقة موثّق Pro بـ 90 د.ت/شهر (شارة ذهبية + أولوية الطلبات)، أو شحن 20 نقطة بـ 20 د.ت لكشف أرقام المشترين. بعد التحويل ترفع صورة الوصل ورقم العملية وتتفعل الباقة في وقت قياسي. 🔗 https://is.gd/HWcfFd | @Katounsi',
     answerFr:
-      "Le paiement se fait uniquement via D17 / e-Dinar : Standard 50 TND/mois, Vérifié Pro 90 TND/mois (badge Or + priorité), ou Pack 20 crédits à 20 TND. Importez simplement la capture du reçu dans votre espace Vendeur. 🔗 https://is.gd/v5qWka | @Katounsi",
+      "Le paiement se fait uniquement via D17 / e-Dinar : Standard 50 TND/mois, Vérifié Pro 90 TND/mois (badge Or + priorité), ou Pack 20 crédits à 20 TND. Importez simplement la capture du reçu dans votre espace Vendeur. 🔗 https://is.gd/HWcfFd | @Katounsi",
   },
   {
     id: 'faq_escrow',
     topic: 'Safe Escrow / الشراء المضمون',
     keywords: ['escrow', 'وساطة', 'مضمون', 'ضمان', 'شحن', 'ولاية', 'توصيل', 'نصب', 'ثقة', 'sécurisé', 'garantie', 'livraison', 'commission', '5%'],
     answerAr:
-      'خدمة الشراء المضمون (Escrow D17) تحمي التاجر والمشتري معاً في البيع بين الولايات! المشتري يحوّل ثمن القطعة + 5% عمولة أمان للإدارة، وإحنا نأكّدولك إن الفلوس مؤمّنة باش تشحن القطعة وانت مطمئن. 🔗 https://is.gd/v5qWka | للمساعدة: @Katounsi',
+      'خدمة الشراء المضمون (Escrow D17) تحمي التاجر والمشتري معاً في البيع بين الولايات! المشتري يحوّل ثمن القطعة + 5% عمولة أمان للإدارة، وإحنا نأكّدولك إن الفلوس مؤمّنة باش تشحن القطعة وانت مطمئن. 🔗 https://is.gd/HWcfFd | للمساعدة: @Katounsi',
     answerFr:
-      "Notre service Escrow-Lite D17 sécurise les ventes inter-gouvernorats ! L'acheteur règle la pièce + 5% de frais de sécurité à l'Admin. Nous bloquons les fonds puis vous confirmons l'expédition. 🔗 https://is.gd/v5qWka | Support : @Katounsi",
+      "Notre service Escrow-Lite D17 sécurise les ventes inter-gouvernorats ! L'acheteur règle la pièce + 5% de frais de sécurité à l'Admin. Nous bloquons les fonds puis vous confirmons l'expédition. 🔗 https://is.gd/HWcfFd | Support : @Katounsi",
   },
   {
     id: 'faq_verified',
     topic: 'Verified Badge / شارة التوثيق',
     keywords: ['شارة', 'موثق', 'توثيق', 'برو', 'badge', 'vérifié', 'verifie', 'trust', 'أولوية', 'priorité'],
     answerAr:
-      'شارة «موثّق Pro» تعطي محلك مصداقية كبيرة قدام المشترين والميكانيكيين، وتخليك تطلع الأول في مقارنة الأسعار وتستقبل إشعارات الطلبات العاجلة قبل غيرك. 🔗 https://is.gd/v5qWka | تواصل مع @Katounsi',
+      'شارة «موثّق Pro» تعطي محلك مصداقية كبيرة قدام المشترين والميكانيكيين، وتخليك تطلع الأول في مقارنة الأسعار وتستقبل إشعارات الطلبات العاجلة قبل غيرك. 🔗 https://is.gd/HWcfFd | تواصل مع @Katounsi',
     answerFr:
-      'Le badge « Vérifié Pro » renforce la confiance des acheteurs et garages, place vos devis en priorité et active les alertes urgentes. 🔗 https://is.gd/v5qWka | Contact : @Katounsi',
+      'Le badge « Vérifié Pro » renforce la confiance des acheteurs et garages, place vos devis en priorité et active les alertes urgentes. 🔗 https://is.gd/HWcfFd | Contact : @Katounsi',
   },
   {
     id: 'faq_contact',
     topic: 'Telegram & Support / التواصل المباشر',
     keywords: ['تليغرام', 'تليجرام', 'تواصل', 'رقم', 'واتساب', 'إدارة', 'ادارة', 'دعم', 'telegram', 'contact', 'katounsi', 'support', 'admin'],
     answerAr:
-      'تقدر تتواصل مباشرة مع إدارة قطعة تونس في أي وقت على تليغرام: https://t.me/Katounsi (@Katounsi) أو عبر المنصة: https://is.gd/v5qWka ونجاوبوك بسرعة بالدارجة أو الفرنسية!',
+      'تقدر تتواصل مباشرة مع إدارة قطعة تونس في أي وقت على تليغرام: https://t.me/Katounsi (@Katounsi) أو عبر المنصة: https://is.gd/HWcfFd ونجاوبوك بسرعة بالدارجة أو الفرنسية!',
     answerFr:
-      "Vous pouvez contacter directement l'équipe Qit'a TN sur Telegram : https://t.me/Katounsi (@Katounsi) ou accéder à la plateforme : https://is.gd/v5qWka !",
+      "Vous pouvez contacter directement l'équipe Qit'a TN sur Telegram : https://t.me/Katounsi (@Katounsi) ou accéder à la plateforme : https://is.gd/HWcfFd !",
   },
 ];
 

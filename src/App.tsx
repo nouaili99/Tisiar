@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
-import { Bell, X } from 'lucide-react';
+import QRCode from 'qrcode';
+import { Bell, Check, Copy, Download, QrCode, X } from 'lucide-react';
 import { AdminAuthGateModal } from './components/AdminAuthGateModal';
 import { AdminControlPanel } from './components/AdminControlPanel';
 import { BuyerWizardView } from './components/BuyerWizardView';
@@ -22,6 +23,7 @@ import {
   useAppSettings,
 } from './context/SettingsContext';
 import { translations } from './i18n/translations';
+import { getPlatformShortUrl } from './services/shortLinkService';
 import { auth, googleProvider, isFirebaseConfigured } from './lib/firebase';
 import { AppNotification } from './lib/nativeNotifications';
 import {
@@ -120,6 +122,46 @@ export function App() {
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
   const [showAdminGate, setShowAdminGate] = useState(false);
+  const [footerLinkCopied, setFooterLinkCopied] = useState(false);
+  const [footerQrDataUrl, setFooterQrDataUrl] = useState<string>('');
+  const [showFooterQrZoom, setShowFooterQrZoom] = useState(false);
+  const platformShortUrl = getPlatformShortUrl(liveSettings.custom_promo_url);
+  useEffect(() => {
+    let cancelled = false;
+    void QRCode.toDataURL(platformShortUrl, {
+      width: 512,
+      margin: 2,
+      errorCorrectionLevel: 'H',
+      color: { dark: '#0F172A', light: '#FFFFFF' },
+    })
+      .then((url) => {
+        if (!cancelled) setFooterQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setFooterQrDataUrl('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [platformShortUrl]);
+  const handleCopyFooterLink = () => {
+    try {
+      void navigator.clipboard?.writeText(platformShortUrl);
+    } catch {
+      // Ignore clipboard failures
+    }
+    setFooterLinkCopied(true);
+    window.setTimeout(() => setFooterLinkCopied(false), 2000);
+  };
+  const handleDownloadFooterQr = () => {
+    if (!footerQrDataUrl) return;
+    const a = document.createElement('a');
+    a.href = footerQrDataUrl;
+    a.download = 'qita-tn-qr.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
 
   // Firebase Auth readiness & admin state
   const [authReady, setAuthReady] = useState(false);
@@ -809,9 +851,60 @@ export function App() {
 
       <footer className="border-t border-[#E2E8F0] dark:border-white/[0.08] bg-white/60 dark:bg-[#1B1B1B]/60 backdrop-blur-md pb-20 lg:pb-0">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#5C5C5C] dark:text-[#A3A3A3]">
-          <div className="flex items-center gap-2.5 text-center sm:text-start">
-            <TexiarLogoMark className="w-7 h-7 shrink-0 drop-shadow-xs" />
-            <p>{t.footer.tagline}</p>
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 text-center sm:text-start">
+            <div className="flex items-center gap-2.5">
+              <TexiarLogoMark className="w-7 h-7 shrink-0 drop-shadow-xs" />
+              <p>{t.footer.tagline}</p>
+            </div>
+            <div className="inline-flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowFooterQrZoom(true)}
+                title={
+                  lang === 'ar'
+                    ? 'عرض وتنزيل رمز QR للمنصة'
+                    : 'Agrandir et télécharger le QR code'
+                }
+                className="w-12 h-12 p-1 rounded-xl bg-white border border-[#D4DBE4] hover:border-[#0067C0] shadow-xs flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+              >
+                {footerQrDataUrl ? (
+                  <img
+                    src={footerQrDataUrl}
+                    alt={`QR ${platformShortUrl}`}
+                    className="w-full h-full object-contain rounded-md"
+                  />
+                ) : (
+                  <QrCode className="w-6 h-6 text-[#0F172A]" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={handleCopyFooterLink}
+                title={platformShortUrl}
+                className="btn-secondary !min-h-[36px] h-9 !px-3 text-xs whitespace-nowrap shrink-0"
+              >
+                {footerLinkCopied ? (
+                  <Check className="w-3.5 h-3.5 text-[#0F7B0F] dark:text-[#6CCB5F] shrink-0" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5 text-[#0067C0] dark:text-[#4CC2FF] shrink-0" />
+                )}
+                <span>
+                  {footerLinkCopied
+                    ? lang === 'ar'
+                      ? 'تم نسخ الرابط!'
+                      : 'Lien copié !'
+                    : lang === 'ar'
+                      ? 'نسخ رابط المنصة'
+                      : 'Copier le lien'}
+                </span>
+                <span
+                  dir="ltr"
+                  className="font-mono text-[11px] opacity-75 hidden sm:inline"
+                >
+                  {platformShortUrl.replace(/^https?:\/\//i, '')}
+                </span>
+              </button>
+            </div>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
             <a
@@ -981,6 +1074,78 @@ export function App() {
             </div>
           </div>
         </aside>
+      )}
+      {showFooterQrZoom && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs animate-in fade-in duration-150"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowFooterQrZoom(false);
+          }}
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#202023] p-5 space-y-4 shadow-2xl text-center">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-bold text-[#1B1B1B] dark:text-white">
+                <QrCode className="w-4 h-4 text-[#0067C0] dark:text-[#4CC2FF]" />
+                <span>{lang === 'ar' ? 'رمز QR السريع للمنصة' : 'QR Code Qit’a TN'}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowFooterQrZoom(false)}
+                aria-label={lang === 'ar' ? 'إغلاق' : 'Fermer'}
+                className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {footerQrDataUrl && (
+              <div className="mx-auto w-60 h-60 p-3 rounded-2xl bg-white border border-[#E2E8F0] shadow-xs flex items-center justify-center">
+                <img
+                  src={footerQrDataUrl}
+                  alt={`QR ${platformShortUrl}`}
+                  className="w-full h-full object-contain"
+                />
+              </div>
+            )}
+
+            <p dir="ltr" className="text-xs font-mono font-bold text-[#0067C0] dark:text-[#4CC2FF]">
+              {platformShortUrl}
+            </p>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopyFooterLink}
+                className="btn-secondary h-10 px-3 text-xs flex-1"
+              >
+                {footerLinkCopied ? (
+                  <Check className="w-3.5 h-3.5 text-[#0F7B0F]" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {footerLinkCopied
+                    ? lang === 'ar'
+                      ? 'تم النسخ!'
+                      : 'Copié !'
+                    : lang === 'ar'
+                      ? 'نسخ الرابط'
+                      : 'Copier'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadFooterQr}
+                className="btn-primary h-10 px-3 text-xs flex-1"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{lang === 'ar' ? 'تحميل QR' : 'Télécharger'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

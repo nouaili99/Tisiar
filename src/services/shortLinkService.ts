@@ -1,8 +1,7 @@
 import { getStoredSettings } from '../context/SettingsContext';
 
-export const PUBLIC_SHARE_ORIGIN =
-  'https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app';
-export const DEFAULT_PLATFORM_SHORT_URL = 'https://is.gd/v5qWka';
+export const PUBLIC_SHARE_ORIGIN = 'https://qit-a-tn.ai.studio';
+export const DEFAULT_PLATFORM_SHORT_URL = 'https://is.gd/HWcfFd';
 
 const STORAGE_KEY = 'qita_tn_short_links_v1';
 const SHORT_LINKS_EVENT = 'qita_tn:short-links-updated';
@@ -39,9 +38,10 @@ export function getPromoBaseOrigin(customPromoUrl?: string): string {
   if (typeof window !== 'undefined' && window.location?.origin) {
     const origin = window.location.origin;
     const lower = origin.toLowerCase();
-    // Never promote private dev preview or localhost links; always promote the public share link
+    // Never promote private dev preview, 404 ais-pre preview, or localhost links; always promote the live public share link
     if (
       lower.includes('ais-dev-') ||
+      lower.includes('ais-pre-') ||
       lower.includes('localhost') ||
       lower.includes('127.0.0.1')
     ) {
@@ -173,6 +173,7 @@ export function isOwnPromoUrl(urlStr: string): boolean {
     const curHost = typeof window !== 'undefined' ? window.location.host.toLowerCase() : '';
     return (
       host === shareHost ||
+      host.endsWith('.ai.studio') ||
       host.includes('.run.app') ||
       (customHost !== '' && host === customHost) ||
       (curHost !== '' && host === curHost)
@@ -218,6 +219,7 @@ export async function shortenPromoUrl(
     const parsed = new URL(cleanUrl);
     if (
       parsed.hostname.includes('ais-dev-') ||
+      parsed.hostname.includes('ais-pre-') ||
       parsed.hostname === 'localhost' ||
       parsed.hostname === '127.0.0.1'
     ) {

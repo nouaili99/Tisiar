@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app/</loc>
+    <loc>https://qit-a-tn.ai.studio/</loc>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app/privacy</loc>
+    <loc>https://qit-a-tn.ai.studio/privacy</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app/terms</loc>
+    <loc>https://qit-a-tn.ai.studio/terms</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app/data-deletion</loc>
+    <loc>https://qit-a-tn.ai.studio/data-deletion</loc>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
   </url>
