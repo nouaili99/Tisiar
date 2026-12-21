@@ -72,7 +72,9 @@ import {
 } from '../services/outreachService';
 import {
   ShortLinkCache,
+  ensurePlatformShortUrl,
   getCachedShortUrl,
+  getPlatformShortUrl,
   getShortLinksSnapshot,
   shortenPromoUrl,
   subscribeShortLinks,
@@ -227,22 +229,29 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
   const [showFaqEditor, setShowFaqEditor] = useState(false);
   const [settingsSavedMsg, setSettingsSavedMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    void ensurePlatformShortUrl();
+  }, []);
+
   // Test Chat Box
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => [
-    {
-      id: 'welcome',
-      role: 'assistant',
-      text:
-        lang === 'ar'
-          ? liveSettings.free_launch_mode !== false
-            ? `عسلامة! أنا المساعد الذكي الرسمي لمنصة قطعة تونس (Qit'a TN). جرّب تسألني أي سؤال يطرحه تاجر أو ميكانيكي (المنصة مجانية 100% خلال فترة الإطلاق بدون أي معاليم).`
-            : `عسلامة! أنا المساعد الذكي الرسمي لمنصة قطعة تونس (Qit'a TN). جرّب تسألني أي سؤال يطرحه تاجر فيراي أو قطع غيار.`
-          : liveSettings.free_launch_mode !== false
-            ? `Bienvenue ! Je suis l'assistant IA officiel de Qit'a TN. La plateforme est 100% gratuite pendant la phase de lancement (aucuns frais de service).`
-            : `Bienvenue ! Je suis l'assistant IA officiel de Qit'a TN. Testez une question de marchand.`,
-      source: 'faq_local',
-    },
-  ]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => {
+    const shortUrl = getPlatformShortUrl(liveSettings.custom_promo_url);
+    return [
+      {
+        id: 'welcome',
+        role: 'assistant',
+        text:
+          lang === 'ar'
+            ? liveSettings.free_launch_mode !== false
+              ? `عسلامة! أنا المساعد الذكي الرسمي لمنصة قطعة تونس (Qit'a TN). جرّب تسألني أي سؤال يطرحه تاجر أو ميكانيكي (المنصة مجانية 100% خلال فترة الإطلاق).\n🔗 ${shortUrl}`
+              : `عسلامة! أنا المساعد الذكي الرسمي لمنصة قطعة تونس (Qit'a TN). جرّب تسألني أي سؤال يطرحه تاجر فيراي أو قطع غيار.\n🔗 ${shortUrl}`
+            : liveSettings.free_launch_mode !== false
+              ? `Bienvenue ! Je suis l'assistant IA officiel de Qit'a TN. La plateforme est 100% gratuite pendant la phase de lancement.\n🔗 ${shortUrl}`
+              : `Bienvenue ! Je suis l'assistant IA officiel de Qit'a TN. Testez une question de marchand.\n🔗 ${shortUrl}`,
+        source: 'faq_local',
+      },
+    ];
+  });
   const [chatInput, setChatInput] = useState('');
   const [chatLoading, setChatLoading] = useState(false);
   const chatEndRef = useRef<HTMLDivElement | null>(null);

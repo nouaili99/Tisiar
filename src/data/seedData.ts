@@ -83,13 +83,15 @@ export const AD_COPY_TEMPLATES: AdCopyTemplate[] = [
 ✅ بدون تسجيل حساب
 ✅ مقارنة واضحة: جديد أصلي / تجاري / فيراي
 ✅ تواصل مباشر على الواتساب
-👇 اطلب قطعتك توا مجانًا:`,
+👇 اطلب قطعتك توا مجانًا:
+https://is.gd/v5qWka`,
     textFr: `🔧 Besoin d'une pièce auto sans perdre votre journée au téléphone ?
 Sur **Texiar (تيكسيار)**, décrivez votre pièce avec votre N° de Châssis (VIN) en 30 secondes et recevez des devis vérifiés en TND avec garantie et livraison dans les 24 gouvernorats.
 ✅ Sans inscription obligatoire
 ✅ Neuf Origine (OEM), Adaptable ou Ferraille contrôlée
 ✅ Contact direct WhatsApp & Téléphone
-👇 Publiez votre demande gratuitement :`,
+👇 Publiez votre demande gratuitement :
+https://is.gd/v5qWka`,
   },
   {
     id: 'copy-tiktok-hook',
@@ -99,11 +101,13 @@ Sur **Texiar (تيكسيار)**, décrivez votre pièce avec votre N° de Châss
     textAr: `🎥 [أول 3 ثواني - Hook]: "تخسّر في نهار كامل تدور في الشارع على كريمايير ولا فانو؟ فمّا حل أسهل في تونس!"
 📱 [عرض الشاشة]: تدخل لـ Texiar، تختار نوع سيارتك، تحط الـ VIN ولا تصوّر القطعة.
 ⚡ [النتيجة]: في دقائق يجوك عروض من بن عروس، صفاقس وسوسة بالسوم والضمان وطريقة التسليم أو التوصيل حسب الاتفاق مع البائع.
-👉 جرّبها مجانًا من الرابط في البايو!`,
+👉 جرّبها مجانًا من الرابط:
+https://is.gd/v5qWka`,
     textFr: `🎥 [Hook 3 sec] : "Stop aux appels sans fin pour trouver une pièce auto en Tunisie !"
 📱 [Démo écran] : Choisissez votre marque sur Texiar, saisissez le VIN et envoyez.
 ⚡ [Résultat] : Recevez des devis chiffrés avec garantie et modalités de livraison convenues directement.
-👉 Lien gratuit dans la bio !`,
+👉 Lien gratuit :
+https://is.gd/v5qWka`,
   },
   {
     id: 'copy-wa-merchant',
@@ -113,10 +117,12 @@ Sur **Texiar (تيكسيار)**, décrivez votre pièce avec votre N° de Châss
     textAr: `السلام عليكم ورحمة الله، مرحبًا بكم مع فريق **تيكسيار (Texiar)** 🇹🇳
 نربط أصحاب السيارات والميكانيكيين مباشرة بأفضل تجار قطع الغيار والفيراي في تونس.
 بمناسبة الإطلاق، نمنحكم **اشتراكًا مجانيًا بالكامل لمدة شهرين (0 د.ت)** لاستقبال طلبات القطع حسب علامات السيارات التي تتخصصون فيها وارسال عروضكم خلال ثوانٍ.
+🔗 رابط المنصة: https://is.gd/v5qWka
 هل نفعّل حسابكم اليوم لتصلكم أولى الطلبات؟`,
     textFr: `Bonjour, ici l'équipe **Texiar (تيكسيار)** 🇹🇳
 Nous connectons directement les garages certifiés et particuliers aux distributeurs de pièces et ferrailles vérifiés en Tunisie.
 Pour notre lancement, profitez de **2 mois 100% gratuits (0 TND)** pour recevoir des demandes ciblées par marque et répondre en 10 secondes.
+🔗 Lien plateforme : https://is.gd/v5qWka
 Souhaitez-vous activer votre fiche Vendeur Vérifié dès aujourd'hui ?`,
   },
   {
@@ -128,11 +134,13 @@ Souhaitez-vous activer votre fiche Vendeur Vérifié dès aujourd'hui ?`,
 أنشأنا **مساحة خاصة بالميكانيكيين والورشات** في تونس لربطكم مباشرة بشبكة تجار قطع الغيار والفيراي ولجلب زبائن جدد يحتاجون للتركيب والتشخيص الإلكتروني (سكانار) في ولايتكم.
 ✅ اطلب القطعة لورشتك بالـ VIN وقارن الأسعار في دقائق بدون إضاعة وقت في المكالمات
 ✅ سجّل ورشتك مجانًا (0 د.ت) لتظهر لأصحاب السيارات الباحثين عن ميكانيكي موثوق لتركيب قطعهم
+🔗 رابط المنصة: https://is.gd/v5qWka
 هل تحبون أن نفعّل بطاقة ورشتكم في الدليل اليوم؟`,
     textFr: `Bonjour Chef d'atelier, ici l'équipe **Texiar (تيكسيار)** 🔧🇹🇳
 Nous avons ouvert un **Espace Mécaniciens & Garages** pour vous faire gagner du temps sur la recherche de pièces (par VIN en 30 sec) et vous apporter de nouveaux automobilistes pour le montage et le diagnostic dans votre gouvernorat.
 ✅ Inscription 100% gratuite dans notre annuaire vérifié
 ✅ Commandes de pièces directes pour votre atelier avec retrait ou livraison convenue
+🔗 Lien plateforme : https://is.gd/v5qWka
 Souhaitez-vous activer la fiche de votre garage dès aujourd'hui ?`,
   },
 ];

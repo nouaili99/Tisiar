@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { ASSET_IMAGES } from '../data/seedData';
 import { getFacebookShareUrl } from '../context/SettingsContext';
-import { getPromoBaseOrigin } from '../services/shortLinkService';
+import { getPlatformShortUrl, getPromoBaseOrigin } from '../services/shortLinkService';
 import { Language } from '../types/marketplace';
 
 interface AdminPromoMediaKitProps {
@@ -150,6 +150,7 @@ export const AdminPromoMediaKit: React.FC<AdminPromoMediaKitProps> = ({ lang }) 
   const [previewAsset, setPreviewAsset] = useState<PromoMediaAsset | null>(null);
 
   const baseOrigin = getPromoBaseOrigin();
+  const shortPlatformUrl = getPlatformShortUrl();
 
   const filteredAssets = useMemo(
     () =>
@@ -160,7 +161,10 @@ export const AdminPromoMediaKit: React.FC<AdminPromoMediaKitProps> = ({ lang }) 
   );
 
   const handleCopyCaption = (asset: PromoMediaAsset) => {
-    const text = lang === 'ar' ? asset.captionAr(baseOrigin) : asset.captionFr(baseOrigin);
+    const text =
+      lang === 'ar'
+        ? asset.captionAr(shortPlatformUrl)
+        : asset.captionFr(shortPlatformUrl);
     try {
       void navigator.clipboard?.writeText(text);
     } catch {
@@ -252,7 +256,9 @@ export const AdminPromoMediaKit: React.FC<AdminPromoMediaKitProps> = ({ lang }) 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {filteredAssets.map((asset) => {
                 const caption =
-                  lang === 'ar' ? asset.captionAr(baseOrigin) : asset.captionFr(baseOrigin);
+                  lang === 'ar'
+                    ? asset.captionAr(shortPlatformUrl)
+                    : asset.captionFr(shortPlatformUrl);
                 const shareTargetUrl = `${baseOrigin}/?promo=${encodeURIComponent(asset.id)}&utm_source=facebook`;
                 const fbShareHref = getFacebookShareUrl(shareTargetUrl, caption);
 

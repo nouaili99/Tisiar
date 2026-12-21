@@ -6,6 +6,7 @@ import {
   getWhatsAppUrl,
   useAppSettings,
 } from '../context/SettingsContext';
+import { getPlatformShortUrl } from '../services/shortLinkService';
 import { Language } from '../types/marketplace';
 
 interface TelegramBridgeButtonProps {
@@ -14,11 +15,12 @@ interface TelegramBridgeButtonProps {
 
 export const TelegramBridgeButton: React.FC<TelegramBridgeButtonProps> = ({ lang }) => {
   const { settings } = useAppSettings();
+  const shortUrl = getPlatformShortUrl(settings.custom_promo_url);
   const waHref = getWhatsAppUrl(
     settings.whatsapp_number,
     lang === 'ar'
-      ? "السلام عليكم، أتواصل معكم بخصوص طلب قطعة غيار عبر منصة قطعة تونس (Qit'a TN)."
-      : "Bonjour, je vous contacte via Qit'a TN concernant une pièce automobile."
+      ? `السلام عليكم، أتواصل معكم بخصوص طلب قطعة غيار عبر منصة قطعة تونس (Qit'a TN): ${shortUrl}`
+      : `Bonjour, je vous contacte via Qit'a TN (${shortUrl}) concernant une pièce automobile.`
   );
   const tgHref = getTelegramUrl(settings.telegram_handle);
   const messengerHref = getMessengerUrl(settings.messenger_username, settings.facebook_page_url);

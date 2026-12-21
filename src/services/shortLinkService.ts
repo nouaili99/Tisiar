@@ -2,6 +2,7 @@ import { getStoredSettings } from '../context/SettingsContext';
 
 export const PUBLIC_SHARE_ORIGIN =
   'https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app';
+export const DEFAULT_PLATFORM_SHORT_URL = 'https://is.gd/v5qWka';
 
 const STORAGE_KEY = 'qita_tn_short_links_v1';
 const SHORT_LINKS_EVENT = 'qita_tn:short-links-updated';
@@ -103,6 +104,63 @@ export function getCachedShortUrl(longUrl: string): string | null {
   if (!key) return null;
   const cache = getShortLinksSnapshot();
   return cache[key] ?? null;
+}
+
+export function getPlatformShortUrl(customPromoUrl?: string): string {
+  const settingsUrl =
+    customPromoUrl !== undefined ? customPromoUrl : getStoredSettings().custom_promo_url;
+  const safeCustom = sanitizeHttpBase(settingsUrl);
+  if (safeCustom) return safeCustom;
+
+  const cache = getShortLinksSnapshot();
+  const cachedRoot =
+    cache[PUBLIC_SHARE_ORIGIN] || cache[`${PUBLIC_SHARE_ORIGIN}/`];
+  if (cachedRoot && isAlreadyShortUrl(cachedRoot)) {
+    return cachedRoot;
+  }
+
+  return DEFAULT_PLATFORM_SHORT_URL;
+}
+
+export function getShortOrDefaultUrl(longUrl: string): string {
+  const cached = getCachedShortUrl(longUrl);
+  if (cached) return cached;
+  if (isAlreadyShortUrl(longUrl)) return longUrl;
+  return getPlatformShortUrl();
+}
+
+let defaultShortPromise: Promise<string> | null = null;
+export async function ensurePlatformShortUrl(): Promise<string> {
+  const custom = sanitizeHttpBase(getStoredSettings().custom_promo_url);
+  if (custom) return custom;
+
+  const cache = getShortLinksSnapshot();
+  const existing = cache[PUBLIC_SHARE_ORIGIN] || cache[`${PUBLIC_SHARE_ORIGIN}/`];
+  if (existing && isAlreadyShortUrl(existing)) return existing;
+
+  if (!defaultShortPromise) {
+    defaultShortPromise = (async () => {
+      try {
+        const res = await fetch('/api/short-links/default');
+        if (res.ok) {
+          const data = (await res.json()) as { shortUrl?: string };
+          if (data.shortUrl && /^https?:\/\//i.test(data.shortUrl)) {
+            const next = getShortLinksSnapshot();
+            next[PUBLIC_SHARE_ORIGIN] = data.shortUrl;
+            next[`${PUBLIC_SHARE_ORIGIN}/`] = data.shortUrl;
+            saveShortLinkCache(next);
+            return data.shortUrl;
+          }
+        }
+      } catch {
+        // Ignore network errors
+      }
+      return DEFAULT_PLATFORM_SHORT_URL;
+    })().finally(() => {
+      defaultShortPromise = null;
+    });
+  }
+  return defaultShortPromise;
 }
 
 export function isOwnPromoUrl(urlStr: string): boolean {

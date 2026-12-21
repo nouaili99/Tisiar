@@ -17,7 +17,7 @@ import {
 } from '../types/marketplace';
 import { ProspectRecord } from './outreachService';
 import { MerchantSubscriptionRecord } from './billingService';
-import { getCachedShortUrl, getPromoBaseOrigin } from './shortLinkService';
+import { getCachedShortUrl, getPlatformShortUrl, getPromoBaseOrigin } from './shortLinkService';
 
 export type AudienceSegmentId =
   | 'ferraille_merchants'
@@ -263,7 +263,7 @@ export function buildUtmLink(
   const full = !includeUtm
     ? base
     : `${base}/?utm_source=${encodeURIComponent(source)}&utm_medium=auto_promo&utm_campaign=${encodeURIComponent(campaign.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_') || 'auto_promo')}`;
-  return getCachedShortUrl(full) || full;
+  return getCachedShortUrl(full) || getPlatformShortUrl();
 }
 
 export function generateTargetedPromoDraft(params: {
@@ -609,7 +609,9 @@ export async function enhancePromoDraftWithAi(
     if (res.ok) {
       const data = (await res.json()) as { ok?: boolean; reply?: string };
       if (data.ok && typeof data.reply === 'string' && data.reply.trim()) {
-        const cleanReply = data.reply.trim();
+        const rawReply = data.reply.trim();
+        const shortUrl = draft.targetUrl || getPlatformShortUrl();
+        const cleanReply = /https?:\/\//i.test(rawReply) ? rawReply : `${rawReply}\n🔗 ${shortUrl}`;
         const updated: PromoDraftRecord = {
           ...draft,
           source: 'ai',
@@ -676,9 +678,10 @@ export function buildSubscriptionRenewalWhatsAppUrl(
   const cleanPhone = cleanWhatsAppPhone(merchant.whatsapp || merchant.phone);
   const d17Info = settings.admin_d17_phone ? ` (${settings.admin_d17_phone})` : '';
   const tgHandle = settings.telegram_handle || '@Katounsi';
+  const shortUrl = getPlatformShortUrl(settings.custom_promo_url);
   const msg =
     daysLeft <= 0
-      ? `عسلامة ${merchant.nameAr} 👋 اشتراكك في منصة قطعة تونس (Qit'a TN) انتهت صلاحيته. باش تواصل استقبال طلبات قطع الغيار دون انقطاع، جدّد باقتك الآن عبر D17${d17Info} (القياسية 50 د.ت / موثّق Pro بـ 90 د.ت). لأي مساعدة: ${tgHandle}`
-      : `عسلامة ${merchant.nameAr} 👋 تذكير ودي من إدارة قطعة تونس: باقي ${daysLeft} يوم على انتهاء اشتراكك. تقدر تجدّد مبكراً عبر D17${d17Info} باش ما تفوتك حتى طلبية في ولايتك! للمساعدة: ${tgHandle}`;
+      ? `عسلامة ${merchant.nameAr} 👋 اشتراكك في منصة قطعة تونس (Qit'a TN) انتهت صلاحيته. باش تواصل استقبال طلبات قطع الغيار دون انقطاع، جدّد باقتك الآن عبر D17${d17Info} (القياسية 50 د.ت / موثّق Pro بـ 90 د.ت).\n🔗 ${shortUrl} | للمساعدة: ${tgHandle}`
+      : `عسلامة ${merchant.nameAr} 👋 تذكير ودي من إدارة قطعة تونس: باقي ${daysLeft} يوم على انتهاء اشتراكك. تقدر تجدّد مبكراً عبر D17${d17Info} باش ما تفوتك حتى طلبية في ولايتك!\n🔗 ${shortUrl} | للمساعدة: ${tgHandle}`;
   return getWhatsAppUrl(cleanPhone, msg);
 }

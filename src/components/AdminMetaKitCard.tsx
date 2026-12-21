@@ -16,7 +16,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAppSettings } from '../context/SettingsContext';
-import { getPromoBaseOrigin } from '../services/shortLinkService';
+import { getPlatformShortUrl, getPromoBaseOrigin } from '../services/shortLinkService';
 import { Language } from '../types/marketplace';
 
 interface AdminMetaKitCardProps {
@@ -99,15 +99,19 @@ export const AdminMetaKitCard: React.FC<AdminMetaKitCardProps> = ({
     },
   ];
 
+  const shortPlatformUrl = getPlatformShortUrl(settings.custom_promo_url);
+
   const metaTemplateBodyAr = `عسلامة {{1}} 👋
 معاك فريق منصة قطعة تونس (Qit'a TN).
 نحبّوا ندعيوك تسجّل محلك في {{2}} المختص في {{3}} مجاناً لمدة شهرين (60 يوم) لاستقبال طلبات حقيقية لقطع الغيار مباشرة على هاتفك.
 
+🔗 رابط المنصة: ${shortPlatformUrl}
 للإلغاء أرسل STOP.`;
 
   const metaTemplateBodyFr = `Bonjour {{1}},
 L'équipe Qit'a TN vous invite à inscrire votre boutique à {{2}} (spécialité : {{3}}) gratuitement pendant 2 mois (60 jours) pour recevoir des demandes réelles de pièces auto.
 
+🔗 Lien : ${shortPlatformUrl}
 Répondez STOP pour vous désinscrire.`;
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);

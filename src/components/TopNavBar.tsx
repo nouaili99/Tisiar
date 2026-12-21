@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { getWhatsAppUrl, useAppSettings } from '../context/SettingsContext';
+import { getPlatformShortUrl } from '../services/shortLinkService';
 import { AppTab, Language, ThemeMode } from '../types/marketplace';
 import { TranslationBundle } from '../i18n/translations';
 import { QitaLogoMark } from './BrandMark';
@@ -213,8 +214,8 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
             href={getWhatsAppUrl(
               settings.whatsapp_number,
               lang === 'ar'
-                ? "السلام عليكم، أتواصل معكم عبر منصة قطعة تونس (Qit'a TN)."
-                : "Bonjour, je vous contacte via Qit'a TN."
+                ? `السلام عليكم، أتواصل معكم عبر منصة قطعة تونس (Qit'a TN): ${getPlatformShortUrl(settings.custom_promo_url)}`
+                : `Bonjour, je vous contacte via Qit'a TN (${getPlatformShortUrl(settings.custom_promo_url)}).`
             )}
             target="_blank"
             rel="noopener noreferrer"

@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { getTelegramUrl, getWhatsAppUrl, useAppSettings } from '../context/SettingsContext';
+import { getPlatformShortUrl } from '../services/shortLinkService';
 import {
   CAR_BRANDS,
   TUNISIA_GOVERNORATES,
@@ -189,10 +190,11 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
   const buildWhatsappHref = (workshop: MechanicWorkshop) => {
     const cleanWa = workshop.whatsapp.replace(/\D/g, '');
     const name = lang === 'ar' ? workshop.workshopNameAr : workshop.workshopNameFr;
+    const shortUrl = getPlatformShortUrl(liveSettings.custom_promo_url);
     const msg =
       lang === 'ar'
-        ? `السلام عليكم ${name}، تواصلت معكم عبر منصة تيكسيار (Texiar) بخصوص خدمة ميكانيك / تركيب قطعة غيار.`
-        : `Bonjour ${name}, je vous contacte via Texiar concernant un diagnostic ou le montage d'une pièce.`;
+        ? `السلام عليكم ${name}، تواصلت معكم عبر منصة تيكسيار (Texiar) بخصوص خدمة ميكانيك / تركيب قطعة غيار: ${shortUrl}`
+        : `Bonjour ${name}, je vous contacte via Texiar (${shortUrl}) concernant un diagnostic ou le montage d'une pièce.`;
     return `https://wa.me/${cleanWa}?text=${encodeURIComponent(msg)}`;
   };
 
@@ -252,7 +254,7 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
                 <a
                   href={getWhatsAppUrl(
                     liveSettings.whatsapp_number,
-                    'مرحباً فريق قطعة تونس، قمت بتسجيل ورشة ميكانيك جديدة على المنصة وأرغب في تأكيد التوثيق.'
+                    `مرحباً فريق قطعة تونس، قمت بتسجيل ورشة ميكانيك جديدة على المنصة وأرغب في تأكيد التوثيق: ${getPlatformShortUrl(liveSettings.custom_promo_url)}`
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -264,7 +266,7 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
                 <a
                   href={getTelegramUrl(
                     liveSettings.telegram_handle,
-                    `مرحباً فريق قطعة تونس (${liveSettings.telegram_handle})، قمت بتسجيل ورشة ميكانيك جديدة على المنصة وأرغب في تأكيد التوثيق.`
+                    `مرحباً فريق قطعة تونس (${liveSettings.telegram_handle})، قمت بتسجيل ورشة ميكانيك جديدة على المنصة وأرغب في تأكيد التوثيق: ${getPlatformShortUrl(liveSettings.custom_promo_url)}`
                   )}
                   target="_blank"
                   rel="noopener noreferrer"

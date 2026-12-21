@@ -28,6 +28,7 @@ const failedAttempts = new Map<string, { count: number; lockedUntil: number }>()
 const shortLinks = new Map<string, string>();
 const externalShortCache = new Map<string, string>();
 let shortLinkCounter = 1;
+const DEFAULT_PLATFORM_SHORT_URL = 'https://is.gd/v5qWka';
 
 interface WhatsAppInboxEntry {
   id: string;
@@ -483,6 +484,33 @@ async function startServer() {
     });
   });
 
+  app.get('/api/short-links/default', async (_req, res) => {
+    const targetUrl = 'https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app/';
+    const cached = externalShortCache.get(targetUrl);
+    if (cached) {
+      res.json({ shortUrl: cached, provider: 'cache' });
+      return;
+    }
+    try {
+      const isGdRes = await fetch(
+        `https://is.gd/create.php?format=simple&url=${encodeURIComponent(targetUrl)}`,
+        { signal: AbortSignal.timeout(4000) }
+      );
+      if (isGdRes.ok) {
+        const text = (await isGdRes.text()).trim();
+        const parsedShort = new URL(text);
+        if (parsedShort.protocol === 'https:' && parsedShort.hostname === 'is.gd') {
+          externalShortCache.set(targetUrl, parsedShort.toString());
+          res.json({ shortUrl: parsedShort.toString(), provider: 'is.gd' });
+          return;
+        }
+      }
+    } catch {
+      // Fallback to pre-verified is.gd short link
+    }
+    res.json({ shortUrl: DEFAULT_PLATFORM_SHORT_URL, provider: 'default' });
+  });
+
   app.get('/s/:code', (req, res) => {
     const code = String(req.params.code || '').trim().toLowerCase();
     const target = shortLinks.get(code);
@@ -592,18 +620,23 @@ async function startServer() {
       return;
     }
 
+    const defaultShort =
+      externalShortCache.get('https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app/') ||
+      DEFAULT_PLATFORM_SHORT_URL;
+
     try {
       const interaction = await aiClient.interactions.create({
         model: 'gemini-helium',
-        system_instruction: systemPrompt,
+        system_instruction: `${systemPrompt}\nOfficial short platform link (include it when inviting or welcoming users): ${defaultShort}`,
         input: question,
         store: false,
       });
-      const reply = interaction.output_text?.trim();
-      if (!reply) {
+      const replyRaw = interaction.output_text?.trim();
+      if (!replyRaw) {
         res.json({ ok: false, fallback: true, reason: 'EMPTY_REPLY' });
         return;
       }
+      const reply = /https?:\/\//i.test(replyRaw) ? replyRaw : `${replyRaw}\n🔗 ${defaultShort}`;
       res.json({ ok: true, reply, model: 'gemini-helium' });
     } catch (err) {
       res.json({
@@ -999,10 +1032,14 @@ async function startServer() {
       return;
     }
 
+    const defaultShort =
+      externalShortCache.get('https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app/') ||
+      DEFAULT_PLATFORM_SHORT_URL;
+
     const customText =
       typeof req.body?.message === 'string' && req.body.message.trim()
         ? req.body.message.trim().slice(0, 500)
-        : 'اختبار ربط WhatsApp Cloud API لمنصة قطعة تونس (Qit\'a TN) — الربط يعمل بنجاح!';
+        : `عسلامة! اختبار ربط WhatsApp Cloud API لمنصة قطعة تونس (Qit'a TN) — الربط يعمل بنجاح!\n🔗 ${defaultShort}`;
 
     const templateName =
       typeof req.body?.templateName === 'string' && req.body.templateName.trim()
@@ -1176,11 +1213,15 @@ async function startServer() {
 
             const waReady = Boolean(getWhatsAppToken() && getWhatsAppPhoneNumberId());
 
+            const shortLink =
+              externalShortCache.get('https://ais-pre-2vqys3f573h5zire52trhx-214489662090.europe-west1.run.app/') ||
+              DEFAULT_PLATFORM_SHORT_URL;
+
             if (isStop) {
               whatsappOptOuts.add(from);
               if (waReady) {
                 try {
-                  const reply = 'تم إيقاف الرسائل بنجاح. مرحباً بك في أي وقت على قطعة تونس (Qit\'a TN).';
+                  const reply = `تم إيقاف الرسائل بنجاح. مرحباً بك في أي وقت على قطعة تونس (Qit'a TN): ${shortLink}`;
                   await sendMetaWhatsAppMessage({ to: from, messageText: reply });
                   inboxItem.repliedText = reply;
                 } catch {
@@ -1192,12 +1233,15 @@ async function startServer() {
                 const interaction = await aiClient.interactions.create({
                   model: 'gemini-helium',
                   system_instruction:
-                    "You are the official WhatsApp assistant for Qit'a TN (قطعة تونس). Reply concisely (2-3 sentences max) in friendly Tunisian Arabic or French depending on the user's message. IMPORTANT: The platform is 100% free right now during the 2-month launch phase — do NOT mention paid subscriptions, D17 fees, or commissions. Help merchants join for free and buyers post spare-part requests.",
+                    `You are the official WhatsApp assistant for Qit'a TN (قطعة تونس). Reply concisely (2-3 sentences max) in friendly Tunisian Arabic or French depending on the user's message. IMPORTANT: The platform is 100% free right now during the 2-month launch phase — do NOT mention paid subscriptions, D17 fees, or commissions. Help merchants join for free and buyers post spare-part requests, and ALWAYS include the short platform link ${shortLink} in your greeting/reply.`,
                   input: text,
                   store: false,
                 });
-                const aiReply = interaction.output_text?.trim().slice(0, 1200);
-                if (aiReply) {
+                const aiReplyRaw = interaction.output_text?.trim().slice(0, 1100);
+                if (aiReplyRaw) {
+                  const aiReply = /https?:\/\//i.test(aiReplyRaw)
+                    ? aiReplyRaw
+                    : `${aiReplyRaw}\n🔗 ${shortLink}`;
                   await sendMetaWhatsAppMessage({ to: from, messageText: aiReply });
                   inboxItem.repliedText = aiReply;
                 }

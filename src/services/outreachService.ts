@@ -24,7 +24,12 @@ import {
   isFirebaseConfigured,
 } from '../lib/firebase';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import { getCachedShortUrl, getPromoBaseOrigin } from './shortLinkService';
+import {
+  getCachedShortUrl,
+  getPlatformShortUrl,
+  getPromoBaseOrigin,
+  shortenPromoUrl,
+} from './shortLinkService';
 
 export type ProspectStatus =
   | 'new'
@@ -114,23 +119,25 @@ export const DEFAULT_INVITE_TEMPLATE = `عسلامة {{name}} 👋
 معاك فريق منصة قطعة تونس (Qit'a TN).
 نحبّوا ندعيوك تسجّل محلك المختص في {{specialty}} ({{governorate}}) مجاناً لمدة شهرين (60 يوم تجربة كاملة بلاش معاليم) بش توصلك طلبات حقيقية من الحرفاء في 24 ولاية مباشرة على تليفونك.
 
-سجّل الآن أو ابعثلنا ميساج مباشرة على تليغرام:
-{{telegram}}
+🔗 رابط المنصة: {{url}}
+أو ابعثلنا ميساج مباشرة على تليغرام: {{telegram}}
 
-Bonjour {{name}}, rejoignez Qit'a TN ({{telegram}}) gratuitement pendant 2 mois pour recevoir des demandes de pièces réelles dans {{governorate}}.`;
+Bonjour {{name}}, rejoignez Qit'a TN ({{url}}) gratuitement pendant 2 mois pour recevoir des demandes de pièces réelles dans {{governorate}}.`;
 
 export const DEFAULT_CATEGORY_TEMPLATES: Record<ProspectCategory, string[]> = {
   ferraille: [
     `عسلامة خويا {{name}} 👋
 معاك إدارة منصة **قطعة تونس (Qit'a TN)**.
 عندنا طلبات يومية على قطع الغيار المستعملة ({{specialty}}) في {{governorate}} و24 ولاية. التسجيل حالياً **مجاني 100% لمدة شهرين** بلا أي معاليم أو اشتراكات.
-كان يهمك توصلك طلبات الحرفاء مباشرة، ابعثلنا اسم المحل ولا تواصل على تليغرام: {{telegram}}`,
+🔗 رابط المنصة: {{url}}
+وتواصل معنا على تليغرام: {{telegram}}`,
     `صباح الخير / عسلامة {{name}}،
 أطلقنا منصة **قطعة تونس** لربط محلات الفيراي مباشرة بالمشترين والميكانيكيين في كامل تونس.
 لمدة شهرين الأولين الخدمة **بلاش مصاريف** — سجّل {{shop}} المختص في {{specialty}} ({{governorate}}) وتلقى الطلبات على هاتفك: {{url}}`,
     `Bonjour {{name}},
 La plateforme Qit'a TN connecte les ferrailles de {{governorate}} directement aux acheteurs ({{specialty}}).
-Lancement 100% gratuit pendant 2 mois (aucun frais). Intéressé ? Répondez ici ou sur Telegram : {{telegram}}`,
+Lancement 100% gratuit pendant 2 mois (aucun frais).
+🔗 Lien : {{url}} | Telegram : {{telegram}}`,
   ],
   dealer: [
     `عسلامة {{name}} 👋
@@ -139,7 +146,8 @@ Lancement 100% gratuit pendant 2 mois (aucun frais). Intéressé ? Répondez ici
 تنجم تسجّل محلك {{shop}} توا من هنا: {{url}}`,
     `Bonjour {{name}},
 Rejoignez l'annuaire Qit'a TN pour recevoir des demandes ciblées de pièces neuves ({{specialty}}) à {{governorate}}.
-2 mois d'accès 100% gratuit sans commission. Contact : {{telegram}}`,
+2 mois d'accès 100% gratuit sans commission.
+🔗 Lien : {{url}} | Contact : {{telegram}}`,
   ],
   mechanic: [
     `عسلامة شاف {{name}} 👋
@@ -147,7 +155,7 @@ Rejoignez l'annuaire Qit'a TN pour recevoir des demandes ciblées de pièces neu
 التسجيل **مجاني 100% لمدة شهرين** بلا معاليم: {{url}}`,
     `Bonjour {{name}},
 Inscrivez votre garage {{shop}} ({{governorate}}) gratuitement sur Qit'a TN : plus de visibilité client + devis pièces rapides auprès des vendeurs vérifiés ({{specialty}}).
-100% gratuit pendant 2 mois : {{telegram}}`,
+100% gratuit pendant 2 mois : {{url}} | Telegram : {{telegram}}`,
   ],
   buyer: [
     `عسلامة {{name}} 👋
@@ -175,45 +183,45 @@ export const DEFAULT_FAQ_RULES: OutreachFaqRule[] = [
     topic: 'Free Trial / شهرين مجاني',
     keywords: ['مجاني', 'مجانا', 'بلاش', 'تجربة', 'شهرين', 'trial', 'gratuit', 'free', 'essai', '60'],
     answerAr:
-      'مرحبا بيك في قطعة تونس! حالياً عندك تجربة مجانية لمدة شهرين (60 يوم) باش تستقبل طلبات حقيقية من 24 ولاية وتجرّب المنصة بكل أريحية. باش تفعّل حسابك الآن ابعثلنا اسم المحل والولاية على تليغرام @Katounsi أو سجّل مباشرة في المنصة!',
+      'مرحبا بيك في قطعة تونس! حالياً عندك تجربة مجانية لمدة شهرين (60 يوم) باش تستقبل طلبات حقيقية من 24 ولاية وتجرّب المنصة بكل أريحية. سجّل مباشرة عبر الرابط: https://is.gd/v5qWka أو تواصل معنا على @Katounsi!',
     answerFr:
-      "Bienvenue sur Qit'a TN ! Vous bénéficiez de 2 mois d'essai gratuit (60 jours) pour recevoir des demandes réelles sur les 24 gouvernorats. Écrivez-nous sur Telegram @Katounsi ou inscrivez-vous directement sur la plateforme !",
+      "Bienvenue sur Qit'a TN ! Vous bénéficiez de 2 mois d'essai gratuit (60 jours) pour recevoir des demandes réelles sur les 24 gouvernorats. Inscrivez-vous ici : https://is.gd/v5qWka ou écrivez-nous sur Telegram @Katounsi !",
   },
   {
     id: 'faq_d17',
     topic: 'D17 Payment / الدفع عبر D17',
     keywords: ['d17', 'دفع', 'فلوس', 'اشتراك', 'خلص', 'تحويل', 'دينار', 'paiement', 'abonnement', 'tarif', 'prix', 'standard', 'pro', '50', '90', '20', 'نقاط', 'crédit'],
     answerAr:
-      'الدفع على منصة قطعة تونس حصري عبر تطبيق D17 أو بطاقة e-Dinar: الباقة القياسية 50 د.ت/شهر، باقة موثّق Pro بـ 90 د.ت/شهر (شارة ذهبية + أولوية الطلبات)، أو شحن 20 نقطة بـ 20 د.ت لكشف أرقام المشترين. بعد التحويل ترفع صورة الوصل ورقم العملية وتتفعل الباقة في وقت قياسي. لأي استفسار: @Katounsi',
+      'الدفع على منصة قطعة تونس حصري عبر تطبيق D17 أو بطاقة e-Dinar: الباقة القياسية 50 د.ت/شهر، باقة موثّق Pro بـ 90 د.ت/شهر (شارة ذهبية + أولوية الطلبات)، أو شحن 20 نقطة بـ 20 د.ت لكشف أرقام المشترين. بعد التحويل ترفع صورة الوصل ورقم العملية وتتفعل الباقة في وقت قياسي. 🔗 https://is.gd/v5qWka | @Katounsi',
     answerFr:
-      "Le paiement se fait uniquement via D17 / e-Dinar : Standard 50 TND/mois, Vérifié Pro 90 TND/mois (badge Or + priorité), ou Pack 20 crédits à 20 TND. Importez simplement la capture du reçu et la référence dans votre espace Vendeur. Besoin d'aide ? Contactez @Katounsi.",
+      "Le paiement se fait uniquement via D17 / e-Dinar : Standard 50 TND/mois, Vérifié Pro 90 TND/mois (badge Or + priorité), ou Pack 20 crédits à 20 TND. Importez simplement la capture du reçu dans votre espace Vendeur. 🔗 https://is.gd/v5qWka | @Katounsi",
   },
   {
     id: 'faq_escrow',
     topic: 'Safe Escrow / الشراء المضمون',
     keywords: ['escrow', 'وساطة', 'مضمون', 'ضمان', 'شحن', 'ولاية', 'توصيل', 'نصب', 'ثقة', 'sécurisé', 'garantie', 'livraison', 'commission', '5%'],
     answerAr:
-      'خدمة الشراء المضمون (Escrow D17) تحمي التاجر والمشتري معاً في البيع بين الولايات! المشتري يحوّل ثمن القطعة + 5% عمولة أمان للإدارة، وإحنا نأكّدولك إن الفلوس مؤمّنة باش تشحن القطعة وانت مطمئن. أول ما يتأكد الاستلام نحولولك مستحقاتك فوراً عبر D17. للمساعدة: @Katounsi',
+      'خدمة الشراء المضمون (Escrow D17) تحمي التاجر والمشتري معاً في البيع بين الولايات! المشتري يحوّل ثمن القطعة + 5% عمولة أمان للإدارة، وإحنا نأكّدولك إن الفلوس مؤمّنة باش تشحن القطعة وانت مطمئن. 🔗 https://is.gd/v5qWka | للمساعدة: @Katounsi',
     answerFr:
-      "Notre service Escrow-Lite D17 sécurise les ventes inter-gouvernorats ! L'acheteur règle la pièce + 5% de frais de sécurité à l'Admin. Nous bloquons les fonds puis vous confirmons l'expédition. Dès réception validée, votre paiement vous est libéré immédiatement. Support : @Katounsi.",
+      "Notre service Escrow-Lite D17 sécurise les ventes inter-gouvernorats ! L'acheteur règle la pièce + 5% de frais de sécurité à l'Admin. Nous bloquons les fonds puis vous confirmons l'expédition. 🔗 https://is.gd/v5qWka | Support : @Katounsi",
   },
   {
     id: 'faq_verified',
     topic: 'Verified Badge / شارة التوثيق',
     keywords: ['شارة', 'موثق', 'توثيق', 'برو', 'badge', 'vérifié', 'verifie', 'trust', 'أولوية', 'priorité'],
     answerAr:
-      'شارة «موثّق Pro» تعطي محلك مصداقية كبيرة قدام المشترين والميكانيكيين، وتخليك تطلع الأول في مقارنة الأسعار وتستقبل إشعارات الطلبات العاجلة قبل غيرك. تقدر تطلب التفعيل من تبويب الفوترة أو تتواصل مع @Katounsi.',
+      'شارة «موثّق Pro» تعطي محلك مصداقية كبيرة قدام المشترين والميكانيكيين، وتخليك تطلع الأول في مقارنة الأسعار وتستقبل إشعارات الطلبات العاجلة قبل غيرك. 🔗 https://is.gd/v5qWka | تواصل مع @Katounsi',
     answerFr:
-      'Le badge « Vérifié Pro » renforce la confiance des acheteurs et garages, place vos devis en priorité et active les alertes urgentes. Activez-le depuis votre onglet Facturation ou via @Katounsi.',
+      'Le badge « Vérifié Pro » renforce la confiance des acheteurs et garages, place vos devis en priorité et active les alertes urgentes. 🔗 https://is.gd/v5qWka | Contact : @Katounsi',
   },
   {
     id: 'faq_contact',
     topic: 'Telegram & Support / التواصل المباشر',
     keywords: ['تليغرام', 'تليجرام', 'تواصل', 'رقم', 'واتساب', 'إدارة', 'ادارة', 'دعم', 'telegram', 'contact', 'katounsi', 'support', 'admin'],
     answerAr:
-      'تقدر تتواصل مباشرة مع إدارة قطعة تونس في أي وقت على تليغرام: https://t.me/Katounsi (@Katounsi) ونجاوبوك بسرعة بالدارجة أو الفرنسية!',
+      'تقدر تتواصل مباشرة مع إدارة قطعة تونس في أي وقت على تليغرام: https://t.me/Katounsi (@Katounsi) أو عبر المنصة: https://is.gd/v5qWka ونجاوبوك بسرعة بالدارجة أو الفرنسية!',
     answerFr:
-      "Vous pouvez contacter directement l'équipe Qit'a TN à tout moment sur Telegram : https://t.me/Katounsi (@Katounsi) !",
+      "Vous pouvez contacter directement l'équipe Qit'a TN sur Telegram : https://t.me/Katounsi (@Katounsi) ou accéder à la plateforme : https://is.gd/v5qWka !",
   },
 ];
 
@@ -981,14 +989,21 @@ export function renderInviteTemplate(
     prospect.source || prospect.category || 'whatsapp',
     'free_launch'
   );
-  const displayUrl = getCachedShortUrl(trackedUrl) || trackedUrl;
-  return template
+  const displayUrl = getCachedShortUrl(trackedUrl) || getPlatformShortUrl();
+  const hasUrlPlaceholder = /\{\{\s*url\s*\}\}/i.test(template);
+  const rendered = template
     .replace(/\{\{\s*name\s*\}\}/gi, prospect.name || prospect.shopName)
     .replace(/\{\{\s*shop\s*\}\}/gi, prospect.shopName || prospect.name)
     .replace(/\{\{\s*governorate\s*\}\}/gi, prospect.governorate)
     .replace(/\{\{\s*specialty\s*\}\}/gi, prospect.specialtyBrands)
     .replace(/\{\{\s*telegram\s*\}\}/gi, liveTg)
     .replace(/\{\{\s*url\s*\}\}/gi, displayUrl);
+
+  // Guarantee every welcome/invite message (even custom-edited or legacy cached templates) carries the short platform link
+  if (hasUrlPlaceholder || /https?:\/\/is\.gd\/|https?:\/\/tinyurl\.com\//i.test(rendered) || rendered.includes(displayUrl)) {
+    return rendered;
+  }
+  return `${rendered.trim()}\n🔗 ${displayUrl}`;
 }
 
 export function getCategoryTemplateVariant(
@@ -1071,6 +1086,16 @@ export async function sendOutreachBatch(params: {
   if (targets.length === 0) {
     return { ok: false, sentCount: 0, mode: 'queued', error: 'NO_TARGETS' };
   }
+
+  // Pre-shorten tracked campaign links for this batch so automated outreach uses real is.gd short URLs
+  const uniqueTrackedUrls = Array.from(
+    new Set(
+      targets.map((p) => buildTrackedCampaignUrl(p.source || p.category || 'whatsapp', 'free_launch'))
+    )
+  ).slice(0, 5);
+  await Promise.all(
+    uniqueTrackedUrls.map((u) => shortenPromoUrl(u, { preferExternal: true }))
+  );
 
   const messages = targets.map((p) => ({
     id: p.id,
@@ -1241,29 +1266,34 @@ function matchFaqFallback(
   const live = getStoredSettings();
   const liveHandle = live.telegram_handle || TELEGRAM_HANDLE;
   const liveTgUrl = getTelegramUrl(liveHandle);
+  const shortPlatformUrl = getPlatformShortUrl(live.custom_promo_url);
   const isFreeLaunch = live.free_launch_mode !== false;
 
   if (bestRule) {
     if (isFreeLaunch && (bestRule.id === 'faq_d17' || bestRule.id === 'faq_escrow')) {
       return isFrench
-        ? `Excellente nouvelle : Qit'a TN est actuellement 100% gratuit pendant toute la phase de lancement (2 mois) — aucuns frais de service, aucun abonnement ni commission ! Inscrivez-vous ou contactez-nous directement sur Telegram : ${liveTgUrl} (${liveHandle}).`
-        : `خبر ممتاز: منصة قطعة تونس (Qit'a TN) مجانية بالكامل 100% خلال فترة الإطلاق (شهرين كاملين) — لا توجد أي معاليم خدمة أو اشتراكات أو عمولات حالياً! تواصل معنا مباشرة عبر تليغرام: ${liveTgUrl} (${liveHandle}).`;
+        ? `Excellente nouvelle : Qit'a TN est actuellement 100% gratuit pendant toute la phase de lancement (2 mois) — aucuns frais de service, aucun abonnement ni commission ! 🔗 ${shortPlatformUrl} | Telegram : ${liveHandle}.`
+        : `خبر ممتاز: منصة قطعة تونس (Qit'a TN) مجانية بالكامل 100% خلال فترة الإطلاق (شهرين كاملين) — لا توجد أي معاليم خدمة أو اشتراكات أو عمولات حالياً! 🔗 ${shortPlatformUrl} | تليغرام: ${liveHandle}.`;
     }
     if (isFreeLaunch && bestRule.id === 'faq_verified') {
       return isFrench
-        ? `La vérification de votre compte vendeur est 100% gratuite pendant la phase de lancement ! Il suffit de nous envoyer le nom de votre boutique et votre gouvernorat sur Telegram : ${liveTgUrl} (${liveHandle}).`
-        : `توثيق محلك مجاني بالكامل خلال فترة الإطلاق دون أي معاليم! يكفي إرسال اسم المحل والولاية عبر تليغرام: ${liveTgUrl} (${liveHandle}).`;
+        ? `La vérification de votre compte vendeur est 100% gratuite pendant la phase de lancement ! 🔗 ${shortPlatformUrl} | Telegram : ${liveHandle}.`
+        : `توثيق محلك مجاني بالكامل خلال فترة الإطلاق دون أي معاليم! 🔗 ${shortPlatformUrl} | تليغرام: ${liveHandle}.`;
     }
-    return isFrench ? bestRule.answerFr : bestRule.answerAr;
+    const rawRuleAnswer = isFrench ? bestRule.answerFr : bestRule.answerAr;
+    return /https?:\/\/is\.gd\/|https?:\/\/tinyurl\.com\//i.test(rawRuleAnswer) ||
+      rawRuleAnswer.includes(shortPlatformUrl)
+      ? rawRuleAnswer
+      : `${rawRuleAnswer}\n🔗 ${shortPlatformUrl}`;
   }
 
   return isFrench
     ? isFreeLaunch
-      ? `Merci pour votre message ! Qit'a TN est 100% gratuit pendant la phase de lancement (2 mois) sans aucuns frais de service. Contact direct Telegram : ${liveTgUrl} (${liveHandle}).`
-      : `Merci pour votre message ! Qit'a TN vous offre 2 mois d'essai gratuit pour recevoir des demandes de pièces partout en Tunisie, avec paiement D17 et service Escrow sécurisé (${live.escrow_fee_percent}%). Pour vous inscrire ou poser une question précise, contactez-nous directement sur Telegram : ${liveTgUrl} (${liveHandle}).`
+      ? `Merci pour votre message ! Qit'a TN est 100% gratuit pendant la phase de lancement (2 mois) sans aucuns frais de service. 🔗 ${shortPlatformUrl} | Telegram : ${liveHandle}.`
+      : `Merci pour votre message ! Qit'a TN vous offre 2 mois d'essai gratuit pour recevoir des demandes de pièces partout en Tunisie. 🔗 ${shortPlatformUrl} | Telegram : ${liveHandle}.`
     : isFreeLaunch
-      ? `أهلاً بيك في منصة قطعة تونس (Qit'a TN)! المنصة مجانية بالكامل حالياً خلال فترة الإطلاق (شهرين) بدون أي معاليم أو اشتراكات. سجّل الآن أو تواصل معنا مباشرة على تليغرام: ${liveTgUrl} (${liveHandle}).`
-      : `أهلاً بيك في منصة قطعة تونس (Qit'a TN)! عندك حالياً تجربة مجانية لمدة شهرين باش توصلك طلبات قطع الغيار من 24 ولاية، مع دفع حصري عبر D17 وخدمة شراء مضمون (Escrow ${live.escrow_fee_percent}%). سجّل الآن أو تواصل معنا مباشرة على تليغرام: ${liveTgUrl} (${liveHandle}).`;
+      ? `أهلاً بيك في منصة قطعة تونس (Qit'a TN)! المنصة مجانية بالكامل حالياً خلال فترة الإطلاق (شهرين) بدون أي معاليم أو اشتراكات. 🔗 ${shortPlatformUrl} | تليغرام: ${liveHandle}.`
+      : `أهلاً بيك في منصة قطعة تونس (Qit'a TN)! عندك حالياً تجربة مجانية لمدة شهرين باش توصلك طلبات قطع الغيار من 24 ولاية. 🔗 ${shortPlatformUrl} | تليغرام: ${liveHandle}.`;
 }
 
 export async function askOutreachAiAssistant(params: {
@@ -1282,11 +1312,13 @@ export async function askOutreachAiAssistant(params: {
   const live = getStoredSettings();
   const liveHandle = live.telegram_handle || TELEGRAM_HANDLE;
   const liveTgUrl = getTelegramUrl(liveHandle);
+  const shortPlatformUrl = getPlatformShortUrl(live.custom_promo_url);
   const isFreeLaunch = live.free_launch_mode !== false;
   const liveContext = [
     isFreeLaunch
       ? 'IMPORTANT POLICY: The platform is currently in a 2-month 100% FREE launch phase. Do NOT ask users for money, do NOT mention subscriptions, D17 fees, or Escrow commissions right now. Focus only on free registration, real spare-part requests, and direct WhatsApp/phone contact.'
       : `Escrow safe fee percent: ${live.escrow_fee_percent}%`,
+    `Official Short Platform Link (always include in greetings/invitations): ${shortPlatformUrl}`,
     `Official Telegram: ${liveHandle} (${liveTgUrl})`,
     live.whatsapp_number ? `Official WhatsApp: +${live.whatsapp_number.replace(/\D/g, '')}` : '',
   ]
@@ -1306,7 +1338,11 @@ export async function askOutreachAiAssistant(params: {
     if (res.ok) {
       const data = (await res.json()) as { ok?: boolean; reply?: string };
       if (data.ok && typeof data.reply === 'string' && data.reply.trim()) {
-        return { reply: data.reply.trim(), source: 'gemini' };
+        const rawReply = data.reply.trim();
+        const finalReply = /https?:\/\//i.test(rawReply)
+          ? rawReply
+          : `${rawReply}\n🔗 ${shortPlatformUrl}`;
+        return { reply: finalReply, source: 'gemini' };
       }
     }
   } catch {
