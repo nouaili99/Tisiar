@@ -28,6 +28,8 @@ interface TelegramBotStatus {
   webhookMatches: boolean;
   pendingUpdateCount?: number;
   lastErrorMessage?: string;
+  clubUrl?: string;
+  clubTitle?: string;
   error?: string;
 }
 
@@ -358,21 +360,33 @@ export const AdminTelegramBotCard: React.FC<AdminTelegramBotCardProps> = ({
           </li>
           <li>
             <span className="font-mono-tabular font-bold" dir="ltr">
+              /daily
+            </span>{' '}
+            — {isAr ? 'يرسل لك منشور فيسبوك يومي جديد جاهز للنسخ (للمالك فقط).' : 'Post Facebook quotidien prêt (admin).'}
+          </li>
+          <li>
+            <span className="font-mono-tabular font-bold" dir="ltr">
               /report
             </span>{' '}
             — {isAr ? 'يرسل لك فوراً تقرير ذكاء اصطناعي بحالة المنصة (للمالك فقط).' : 'Rapport IA en direct (admin uniquement).'}
           </li>
           <li>
             <span className="font-mono-tabular font-bold" dir="ltr">
-              /id
+              /club
             </span>{' '}
-            — {isAr ? 'يعرض رقم محادثتك (TELEGRAM_CHAT_ID).' : 'Affiche votre TELEGRAM_CHAT_ID.'}
+            — {isAr ? 'يعرض دليل نادي تاكسيار داخل المجموعة (مع ترحيب تلقائي بالجدد).' : 'Guide du club Texiar dans le groupe.'}
           </li>
           <li>
             <span className="font-mono-tabular font-bold" dir="ltr">
-              /help
+              /ask
             </span>{' '}
-            — {isAr ? 'يعرض قائمة الأوامر السريعة.' : 'Affiche les commandes disponibles.'}
+            — {isAr ? 'يسأل مساعد النادي بالذكاء الاصطناعي داخل المجموعة دون إزعاج النقاش.' : 'Pose une question à l’assistant IA du club.'}
+          </li>
+          <li>
+            <span className="font-mono-tabular font-bold" dir="ltr">
+              /id
+            </span>{' '}
+            — {isAr ? 'يعرض رقم محادثتك (TELEGRAM_CHAT_ID).' : 'Affiche votre TELEGRAM_CHAT_ID.'}
           </li>
         </ul>
       </div>
@@ -414,6 +428,22 @@ export const AdminTelegramBotCard: React.FC<AdminTelegramBotCardProps> = ({
           )}
           <span>{isAr ? 'إرسال رسالة اختبار' : 'Envoyer un test'}</span>
         </button>
+
+        {status?.clubUrl && (
+          <a
+            href={status.clubUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-secondary h-10 px-3.5 text-xs inline-flex items-center gap-1.5 border-[#0284C7]/40 text-[#0284C7] dark:text-[#7DD3FC]"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            <span>
+              {isAr
+                ? `نادي تاكسيار (${status.clubTitle || 'مربوط'})`
+                : `Club (${status.clubTitle || 'lié'})`}
+            </span>
+          </a>
+        )}
 
         {botDirectUrl && (
           <a

@@ -8,6 +8,7 @@ export interface AppSettings {
   escrow_fee_percent: number;
   whatsapp_number: string; // format: 216XXXXXXXX (no + or spaces)
   telegram_handle: string;
+  telegram_group_url: string;
   facebook_page_url: string;
   messenger_username: string;
   ntfy_topic: string;
@@ -24,6 +25,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   escrow_fee_percent: 5,
   whatsapp_number: '21623647512',
   telegram_handle: '@Katounsi',
+  telegram_group_url: '',
   facebook_page_url: '',
   messenger_username: '',
   ntfy_topic: 'qita-tn-d17-alerts',
@@ -49,6 +51,14 @@ export function getWhatsAppUrl(phone: string, text?: string): string {
   const cleanText = text?.trim();
   if (!cleanText) return base;
   return `${base}?text=${encodeURIComponent(cleanText)}`;
+}
+
+export function getSafeTelegramGroupUrl(raw?: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (/^https:\/\/(t\.me|telegram\.me)\/[a-zA-Z0-9_+/\-?=]+$/i.test(trimmed)) return trimmed;
+  if (/^@[a-zA-Z0-9_]{4,}$/.test(trimmed)) return `https://t.me/${trimmed.slice(1)}`;
+  return '';
 }
 
 export function getTelegramUrl(handle: string, text?: string): string {
@@ -155,6 +165,9 @@ function normalizeSettings(raw?: Partial<AppSettings> | null): AppSettings {
           ? raw.telegram_handle.trim()
           : `@${raw.telegram_handle.trim()}`
         : DEFAULT_APP_SETTINGS.telegram_handle,
+    telegram_group_url: getSafeTelegramGroupUrl(
+      typeof raw?.telegram_group_url === 'string' ? raw.telegram_group_url : ''
+    ),
     facebook_page_url:
       typeof raw?.facebook_page_url === 'string' ? raw.facebook_page_url.trim() : '',
     messenger_username:

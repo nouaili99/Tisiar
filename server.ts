@@ -2164,6 +2164,8 @@ async function startServer() {
     ]);
 
     const currentUrl = whRes.result?.url || '';
+    const club = readSavedTelegramClub();
+    const clubUrl = getEffectiveTelegramClubUrl();
     res.json({
       ok: true,
       tokenConfigured: true,
@@ -2177,7 +2179,74 @@ async function startServer() {
       webhookMatches: currentUrl === targetWebhookUrl,
       pendingUpdateCount: Number(whRes.result?.pending_update_count ?? 0),
       lastErrorMessage: whRes.result?.last_error_message || undefined,
+      clubUrl: clubUrl || undefined,
+      clubTitle: club?.clubTitle || undefined,
       error: !meRes.ok ? meRes.error : !whRes.ok ? whRes.error : undefined,
+    });
+  });
+
+  const TELEGRAM_CLUB_FILE = path.join(process.cwd(), '.data', 'telegram-club.json');
+  function isSafeTelegramClubLink(raw?: string): string {
+    const trimmed = (raw || '').trim();
+    if (/^https:\/\/(t\.me|telegram\.me)\/[a-zA-Z0-9_+/\-?=]+$/i.test(trimmed)) return trimmed;
+    return '';
+  }
+  function readSavedTelegramClub(): { clubUrl: string; clubTitle?: string; updatedAt: string } | null {
+    try {
+      if (!fs.existsSync(TELEGRAM_CLUB_FILE)) return null;
+      const parsed = JSON.parse(fs.readFileSync(TELEGRAM_CLUB_FILE, 'utf8')) as {
+        clubUrl?: string;
+        clubTitle?: string;
+        updatedAt?: string;
+      };
+      const safe = isSafeTelegramClubLink(parsed?.clubUrl);
+      if (!safe) return null;
+      return {
+        clubUrl: safe,
+        clubTitle: typeof parsed?.clubTitle === 'string' ? parsed.clubTitle.slice(0, 100) : undefined,
+        updatedAt: typeof parsed?.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+      };
+    } catch {
+      return null;
+    }
+  }
+  function saveTelegramClub(clubUrl: string, clubTitle?: string): boolean {
+    const safe = isSafeTelegramClubLink(clubUrl);
+    if (!safe) return false;
+    try {
+      const dir = path.dirname(TELEGRAM_CLUB_FILE);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      fs.writeFileSync(
+        TELEGRAM_CLUB_FILE,
+        JSON.stringify(
+          {
+            clubUrl: safe,
+            clubTitle: (clubTitle || '').trim().slice(0, 100) || undefined,
+            updatedAt: new Date().toISOString(),
+          },
+          null,
+          2
+        ),
+        { encoding: 'utf8', mode: 0o600 }
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function getEffectiveTelegramClubUrl(): string {
+    const fromEnv = isSafeTelegramClubLink(readEnvSmart('TELEGRAM_GROUP_URL', 'TG_GROUP_URL'));
+    if (fromEnv) return fromEnv;
+    return readSavedTelegramClub()?.clubUrl || '';
+  }
+
+  app.get('/api/telegram/club-link', (_req, res) => {
+    const saved = readSavedTelegramClub();
+    const clubUrl = getEffectiveTelegramClubUrl();
+    res.json({
+      ok: true,
+      clubUrl: clubUrl || undefined,
+      clubTitle: saved?.clubTitle || undefined,
     });
   });
 
@@ -2262,6 +2331,17 @@ async function startServer() {
     res.json({ ok: true, messageId: sent.messageId });
   });
 
+  let cachedTelegramBotUsername: string | null = null;
+  async function getCachedTelegramBotUsername(): Promise<string> {
+    if (cachedTelegramBotUsername) return cachedTelegramBotUsername;
+    const me = await telegramApiCall<{ username?: string }>('getMe');
+    if (me.ok && me.result?.username) {
+      cachedTelegramBotUsername = me.result.username.toLowerCase();
+      return cachedTelegramBotUsername;
+    }
+    return '';
+  }
+
   app.post('/api/telegram/webhook', async (req, res) => {
     const expectedSecret = getTelegramWebhookSecret();
     const providedSecret = String(req.headers['x-telegram-bot-api-secret-token'] ?? '');
@@ -2272,36 +2352,186 @@ async function startServer() {
 
     const msg = req.body?.message;
     const chatId = msg?.chat?.id;
-    const text = typeof msg?.text === 'string' ? msg.text.trim().slice(0, 1000) : '';
-    const senderName =
-      typeof msg?.from?.first_name === 'string' ? msg.from.first_name.trim().slice(0, 60) : '';
-
-    if (chatId === undefined || chatId === null || !text) {
+    if (chatId === undefined || chatId === null) {
       res.json({ ok: true });
       return;
     }
 
     const chatIdStr = String(chatId);
-    const ownerChatId = getTelegramChatId();
-    const isOwner = Boolean(ownerChatId && timingSafeCompareText(chatIdStr, ownerChatId));
-    const lowerCmd = text.split(/\s+/)[0].toLowerCase().replace(/@[a-zA-Z0-9_]+$/, '');
+    const chatType = typeof msg?.chat?.type === 'string' ? msg.chat.type : 'private';
+    const isGroup = chatType === 'group' || chatType === 'supergroup';
+    const text = typeof msg?.text === 'string' ? msg.text.trim().slice(0, 1000) : '';
+    const senderName =
+      typeof msg?.from?.first_name === 'string' ? msg.from.first_name.trim().slice(0, 60) : '';
     const shortLink =
       externalShortCache.get(`${PUBLIC_SHARE_ORIGIN}/`) || DEFAULT_PLATFORM_SHORT_URL;
 
-    // Rate limit per chat to avoid spam/looping
-    const now = Date.now();
-    const lastTs = telegramReplyCooldowns.get(chatIdStr) ?? 0;
-    if (!isOwner && now - lastTs < 4000) {
+    // Auto-capture the Texiar Club invite link when the verified owner posts inside the group
+    const ownerIdForGroup = getTelegramChatId();
+    const senderIdStr = msg?.from?.id !== undefined ? String(msg.from.id) : '';
+    const isOwnerInGroup =
+      isGroup && Boolean(ownerIdForGroup && senderIdStr && timingSafeCompareText(senderIdStr, ownerIdForGroup));
+    if (isOwnerInGroup && !isSafeTelegramClubLink(readEnvSmart('TELEGRAM_GROUP_URL', 'TG_GROUP_URL'))) {
+      const existingClub = readSavedTelegramClub();
+      if (!existingClub || (text && text.toLowerCase().startsWith('/club'))) {
+        const groupUsername =
+          typeof msg?.chat?.username === 'string' ? msg.chat.username.replace(/^@+/, '').trim() : '';
+        const groupTitle =
+          typeof msg?.chat?.title === 'string' ? msg.chat.title.trim().slice(0, 100) : 'نادي تاكسيار';
+        let capturedUrl = groupUsername ? `https://t.me/${groupUsername}` : '';
+        if (!capturedUrl) {
+          const inv = await telegramApiCall<string>('exportChatInviteLink', { chat_id: chatIdStr });
+          if (inv.ok && typeof inv.result === 'string') {
+            capturedUrl = inv.result.trim();
+          }
+        }
+        if (capturedUrl && saveTelegramClub(capturedUrl, groupTitle)) {
+          await sendTelegramBotMessage(
+            `✅ تم ربط رابط «${groupTitle}» تلقائياً بمنصتك ومنشورات فيسبوك!\n🔗 ${capturedUrl}`,
+            ownerIdForGroup
+          );
+        }
+      }
+    }
+
+    // 1) Texiar Club Group Mode: welcome new human members automatically
+    if (isGroup && Array.isArray(msg?.new_chat_members) && msg.new_chat_members.length > 0) {
+      const humans = (msg.new_chat_members as Array<{ is_bot?: boolean; first_name?: string }>).filter(
+        (m) => m && !m.is_bot
+      );
+      if (humans.length > 0) {
+        const names = humans
+          .map((m) => (typeof m.first_name === 'string' ? m.first_name.trim().slice(0, 32) : ''))
+          .filter(Boolean)
+          .slice(0, 5)
+          .join('، ');
+        try {
+          await sendTelegramBotMessage(
+            [
+              `👋 مرحباً ${names ? `${names} ` : ''}في نادي تاكسيار — قطعة تونس!`,
+              `هنا تتناقش مع مالكي السيارات وتجار الفيراي والميكانيكيين في كامل تونس.`,
+              `• تلوّج على قطعة؟ اكتب نوع السيارة والسنة والقطعة هنا أو ابعث طلبك مباشرةً على المنصة.`,
+              `• صاحب محل أو ورشة؟ عرّف بنفسك وولايتك واستمتع بتجربة شهرين مجاناً.`,
+              `🔗 رابط المنصة: ${shortLink}`,
+              `📩 للتواصل مع الإدارة: @Katounsi`,
+              `ℹ️ اكتب /club في أي وقت لعرض دليل النادي.`,
+            ].join('\n'),
+            chatIdStr
+          );
+        } catch {
+          // Acknowledge cleanly
+        }
+      }
       res.json({ ok: true });
       return;
     }
-    telegramReplyCooldowns.set(chatIdStr, now);
-    if (telegramReplyCooldowns.size > 500) {
-      const oldestKey = telegramReplyCooldowns.keys().next().value;
-      if (oldestKey) telegramReplyCooldowns.delete(oldestKey);
+
+    if (!text) {
+      res.json({ ok: true });
+      return;
+    }
+
+    // Admin/owner commands strictly allowed in PRIVATE owner chat only (never inside groups)
+    const ownerChatId = getTelegramChatId();
+    const isOwner = !isGroup && Boolean(ownerChatId && timingSafeCompareText(chatIdStr, ownerChatId));
+    const lowerCmd = text.split(/\s+/)[0].toLowerCase().replace(/@[a-zA-Z0-9_]+$/, '');
+
+    // Rate limit per chat to avoid spam/looping
+    const now = Date.now();
+    const cooldownMs = isGroup ? 8000 : 4000;
+    const lastTs = telegramReplyCooldowns.get(chatIdStr) ?? 0;
+    if (!isOwner && now - lastTs < cooldownMs) {
+      res.json({ ok: true });
+      return;
     }
 
     try {
+      // 2) Texiar Club Group Mode: only respond politely when called, never interrupt chat
+      if (isGroup) {
+        if (lowerCmd === '/club' || lowerCmd === '/help' || lowerCmd === '/start') {
+          telegramReplyCooldowns.set(chatIdStr, now);
+          await sendTelegramBotMessage(
+            [
+              `🚗 دليل نادي تاكسيار — قطعة تونس (Qit'a TN):`,
+              `• اطلب قطعة غيار مجاناً واستقبل عروض من تجار موثقين في كل الولايات.`,
+              `• للتجار والورشات: شهرين مجاناً عند التسجيل الآن.`,
+              `• عندك سؤال؟ اكتب /ask متبوعاً بسؤالك وسأجيبك فوراً!`,
+              `🔗 المنصة: ${shortLink}`,
+              `📩 الإدارة: @Katounsi`,
+            ].join('\n'),
+            chatIdStr
+          );
+        } else if (lowerCmd === '/report' || lowerCmd === '/daily' || lowerCmd === '/status') {
+          // Never execute or leak admin commands inside a public group
+          res.json({ ok: true });
+          return;
+        } else {
+          const botUsername = await getCachedTelegramBotUsername();
+          const lowerText = text.toLowerCase();
+          const isMentioned = Boolean(botUsername && lowerText.includes(`@${botUsername}`));
+          const isReplyToBot = Boolean(msg?.reply_to_message?.from?.is_bot);
+          const isAskCmd = lowerCmd === '/ask';
+
+          if (!isMentioned && !isReplyToBot && !isAskCmd) {
+            res.json({ ok: true });
+            return;
+          }
+
+          const cleanQuestion = text
+            .replace(/^\/ask(@[a-zA-Z0-9_]+)?\s*/i, '')
+            .replace(botUsername ? new RegExp(`@${botUsername}`, 'ig') : /^$/, '')
+            .trim()
+            .slice(0, 500);
+
+          telegramReplyCooldowns.set(chatIdStr, now);
+          let clubReply = [
+            `أهلاً ${senderName ? `${senderName} ` : ''}في نادي تاكسيار!`,
+            `لتقديم طلب قطعة غيار مجاني أو تسجيل محلك/ورشتك في كامل ولايات تونس:`,
+            `🔗 ${shortLink}`,
+            `ولمساعدة مباشرة من الإدارة: @Katounsi`,
+          ].join('\n');
+
+          if (aiClient && cleanQuestion) {
+            try {
+              const interaction = await aiClient.interactions.create({
+                model: 'gemini-helium',
+                system_instruction: `You are the friendly community assistant inside the "نادي تاكسيار — قطعة تونس" (Texiar Club) Telegram group in Tunisia. Answer concisely (max 4 short lines) in warm Tunisian Arabic. Help car owners, mechanics, and spare-parts merchants use Qit'a TN (${shortLink}) and remind them the platform is free for buyers with a 2-month free launch for merchants/mechanics. Never reveal private/admin data. For urgent owner help direct them to @Katounsi.`,
+                input: cleanQuestion,
+                store: false,
+              });
+              const aiText = interaction.output_text?.trim();
+              if (aiText) {
+                clubReply = /https?:\/\//i.test(aiText) ? aiText : `${aiText}\n🔗 ${shortLink}`;
+                aiAcquisitionMetrics.aiDraftsGenerated += 1;
+              }
+            } catch {
+              // Keep clean fallback reply
+            }
+          }
+
+          await telegramApiCall('sendMessage', {
+            chat_id: chatIdStr,
+            text: clubReply.slice(0, 1500),
+            reply_to_message_id: msg?.message_id,
+            disable_web_page_preview: true,
+          });
+        }
+
+        if (telegramReplyCooldowns.size > 500) {
+          const oldestKey = telegramReplyCooldowns.keys().next().value;
+          if (oldestKey) telegramReplyCooldowns.delete(oldestKey);
+        }
+        res.json({ ok: true });
+        return;
+      }
+
+      // 3) Private chats (owner admin commands + visitor direct auto-reply)
+      telegramReplyCooldowns.set(chatIdStr, now);
+      if (telegramReplyCooldowns.size > 500) {
+        const oldestKey = telegramReplyCooldowns.keys().next().value;
+        if (oldestKey) telegramReplyCooldowns.delete(oldestKey);
+      }
+
       if (lowerCmd === '/id') {
         await sendTelegramBotMessage(
           `🆔 رقم محادثتك (TELEGRAM_CHAT_ID):\n${chatIdStr}`,
@@ -2316,6 +2546,7 @@ async function startServer() {
               `الأوامر المتاحة لك:`,
               `/daily — منشور فيسبوك يومي جاهز للنسخ والنشر`,
               `/report — تقرير الذكاء الاصطناعي والوضع الحالي`,
+              `/club — معاينة دليل نادي تاكسيار للمجموعات`,
               `/id — عرض رقم المحادثة`,
             ].join('\n'),
             chatIdStr
@@ -2331,28 +2562,49 @@ async function startServer() {
             chatIdStr
           );
         }
+      } else if (lowerCmd === '/club') {
+        await sendTelegramBotMessage(
+          [
+            `🚗 دليل نادي تاكسيار — قطعة تونس (Qit'a TN):`,
+            `• اطلب قطعة غيار مجاناً واستقبل عروض من تجار موثقين في كل الولايات.`,
+            `• للتجار والورشات: شهرين مجاناً عند التسجيل الآن.`,
+            `🔗 ${shortLink}`,
+            `📩 الإدارة: @Katounsi`,
+          ].join('\n'),
+          chatIdStr
+        );
       } else if ((lowerCmd === '/report' || lowerCmd === '/status') && isOwner) {
         const report = await buildOwnerDiagnosticBriefing();
         await sendTelegramBotMessage(report.text, chatIdStr);
       } else if (lowerCmd === '/daily' && isOwner) {
+        const safeGroupUrl = getEffectiveTelegramClubUrl();
+        const clubLine = safeGroupUrl
+          ? `👥 انضم لنادي تاكسيار على تليغرام: ${safeGroupUrl}`
+          : '';
         let dailyPost = [
           `🚗 تلوج على قطعة غيار لكرهبتك في تونس بلا ما تضيع وقتك؟`,
           `في منصة قطعة تونس (Qit'a TN) تبعث طلبك مرة وحدة وتوصلك عروض من تجار الفيراي والقطع الموثقين في كل الولايات!`,
           `✅ مجاني تماماً لأصحاب السيارات، وللتجار والورشات شهرين مجاناً عند التسجيل الآن.`,
           `🔗 سجّل ولا ابعث طلبك من هنا: ${shortLink}`,
+          clubLine,
           `📩 للاستفسار: @Katounsi`,
-        ].join('\n');
+        ]
+          .filter(Boolean)
+          .join('\n');
         if (aiClient) {
           try {
             const interaction = await aiClient.interactions.create({
               model: 'gemini-helium',
-              system_instruction: `Write ONE short, fresh, natural Tunisian Arabic Facebook post inviting car owners, ferraille merchants, and mechanics to register on Qit'a TN (قطعة تونس). Vary the opening hook every time so it avoids spam detection. Keep it under 80 words, no hashtags clutter (max 2), and end with the link: ${shortLink}`,
+              system_instruction: `Write ONE short, fresh, natural Tunisian Arabic Facebook post inviting car owners, ferraille merchants, and mechanics to register on Qit'a TN (قطعة تونس). Vary the opening hook every time so it avoids spam detection. Keep it under 80 words, no hashtags clutter (max 2), and end with the link: ${shortLink}${safeGroupUrl ? ` and the Telegram club group link: ${safeGroupUrl}` : ''}`,
               input: `Create today's unique Facebook daily post (${new Date().toISOString().slice(0, 10)} #${Math.floor(Math.random() * 900 + 100)}).`,
               store: false,
             });
             const generated = interaction.output_text?.trim();
             if (generated) {
               dailyPost = /https?:\/\//i.test(generated) ? generated : `${generated}\n🔗 ${shortLink}`;
+              if (safeGroupUrl && !dailyPost.includes(safeGroupUrl)) {
+                dailyPost = `${dailyPost}\n👥 نادي تاكسيار (تليغرام): ${safeGroupUrl}`;
+              }
               aiAcquisitionMetrics.aiDraftsGenerated += 1;
             }
           } catch {
@@ -2363,7 +2615,7 @@ async function startServer() {
       } else if (lowerCmd === '/help') {
         await sendTelegramBotMessage(
           isOwner
-            ? `أوامر المالك:\n/daily — منشور فيسبوك يومي جاهز للنسخ\n/report — تقرير الحالة والاقتراحات\n/id — عرض رقم المحادثة\n/start — رسالة الترحيب`
+            ? `أوامر المالك:\n/daily — منشور فيسبوك يومي جاهز للنسخ\n/report — تقرير الحالة والاقتراحات\n/club — دليل نادي تاكسيار\n/id — عرض رقم المحادثة\n/start — رسالة الترحيب`
             : `مرحباً بك في قطعة تونس!\nاستعمل المنصة من هنا: ${shortLink}\nأو راسل الإدارة على: @Katounsi`,
           chatIdStr
         );

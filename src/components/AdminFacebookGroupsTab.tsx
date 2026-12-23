@@ -20,7 +20,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { getTelegramUrl, useAppSettings } from '../context/SettingsContext';
+import { getSafeTelegramGroupUrl, getTelegramUrl, useAppSettings } from '../context/SettingsContext';
 import { AdminFacebookDailyHub } from './AdminFacebookDailyHub';
 import { buildNtfySubscribeUrls, getStoredNtfyConfig } from '../lib/ntfy';
 import { TUNISIA_GOVERNORATES, getGovernorateLabel } from '../data/tunisiaCatalog';
@@ -336,6 +336,19 @@ export const AdminFacebookGroupsTab: React.FC<AdminFacebookGroupsTabProps> = ({
   onConnectGoogleAdmin,
 }) => {
   const { settings } = useAppSettings();
+  const [autoClubUrl, setAutoClubUrl] = useState('');
+  useEffect(() => {
+    let active = true;
+    fetch('/api/telegram/club-link')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { clubUrl?: string } | null) => {
+        if (active && d?.clubUrl) setAutoClubUrl(getSafeTelegramGroupUrl(d.clubUrl));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const baseShortUrl = getPlatformShortUrl(settings.custom_promo_url);
   const isFreeLaunch = settings.free_launch_mode !== false;
 
@@ -509,6 +522,8 @@ export const AdminFacebookGroupsTab: React.FC<AdminFacebookGroupsTabProps> = ({
     shortUrl?: string;
   }) => {
     const link = opts.shortUrl || baseShortUrl;
+    const clubUrl = getSafeTelegramGroupUrl(settings.telegram_group_url) || autoClubUrl;
+    const clubLine = clubUrl ? `\n👥 انضم لنادي تاكسيار على تليغرام: ${clubUrl}` : '';
     const freeNoteAr = isFreeLaunch
       ? '✅ التسجيل والخدمة **مجانية 100%** الآن خلال فترة الإطلاق (60 يوم بلا أي اشتراك أو عمولة).'
       : '✅ مقارنة شفافة بين التجار الموثقين في 24 ولاية.';
@@ -518,28 +533,28 @@ export const AdminFacebookGroupsTab: React.FC<AdminFacebookGroupsTabProps> = ({
 أطلقنا منصة **قطعة تونس (Qit'a TN)** باش نربطوكم مباشرة بالمشترين والميكانيكيين اللي يلوّجوا يومياً على القطع بالماركة ورقم الهيكل (VIN).
 ${freeNoteAr}
 📲 سجّل محلك في دقيقة واحدة واستقبل الطلبات على هاتفك:
-🔗 ${link}`;
+🔗 ${link}${clubLine}`;
     }
 
     if (opts.pitchGoal === 'mechanics') {
       return `تحية طيبة لأسطاوات وورشات الميكانيك والديانوستيك في ${opts.region} 🔧⚡
 مع منصة **قطعة تونس (Qit'a TN)** تنجم تنشر ورشتك في الدليل التونسي باش يلقاوك الحرفاء بسهولة، وفي نفس الوقت تطلب أي قطعة غيار بالـ VIN وتجيك عروض الأسعار مباشرة من محلات الفيراي والقطع الجديدة.
 ${freeNoteAr}
-🔗 ادخل سجّل ورشتك من هنا: ${link}`;
+🔗 ادخل سجّل ورشتك من هنا: ${link}${clubLine}`;
     }
 
     if (opts.pitchGoal === 'buyers') {
       return `تلوّج على قطعة غيار لسيارتك في ${opts.region} وما لقيتهاش ولا تخاف من الأسعار؟ 🚗🔧
 في منصة **قطعة تونس (Qit'a TN)** تكتب نوع سيارتك والقطعة المطلوبة مرة واحدة، ويوصلك الرد وعروض الأسعار من محلات الفيراي وقطع الغيار الموثقة في كامل ولايات تونس.
 ${freeNoteAr}
-🔗 جرب اطلب قطعتك توا: ${link}`;
+🔗 جرب اطلب قطعتك توا: ${link}${clubLine}`;
     }
 
     return `عسلامة شباب ${opts.region} 👋🔧
 منصة **قطعة تونس (Qit'a TN)** تجمع أصحاب السيارات، محلات الفيراي، قطع الغيار الجديدة، وورشات الميكانيك في بلاصة وحدة لكل ولايات تونس.
 ${freeNoteAr}
 🚗 تحب تشري قطعة أو تسجّل محلك/ورشتك؟ ادخل من هنا:
-🔗 ${link}`;
+🔗 ${link}${clubLine}`;
   };
 
   const handleGenerateAiPost = async (opts: {
@@ -552,6 +567,7 @@ ${freeNoteAr}
     utmSource: string;
   }) => {
     setAiGeneratingId(opts.id);
+    const clubUrl = getSafeTelegramGroupUrl(settings.telegram_group_url) || autoClubUrl;
     const goalPrompt =
       opts.pitchGoal === 'merchants'
         ? 'جذب أصحاب محلات الفيراي وقطع الغيار للتسجيل واستقبال طلبات المشترين'
@@ -566,7 +582,7 @@ ${freeNoteAr}
 الشروط:
 - 4 إلى 6 أسطر فقط، بدون إطالة أو مبالغة حتى لا يرفضه مديرو المجموعة.
 - أذكر أن المنصة ${isFreeLaunch ? 'مجانية 100% حالياً لمدة شهرين (60 يوم) بدون أي عمولة أو معاليم' : 'تساعد على مقارنة العروض الموثوقة في 24 ولاية'}.
-- اترك سطراً في النهاية يحتوي على الرابط المختصر ${baseShortUrl}.`;
+- اترك سطراً في النهاية يحتوي على الرابط المختصر ${baseShortUrl}.${clubUrl ? `\n- أضف سطراً للانضمام لنادي تاكسيار على تليغرام: ${clubUrl}.` : ''}`;
 
     const res = await askOutreachAiAssistant({
       question: prompt,
@@ -574,10 +590,15 @@ ${freeNoteAr}
       lang: lang === 'fr' ? 'fr' : 'ar',
     });
 
+    const finalPost =
+      clubUrl && !res.reply.includes(clubUrl)
+        ? `${res.reply.trim()}\n👥 نادي تاكسيار (تليغرام): ${clubUrl}`
+        : res.reply;
+
     setComposerTitle(opts.title);
     setComposerFbUrl(opts.fbUrl);
     setComposerSourceTag(opts.utmSource);
-    setComposerText(res.reply);
+    setComposerText(finalPost);
     setAiGeneratingId(null);
 
     flashNotice(
