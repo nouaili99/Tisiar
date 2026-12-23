@@ -92,28 +92,9 @@ export const AdminTelegramQuickBar: React.FC<AdminTelegramQuickBarProps> = ({
 
   if (!adminToken || !status) return null;
 
-  // Compact quiet badge when already connected cleanly
+  // Stay silent when Telegram webhook is already healthy so the dashboard stays clean
   if (status.webhookMatches && !feedback) {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl border border-[#0F7B0F]/25 bg-[#0F7B0F]/[0.07] text-xs">
-        <div className="flex items-center gap-2 font-semibold text-[#0F7B0F] dark:text-[#6CCB5F]">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>
-            {isAr
-              ? `بوت تليغرام متصل ومحمّي${status.botUsername ? ` (${status.botUsername})` : ''}`
-              : `Bot Telegram connecté${status.botUsername ? ` (${status.botUsername})` : ''}`}
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          className="text-[11px] font-semibold text-[#0284C7] dark:text-[#7DD3FC] hover:underline inline-flex items-center gap-1 cursor-pointer"
-        >
-          <Settings className="w-3.5 h-3.5" />
-          <span>{isAr ? 'إعدادات تليغرام' : 'Paramètres Telegram'}</span>
-        </button>
-      </div>
-    );
+    return null;
   }
 
   const hijacked = status.webhookActive && !status.webhookMatches;

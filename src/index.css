@@ -30,10 +30,18 @@
     max-width: 100vw;
     box-sizing: border-box;
     -webkit-text-size-adjust: 100%;
+    color: #0F172A;
+    font-weight: 500;
   }
 
   html {
     scroll-behavior: smooth;
+  }
+
+  .dark html,
+  .dark body {
+    color: #F8FAFC;
+    font-weight: 500;
   }
 
   html[dir="rtl"] body {
@@ -42,10 +50,6 @@
 
   html[dir="ltr"] body {
     font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
-  }
-
-  .dark body {
-    letter-spacing: 0.008em;
   }
 }
 

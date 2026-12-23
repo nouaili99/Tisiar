@@ -54,13 +54,22 @@ const LEGACY_STORAGE_KEYS = [
   'qita_tn_marketplace_v2',
   'qita_tn_marketplace_v3',
   'qita_tn_marketplace_v4',
+  'qita_tn_marketplace_v5',
 ];
-const STORAGE_KEY = 'qita_tn_marketplace_v5';
+const STORAGE_KEY = 'texiar_marketplace_v6';
 
 const legacyMerchantSet = new Set<string>(LEGACY_SEED_MERCHANT_IDS);
 const legacyRequestSet = new Set<string>(LEGACY_SEED_REQUEST_IDS);
 const legacyQuoteSet = new Set<string>(LEGACY_SEED_QUOTE_IDS);
 const legacyAdSet = new Set<string>(LEGACY_SEED_AD_IDS);
+
+function isBundledSeedMerchantId(id: string): boolean {
+  return legacyMerchantSet.has(id) || id.startsWith('real-merch-');
+}
+
+function isBundledSeedMechanicId(id: string): boolean {
+  return id.startsWith('real-mech-');
+}
 
 export const DEFAULT_MONETIZATION_CONFIG: MonetizationConfig = {
   isCommercialActive: false, // 2-month free growth mode by default
@@ -73,8 +82,8 @@ export const DEFAULT_MONETIZATION_CONFIG: MonetizationConfig = {
   escrowFeeTnd: 3,
   featuredSpotEnabled: true,
   featuredWeeklyTnd: 29,
-  projectedPayingMerchants: 45,
-  projectedMonthlyOrders: 320,
+  projectedPayingMerchants: 0,
+  projectedMonthlyOrders: 0,
 };
 
 export interface MarketplaceSnapshot {
@@ -172,11 +181,13 @@ export function loadMarketplaceSnapshot(): MarketplaceSnapshot {
       Array.isArray(parsed.requests) &&
       Array.isArray(parsed.quotes)
     ) {
-      const validMerchants = parsed.merchants.filter((m) => !legacyMerchantSet.has(m.id));
-      const validMechanics = Array.isArray(parsed.mechanics) ? parsed.mechanics : [];
+      const validMerchants = parsed.merchants.filter((m) => !isBundledSeedMerchantId(m.id));
+      const validMechanics = Array.isArray(parsed.mechanics)
+        ? parsed.mechanics.filter((w) => !isBundledSeedMechanicId(w.id))
+        : [];
       return {
-        merchants: validMerchants.length > 0 ? validMerchants : SEED_MERCHANTS,
-        mechanics: validMechanics.length > 0 ? validMechanics : SEED_MECHANICS,
+        merchants: validMerchants,
+        mechanics: validMechanics,
         requests: parsed.requests.filter((r) => !legacyRequestSet.has(r.id)),
         quotes: parsed.quotes.filter((q) => !legacyQuoteSet.has(q.id)),
         monetization: parsed.monetization
@@ -383,7 +394,7 @@ export async function fetchFirestoreSnapshot(
       query(collection(db, 'merchants'), orderBy('trustScore', 'desc'), limit(50))
     );
     merchants = merchantsSnap.docs
-      .filter((d) => !legacyMerchantSet.has(d.id))
+      .filter((d) => !isBundledSeedMerchantId(d.id))
       .map((d) => {
         const data = d.data();
         return {
@@ -537,8 +548,8 @@ export async function fetchFirestoreSnapshot(
           escrowFeeTnd: Number(data.escrowFeeTnd ?? 3),
           featuredSpotEnabled: Boolean(data.featuredSpotEnabled),
           featuredWeeklyTnd: Number(data.featuredWeeklyTnd ?? 29),
-          projectedPayingMerchants: Number(data.projectedPayingMerchants ?? 45),
-          projectedMonthlyOrders: Number(data.projectedMonthlyOrders ?? 320),
+          projectedPayingMerchants: Number(data.projectedPayingMerchants ?? 0),
+          projectedMonthlyOrders: Number(data.projectedMonthlyOrders ?? 0),
         };
       }
     } catch (error) {
@@ -561,7 +572,9 @@ export async function fetchFirestoreSnapshot(
           limit(100)
         );
     const mechanicsSnap = await getDocs(mechanicsQuery);
-    mechanics = mechanicsSnap.docs.map((d) => {
+    mechanics = mechanicsSnap.docs
+      .filter((d) => !isBundledSeedMechanicId(d.id))
+      .map((d) => {
       const data = d.data();
       return {
         id: String(data.id ?? d.id),
@@ -620,36 +633,9 @@ export async function fetchFirestoreSnapshot(
     }
   }
 
-  const hasRealMerchantsInCloud = Boolean(
-    merchants && merchants.some((m) => m.id.startsWith('real-merch-'))
-  );
-  const hasRealMechanicsInCloud = Boolean(
-    mechanics && mechanics.some((w) => w.id.startsWith('real-mech-'))
-  );
-
-  const effectiveMerchants =
-    merchants && merchants.length > 0 && hasRealMerchantsInCloud
-      ? merchants
-      : merchants && merchants.length > 0
-        ? [
-            ...SEED_MERCHANTS,
-            ...merchants.filter((m) => !SEED_MERCHANTS.some((s) => s.id === m.id)),
-          ]
-        : SEED_MERCHANTS;
-
-  const effectiveMechanics =
-    mechanics && mechanics.length > 0 && hasRealMechanicsInCloud
-      ? mechanics
-      : mechanics && mechanics.length > 0
-        ? [
-            ...SEED_MECHANICS,
-            ...mechanics.filter((w) => !SEED_MECHANICS.some((s) => s.id === w.id)),
-          ]
-        : SEED_MECHANICS;
-
   return {
-    merchants: effectiveMerchants,
-    mechanics: effectiveMechanics,
+    merchants,
+    mechanics,
     requests,
     quotes,
     adCampaigns,
@@ -1011,29 +997,5 @@ export async function syncNtfyConfigToFirestore(config: NtfyConfig): Promise<voi
     });
   } catch (error) {
     handleFirestoreOperationError(error, OperationType.WRITE, path);
-  }
-}
-
-export async function purgeLegacySeedDataFromFirestore(): Promise<void> {
-  if (!isFirebaseConfigured) return;
-
-  try {
-    const batch = writeBatch(db);
-    LEGACY_SEED_QUOTE_IDS.forEach((id) => {
-      batch.delete(doc(db, 'part_quotes', id));
-    });
-    LEGACY_SEED_REQUEST_IDS.forEach((id) => {
-      batch.delete(doc(db, 'part_requests', id, 'private', 'contact'));
-      batch.delete(doc(db, 'part_requests', id));
-    });
-    LEGACY_SEED_MERCHANT_IDS.forEach((id) => {
-      batch.delete(doc(db, 'merchants', id));
-    });
-    LEGACY_SEED_AD_IDS.forEach((id) => {
-      batch.delete(doc(db, 'ad_campaigns', id));
-    });
-    await batch.commit();
-  } catch (error) {
-    handleFirestoreOperationError(error, OperationType.DELETE, 'purge_legacy_seed_data');
   }
 }

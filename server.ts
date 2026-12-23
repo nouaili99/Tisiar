@@ -1913,6 +1913,10 @@ async function startServer() {
 
     let out = html
       .replace(
+        /(<link\b[^>]*\brel="canonical"[^>]*\bhref=")[^"]*(")/i,
+        `$1${escapeHtmlAttr(pageUrl)}$2`
+      )
+      .replace(
         /(<meta\b[^>]*\bproperty="og:url"[^>]*\bcontent=")[^"]*(")/i,
         `$1${escapeHtmlAttr(pageUrl)}$2`
       )
@@ -1927,6 +1931,14 @@ async function startServer() {
 
     if (preset) {
       out = out
+        .replace(
+          /<title>[\s\S]*?<\/title>/i,
+          `<title>${escapeHtmlAttr(preset.title)}</title>`
+        )
+        .replace(
+          /(<meta\b[^>]*\bname="description"[^>]*\bcontent=")[^"]*(")/i,
+          `$1${escapeHtmlAttr(preset.description)}$2`
+        )
         .replace(
           /(<meta\b[^>]*\bproperty="og:image:width"[^>]*\bcontent=")[^"]*(")/i,
           `$1${escapeHtmlAttr(preset.width)}$2`
@@ -1962,6 +1974,52 @@ async function startServer() {
     }
     return out;
   }
+
+  app.get('/robots.txt', (req, res) => {
+    const origin = getRequestPublicOrigin(req);
+    res
+      .type('text/plain; charset=utf-8')
+      .setHeader('Cache-Control', 'public, max-age=3600')
+      .send(
+        [
+          'User-agent: *',
+          'Allow: /',
+          'Disallow: /api/',
+          '',
+          `Sitemap: ${origin}/sitemap.xml`,
+          '',
+        ].join('\n')
+      );
+  });
+
+  app.get('/sitemap.xml', (req, res) => {
+    const origin = getRequestPublicOrigin(req);
+    const urls = [
+      { loc: `${origin}/`, changefreq: 'daily', priority: '1.0' },
+      ...Object.keys(PROMO_OG_PRESETS).map((key) => ({
+        loc: `${origin}/?promo=${encodeURIComponent(key)}`,
+        changefreq: 'weekly',
+        priority: key === 'mechanic_diag' ? '0.9' : '0.8',
+      })),
+      { loc: `${origin}/privacy`, changefreq: 'monthly', priority: '0.4' },
+      { loc: `${origin}/terms`, changefreq: 'monthly', priority: '0.4' },
+      { loc: `${origin}/data-deletion`, changefreq: 'monthly', priority: '0.3' },
+    ];
+    const xml = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      ...urls.map(
+        (u) =>
+          `  <url>\n    <loc>${escapeHtmlAttr(u.loc)}</loc>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
+      ),
+      '</urlset>',
+      '',
+    ].join('\n');
+    res
+      .type('application/xml; charset=utf-8')
+      .setHeader('Cache-Control', 'public, max-age=3600')
+      .send(xml);
+  });
 
   app.post('/api/outreach-webhook', async (req, res) => {
     if (!requireAdminAuth(req, res)) return;
@@ -2900,6 +2958,7 @@ async function startServer() {
       lastErrorMessage: whRes.result?.last_error_message || undefined,
       clubUrl: clubUrl || undefined,
       clubTitle: club?.clubTitle || undefined,
+      clubChatIdConfigured: Boolean(getEffectiveTelegramClubChatId()),
       error: !meRes.ok ? meRes.error : !whRes.ok ? whRes.error : undefined,
     });
   });
@@ -2910,28 +2969,43 @@ async function startServer() {
     if (/^https:\/\/(t\.me|telegram\.me)\/[a-zA-Z0-9_+/\-?=]+$/i.test(trimmed)) return trimmed;
     return '';
   }
-  function readSavedTelegramClub(): { clubUrl: string; clubTitle?: string; updatedAt: string } | null {
+  function isSafeTelegramChatId(raw?: string): string {
+    const trimmed = (raw || '').trim();
+    if (/^-?\d{4,24}$/.test(trimmed)) return trimmed;
+    return '';
+  }
+  function readSavedTelegramClub(): {
+    clubUrl: string;
+    clubTitle?: string;
+    clubChatId?: string;
+    updatedAt: string;
+  } | null {
     try {
       if (!fs.existsSync(TELEGRAM_CLUB_FILE)) return null;
       const parsed = JSON.parse(fs.readFileSync(TELEGRAM_CLUB_FILE, 'utf8')) as {
         clubUrl?: string;
         clubTitle?: string;
+        clubChatId?: string;
         updatedAt?: string;
       };
       const safe = isSafeTelegramClubLink(parsed?.clubUrl);
       if (!safe) return null;
+      const safeChatId = isSafeTelegramChatId(parsed?.clubChatId);
       return {
         clubUrl: safe,
         clubTitle: typeof parsed?.clubTitle === 'string' ? parsed.clubTitle.slice(0, 100) : undefined,
+        clubChatId: safeChatId || undefined,
         updatedAt: typeof parsed?.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
       };
     } catch {
       return null;
     }
   }
-  function saveTelegramClub(clubUrl: string, clubTitle?: string): boolean {
+  function saveTelegramClub(clubUrl: string, clubTitle?: string, clubChatId?: string): boolean {
     const safe = isSafeTelegramClubLink(clubUrl);
     if (!safe) return false;
+    const prev = readSavedTelegramClub();
+    const safeChatId = isSafeTelegramChatId(clubChatId) || prev?.clubChatId;
     try {
       const dir = path.dirname(TELEGRAM_CLUB_FILE);
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -2940,7 +3014,8 @@ async function startServer() {
         JSON.stringify(
           {
             clubUrl: safe,
-            clubTitle: (clubTitle || '').trim().slice(0, 100) || undefined,
+            clubTitle: (clubTitle || '').trim().slice(0, 100) || prev?.clubTitle || undefined,
+            clubChatId: safeChatId || undefined,
             updatedAt: new Date().toISOString(),
           },
           null,
@@ -2958,6 +3033,11 @@ async function startServer() {
     const fromEnv = isSafeTelegramClubLink(readEnvSmart('TELEGRAM_GROUP_URL', 'TG_GROUP_URL'));
     if (fromEnv) return fromEnv;
     return readSavedTelegramClub()?.clubUrl || DEFAULT_TELEGRAM_GROUP_URL;
+  }
+  function getEffectiveTelegramClubChatId(): string {
+    const fromEnv = isSafeTelegramChatId(readEnvSmart('TELEGRAM_CLUB_CHAT_ID', 'TG_CLUB_CHAT_ID'));
+    if (fromEnv) return fromEnv;
+    return readSavedTelegramClub()?.clubChatId || '';
   }
 
   app.get('/api/telegram/club-link', (_req, res) => {
@@ -3125,6 +3205,69 @@ async function startServer() {
     res.json({ ok: true, messageId: sent.messageId });
   });
 
+  app.post('/api/telegram/broadcast-daily-tip', async (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    const customTip =
+      typeof req.body?.customText === 'string' ? req.body.customText.trim().slice(0, 2800) : '';
+    const shortLink =
+      externalShortCache.get(`${PUBLIC_SHARE_ORIGIN}/`) || DEFAULT_PLATFORM_SHORT_URL;
+    const clubUrl = getEffectiveTelegramClubUrl();
+    const clubChatId = getEffectiveTelegramClubChatId();
+    const ownerChatId = getTelegramChatId();
+    const targetChatId = clubChatId || ownerChatId;
+
+    if (!getTelegramBotToken() || !targetChatId) {
+      res.status(400).json({ ok: false, error: 'TELEGRAM_BOT_NOT_CONFIGURED' });
+      return;
+    }
+
+    const fallbackTips = [
+      `🔧 نصيحة اليوم من Texiar Club:\nإذا شعلت عندك لمبة Check Engine أو سمعت طقطقة وقت التشغيل، ما تبدّلش قطع عشوائياً!\n📱 والآن… بهذا التطبيق أصبح لهاتفك قيمة أخرى: صوّر القطعة أو سجّل صوت المحرك وشخّص العطل ذكياً مجاناً، ثم قارن عروض تجار 24 ولاية.\n🔗 جرّب التشخيص الآن: ${shortLink}\n${clubUrl ? `👥 شارك رابط النادي مع أصحابك: ${clubUrl}` : ''}`.trim(),
+      `🚗 معلومة سريعة لمالكي السيارات والميكانيكيين:\nرعشة السيارة وقت الفرملة (الفران) غالباً سببها ديسك الفران أو البلاكيت — صوّر القطعة بهاتفك أو اكتب رقم الهيكل VIN على Texiar لتتأكد من المرجع الصحيح قبل الشراء.\n📱 بهذا التطبيق أصبح لهاتفك قيمة أخرى (تشخيص بالصورة والصوت مجاني خلال فترة الإطلاق).\n🔗 ${shortLink}\n${clubUrl ? `👥 Texiar Club: ${clubUrl}` : ''}`.trim(),
+      `⚡ تذكير لمحلات القطع والورشات في كامل ولايات تونس الـ 24:\nالتشخيص الذكي عبر الصورة والصوت يجيبلك حرفاء جاهزين يعرفوا القطعة المطلوبة بالضبط.\n📱 والآن بهذا التطبيق أصبح لهاتفك قيمة أخرى — التسجيل مجاني تماماً لمدة شهرين الانطلاقة!\n🔗 ${shortLink}\n${clubUrl ? `👥 انضم للنادي: ${clubUrl}` : ''}`.trim(),
+    ];
+    let tipMessage = customTip || fallbackTips[Math.floor(Math.random() * fallbackTips.length)];
+
+    if (!customTip && aiClient) {
+      try {
+        const interaction = await aiClient.interactions.create({
+          model: 'gemini-helium',
+          system_instruction: `Write ONE short, practical Tunisian Arabic daily automotive diagnostic tip for the Telegram community "Texiar Club". Include: (1) a common real car symptom (brake vibration, AC cooling drop, Check Engine light, timing belt noise, or clutch wear), (2) how the driver or mechanic can use their phone ("والآن بهذا التطبيق أصبح لهاتفك قيمة أخرى") to photograph the part/dashboard or record engine sound on Texiar or inside this bot (/diag) to identify the fault free during launch, (3) a polite invitation to forward this message to car owners or mechanics, ending with ${shortLink}${clubUrl ? ` and ${clubUrl}` : ''}. Under 90 words, clean formatting, zero spam.`,
+          input: `Generate today's daily club tip (${new Date().toISOString().slice(0, 10)} #${Math.floor(Math.random() * 900 + 100)}).`,
+          store: false,
+        });
+        const generated = interaction.output_text?.trim();
+        if (generated) {
+          tipMessage = /https?:\/\//i.test(generated)
+            ? generated
+            : `${generated}\n🔗 ${shortLink}`;
+          if (clubUrl && !tipMessage.includes(clubUrl)) {
+            tipMessage = `${tipMessage}\n👥 Texiar Club: ${clubUrl}`;
+          }
+          aiAcquisitionMetrics.aiDraftsGenerated += 1;
+        }
+      } catch {
+        // Use curated fallback tip cleanly
+      }
+    }
+
+    const sent = await sendTelegramBotMessage(tipMessage, targetChatId);
+    if (!sent.ok) {
+      res.status(sent.configured ? 502 : 400).json({
+        ok: false,
+        error: sent.error || 'TELEGRAM_BROADCAST_FAILED',
+      });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      messageId: sent.messageId,
+      sentTo: clubChatId ? 'club' : 'owner',
+      messageText: tipMessage,
+    });
+  });
+
   let cachedTelegramBotUsername: string | null = null;
   async function getCachedTelegramBotUsername(): Promise<string> {
     if (cachedTelegramBotUsername) return cachedTelegramBotUsername;
@@ -3270,9 +3413,9 @@ async function startServer() {
             capturedUrl = inv.result.trim();
           }
         }
-        if (capturedUrl && saveTelegramClub(capturedUrl, groupTitle)) {
+        if (capturedUrl && saveTelegramClub(capturedUrl, groupTitle, chatIdStr)) {
           await sendTelegramBotMessage(
-            `✅ تم ربط رابط «${groupTitle}» تلقائياً بمنصتك ومنشورات فيسبوك!\n🔗 ${capturedUrl}`,
+            `✅ تم ربط رابط ومحادثة «${groupTitle}» تلقائياً بمنصتك لبث نصائح التشخيص اليومية!\n🔗 ${capturedUrl}`,
             ownerIdForGroup
           );
         }

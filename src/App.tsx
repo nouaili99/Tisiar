@@ -48,7 +48,6 @@ import {
   buildNewRequest,
   fetchFirestoreSnapshot,
   loadMarketplaceSnapshot,
-  purgeLegacySeedDataFromFirestore,
   saveMarketplaceSnapshot,
   syncAcceptQuoteToFirestore,
   syncAdCampaignToFirestore,
@@ -157,7 +156,7 @@ export function App() {
     if (!footerQrDataUrl) return;
     const a = document.createElement('a');
     a.href = footerQrDataUrl;
-    a.download = 'qita-tn-qr.png';
+    a.download = 'texiar-qr.png';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -166,8 +165,6 @@ export function App() {
   // Firebase Auth readiness & admin state
   const [authReady, setAuthReady] = useState(false);
   const [isFirebaseAdmin, setIsFirebaseAdmin] = useState(false);
-  const [isPurgingCloud, setIsPurgingCloud] = useState(false);
-  const [cloudPurgeDone, setCloudPurgeDone] = useState(false);
   const [prefillBuyer, setPrefillBuyer] = useState<{
     role: BuyerRole;
     name?: string;
@@ -204,26 +201,7 @@ export function App() {
     };
   }, []);
 
-  // Auto-prompt install modal on initial visit (unless already running in standalone app or dismissed)
-  useEffect(() => {
-    const isStandalone =
-      typeof window !== 'undefined' &&
-      (window.matchMedia('(display-mode: standalone)').matches ||
-        (window.navigator as unknown as { standalone?: boolean }).standalone === true);
-    if (isStandalone) return;
-
-    try {
-      const dismissed = localStorage.getItem('texiar_install_dismissed');
-      if (!dismissed) {
-        const timer = setTimeout(() => {
-          setShowPwaModal(true);
-        }, 700);
-        return () => clearTimeout(timer);
-      }
-    } catch {
-      // Ignore
-    }
-  }, []);
+  // Install modal is opened strictly on user click (header PWA button) to avoid blocking arrival
 
   const handleCloseInstallModal = () => {
     setShowPwaModal(false);
@@ -359,14 +337,37 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [openHiddenAdminGate]);
 
-  // Secret URL trigger (?gate=admin or #admin-gate) and URL bar cleanup
+  // URL deep-link routing (?join=merchant|mechanic, ?tab=..., ?action=diag, ?gate=admin) + clean URL bar
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const joinParam = params.get('join');
+    const tabParam = params.get('tab');
+    const actionParam = params.get('action');
+    const promoParam = params.get('promo');
     const hasGateParam =
       params.get('gate') === 'admin' || window.location.hash.includes('admin-gate');
 
     if (hasGateParam && !adminToken) {
       setShowAdminGate(true);
+    } else if (joinParam === 'merchant' || tabParam === 'merchant') {
+      setActiveTab('merchant');
+    } else if (joinParam === 'mechanic' || tabParam === 'mechanics') {
+      setActiveTab('mechanics');
+    } else if (tabParam === 'quotes') {
+      setActiveTab('quotes');
+    } else if (
+      actionParam === 'diag' ||
+      promoParam === 'diag' ||
+      promoParam === 'whatsapp_diag' ||
+      window.location.hash === '#ai-diag-section'
+    ) {
+      setActiveTab('buyer');
+      window.setTimeout(() => {
+        document.getElementById('ai-diag-section')?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      }, 220);
     }
 
     if (window.location.search || window.location.hash || window.location.pathname !== '/') {
@@ -399,7 +400,7 @@ export function App() {
   const avgResponseMinutes = useMemo(() => {
     const verified = snapshot.merchants.filter((m) => m.verificationStatus === 'verified');
     const pool = verified.length > 0 ? verified : snapshot.merchants;
-    if (pool.length === 0) return 11;
+    if (pool.length === 0) return 0;
     const sum = pool.reduce((acc, m) => acc + m.avgResponseMinutes, 0);
     return Math.round(sum / pool.length);
   }, [snapshot.merchants]);
@@ -637,19 +638,6 @@ export function App() {
     handleStartNewRequest();
   };
 
-  const handlePurgeCloudSeedData = async () => {
-    if (!isFirebaseAdmin) return;
-    setIsPurgingCloud(true);
-    try {
-      await purgeLegacySeedDataFromFirestore();
-      setCloudPurgeDone(true);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setIsPurgingCloud(false);
-    }
-  };
-
   const handleAdminAuthenticated = (
     token: string,
     email: string,
@@ -836,12 +824,9 @@ export function App() {
             adminEmail={adminEmail}
             adminToken={adminToken}
             isFirebaseAdmin={isFirebaseAdmin}
-            isPurgingCloud={isPurgingCloud}
-            cloudPurgeDone={cloudPurgeDone}
             onSelectPlatformIcon={handleSelectPlatformIcon}
             onUpdateNtfyConfig={handleUpdateNtfyConfig}
             onConnectGoogleAdmin={handleConnectGoogleAdmin}
-            onPurgeCloudSeedData={handlePurgeCloudSeedData}
             onCreateMerchant={handleCreateMerchant}
             onCreateMechanic={(input) =>
               handleCreateMechanic({ ...input, verificationStatus: 'verified' })

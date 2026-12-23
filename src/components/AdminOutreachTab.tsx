@@ -227,6 +227,7 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
   const [systemPromptDraft, setSystemPromptDraft] = useState(snap.systemPrompt);
   const [faqRulesDraft, setFaqRulesDraft] = useState<OutreachFaqRule[]>(snap.faqRules);
   const [showFaqEditor, setShowFaqEditor] = useState(false);
+  const [showAiTester, setShowAiTester] = useState(false);
   const [settingsSavedMsg, setSettingsSavedMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -410,10 +411,10 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
   }, [snap.prospects, statusFilter, categoryFilter, govFilter, sourceFilter, searchQuery, todayStr]);
 
   const sampleProspect = filteredProspects[0] ?? snap.prospects[0] ?? {
-    name: 'كريم بن سالم',
-    shopName: 'فيراي بن سالم',
-    governorate: 'بن عروس',
-    specialtyBrands: 'Peugeot, Renault',
+    name: lang === 'ar' ? '[اسم التاجر]' : '[Nom vendeur]',
+    shopName: lang === 'ar' ? '[اسم المحل]' : '[Nom magasin]',
+    governorate: lang === 'ar' ? '[الولاية]' : '[Gouvernorat]',
+    specialtyBrands: '[الماركات]',
     category: 'ferraille' as ProspectCategory,
     source: 'واتساب',
   };
@@ -536,7 +537,7 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `qita-tn-audience-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `texiar-audience-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1594,9 +1595,9 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
         </div>
       </section>
 
-      {/* Section 2: Multi-Category Rotating Templates + Batch Auto-Invite + AI FAQ */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 fluent-card rounded-2xl p-5 space-y-4">
+      {/* Section 2: Multi-Category Rotating Templates + Collapsible AI FAQ Assistant */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className={`${showAiTester ? 'lg:col-span-7' : 'lg:col-span-12'} fluent-card rounded-2xl p-5 space-y-4`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-[#1B1B1B] dark:text-[#F5F5F5] flex items-center gap-2">
               <Webhook className="w-4 h-4 text-[#0067C0] dark:text-[#4CC2FF]" />
@@ -1849,8 +1850,8 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
           )}
         </div>
 
-        {/* Section 3: Built-in AI FAQ Assistant & System Prompt */}
-        <div className="lg:col-span-5 fluent-card rounded-2xl p-5 flex flex-col gap-4">
+        {/* Section 3: Collapsible Built-in AI FAQ Assistant & System Prompt */}
+        <div className={`${showAiTester ? 'lg:col-span-5' : 'lg:col-span-12'} fluent-card rounded-2xl p-5 flex flex-col gap-4`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-[#1B1B1B] dark:text-[#F5F5F5] flex items-center gap-2">
               <Bot className="w-4 h-4 text-[#0067C0] dark:text-[#4CC2FF]" />
@@ -1860,17 +1861,39 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
                   : 'Assistant IA & Règles FAQ'}
               </span>
             </h3>
-            <button
-              type="button"
-              onClick={() => setShowFaqEditor((p) => !p)}
-              className="btn-secondary !min-h-[30px] h-7 !px-2.5 text-[11px]"
-            >
-              <Edit3 className="w-3 h-3" />
-              <span>{lang === 'ar' ? 'تحرير القواعد' : 'Règles'}</span>
-              {showFaqEditor ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowAiTester((p) => !p)}
+                className="btn-secondary !min-h-[30px] h-7 !px-2.5 text-[11px]"
+              >
+                <span>
+                  {showAiTester
+                    ? lang === 'ar'
+                      ? 'إخفاء تجربة البوت'
+                      : 'Masquer le bot'
+                    : lang === 'ar'
+                      ? 'فتح وتجربة البوت'
+                      : 'Tester le bot'}
+                </span>
+                {showAiTester ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+              </button>
+              {showAiTester && (
+                <button
+                  type="button"
+                  onClick={() => setShowFaqEditor((p) => !p)}
+                  className="btn-secondary !min-h-[30px] h-7 !px-2.5 text-[11px]"
+                >
+                  <Edit3 className="w-3 h-3" />
+                  <span>{lang === 'ar' ? 'تحرير القواعد' : 'Règles'}</span>
+                  {showFaqEditor ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                </button>
+              )}
+            </div>
           </div>
 
+          {showAiTester && (
+            <>
           {/* Interactive Test Chat Box */}
           <div className="rounded-xl border border-[#E2E8F0] dark:border-white/[0.1] bg-[#F8FAFC]/80 dark:bg-[#18181B]/70 flex flex-col h-72 overflow-hidden">
             <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
@@ -2015,6 +2038,8 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
                 : `Ouvrir le support direct Telegram ${liveSettings.telegram_handle}`}
             </span>
           </a>
+            </>
+          )}
         </div>
       </section>
 

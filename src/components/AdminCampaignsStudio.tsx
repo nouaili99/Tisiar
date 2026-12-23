@@ -240,7 +240,7 @@ export const AdminCampaignsStudio: React.FC<AdminCampaignsStudioProps> = ({
                       </a>
                       <a
                         href={ad.imageUrl}
-                        download={`qita-tn-${ad.id}.jpg`}
+                        download={`texiar-${ad.id}.jpg`}
                         className="inline-flex items-center gap-1 font-semibold text-[#1B1B1B] dark:text-[#E5E5E5] hover:underline"
                       >
                         <Download className="w-3.5 h-3.5" />

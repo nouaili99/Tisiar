@@ -665,8 +665,9 @@ export const AutoExpertChallengeSection: React.FC<AutoExpertChallengeSectionProp
 
   return (
     <section
+      id="ai-diag-section"
       aria-labelledby="texiar-ai-diag-heading"
-      className="fluent-card rounded-xl p-6 sm:p-8 space-y-6 border-[#0067C0]/20 dark:border-[#4CC2FF]/20"
+      className="scroll-mt-24 fluent-card rounded-xl p-6 sm:p-8 space-y-6 border-[#0067C0]/20 dark:border-[#4CC2FF]/20"
     >
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">

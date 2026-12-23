@@ -4,6 +4,8 @@ import {
   CalendarClock,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
   CreditCard,
   ExternalLink,
@@ -133,6 +135,7 @@ export const AdminAutoPromoTab: React.FC<AdminAutoPromoTabProps> = ({
   const [shorteningQueueId, setShorteningQueueId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [showAutomationPanel, setShowAutomationPanel] = useState(false);
 
   const showNotice = (text: string, ok = true) => {
     setNotice({ ok, text });
@@ -1084,114 +1087,138 @@ export const AdminAutoPromoTab: React.FC<AdminAutoPromoTabProps> = ({
       {/* Compact, collapsed-by-default 6-image Promo Kit for Facebook & Outreach */}
       <AdminPromoMediaKit lang={lang} />
 
-      {/* 5. Auto-Pilot Rules & Expiring Subscription Quick Reminders */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <section className={`${isFreeLaunch ? 'lg:col-span-12' : 'lg:col-span-5'} fluent-card rounded-xl p-5 space-y-4`}>
-          <h3 className="text-sm font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
-            {lang === 'ar' ? 'قواعد التشغيل التلقائي للمنصة' : 'Règles d’automatisation'}
-          </h3>
-
-          <div className="space-y-3 text-xs">
-            {[
-              {
-                key: 'autoDraftUnansweredRequests' as const,
-                labelAr: 'توليد إعلان تلقائي للطلبات المفتوحة بدون عروض',
-                labelFr: 'Brouillon auto pour les demandes sans devis',
-              },
-              {
-                key: 'autoPrepareDailyPack' as const,
-                labelAr: 'تحضير حزمة إشهار يومية لاستقطاب التجار والضمان',
-                labelFr: 'Pack quotidien auto vendeurs & Escrow',
-              },
-              {
-                key: 'autoFlagExpiringSubs' as const,
-                labelAr: 'رصد الاشتراكات التي تنتهي خلال 7 أيام للتذكير السريع',
-                labelFr: 'Signaler les abonnements expirant sous 7 jours',
-              },
-              {
-                key: 'autoIncludeUtm' as const,
-                labelAr: 'إرفاق روابط تتبّع (UTM) تلقائياً بكل إشهار',
-                labelFr: 'Ajouter des liens UTM automatiquement',
-              },
-            ].map((rule) => (
-              <label
-                key={rule.key}
-                className="flex items-start justify-between gap-3 p-3 rounded-lg border border-[#E2E8F0] dark:border-white/[0.08] bg-white/60 dark:bg-white/[0.02] cursor-pointer"
-              >
-                <span className="text-[#1B1B1B] dark:text-[#F5F5F5] font-medium leading-snug">
-                  {lang === 'ar' ? rule.labelAr : rule.labelFr}
-                </span>
-                <input
-                  type="checkbox"
-                  checked={autoSnap.rules[rule.key]}
-                  onChange={(e) => updateAutoPilotRules({ [rule.key]: e.target.checked })}
-                  className="mt-0.5 w-4 h-4 accent-[#0067C0]"
-                />
-              </label>
-            ))}
-          </div>
-        </section>
-
-        {!isFreeLaunch && (
-        <section className="lg:col-span-7 fluent-card rounded-xl p-5 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
+      {/* 5. Collapsible Auto-Pilot Rules & Expiring Subscription Quick Reminders */}
+      <section className="fluent-card rounded-xl overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setShowAutomationPanel((prev) => !prev)}
+          className="w-full px-5 py-4 flex items-center justify-between gap-3 text-start hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Bot className="w-4 h-4 text-[#0067C0] dark:text-[#4CC2FF] shrink-0" />
+            <span className="text-sm font-bold text-[#1B1B1B] dark:text-[#F5F5F5] truncate">
               {lang === 'ar'
-                ? `تذكير سريع للاشتراكات القريبة من الانتهاء (${expiringSubs.length})`
-                : `Relance rapide abonnements (${expiringSubs.length})`}
-            </h3>
-            <button
-              type="button"
-              onClick={() => onJumpToTab('billing_d17')}
-              className="text-xs font-semibold text-[#0067C0] dark:text-[#4CC2FF] hover:underline cursor-pointer"
-            >
-              {lang === 'ar' ? 'إدارة كل الاشتراكات' : 'Tout gérer'}
-            </button>
+                ? 'إعدادات التشغيل التلقائي ومتابعة الاشتراكات'
+                : 'Règles d’automatisation & relances'}
+            </span>
           </div>
-
-          {expiringSubs.length === 0 ? (
-            <p className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3]">
-              {lang === 'ar'
-                ? 'لا توجد اشتراكات تنتهي خلال الـ 7 أيام القادمة حالياً.'
-                : 'Aucun abonnement n’expire dans les 7 prochains jours.'}
-            </p>
+          {showAutomationPanel ? (
+            <ChevronUp className="w-4 h-4 text-[#5C5C5C] shrink-0" />
           ) : (
-            <div className="space-y-2.5">
-              {expiringSubs.slice(0, 6).map(({ merchant, daysLeft }) => (
-                <div
-                  key={merchant.id}
-                  className="p-3 rounded-lg border border-[#E2E8F0] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3 bg-white/60 dark:bg-white/[0.02]"
-                >
-                  <div>
-                    <div className="text-xs font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
-                      {lang === 'ar' ? merchant.nameAr : merchant.nameFr}
-                    </div>
-                    <div className="text-[11px] font-semibold text-[#B45309] dark:text-[#FBBF24]">
-                      {daysLeft <= 0
-                        ? lang === 'ar'
-                          ? 'منتهي الصلاحية'
-                          : 'Expiré'
-                        : lang === 'ar'
-                          ? `متبقي ${daysLeft} يوم`
-                          : `${daysLeft} jour(s) restants`}
-                    </div>
-                  </div>
-                  <a
-                    href={buildSubscriptionRenewalWhatsAppUrl(merchant, daysLeft, settings)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold bg-[#0F7B0F] hover:bg-[#0C660C] text-white"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'تذكير واتساب D17' : 'Relancer via WhatsApp'}</span>
-                  </a>
-                </div>
-              ))}
-            </div>
+            <ChevronDown className="w-4 h-4 text-[#5C5C5C] shrink-0" />
           )}
-        </section>
+        </button>
+
+        {showAutomationPanel && (
+          <div className="p-5 pt-2 border-t border-[#E2E8F0] dark:border-white/[0.08] grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div className={`${isFreeLaunch ? 'lg:col-span-12' : 'lg:col-span-5'} space-y-3`}>
+              <h3 className="text-xs font-bold text-[#5C5C5C] dark:text-[#A3A3A3]">
+                {lang === 'ar' ? 'قواعد التشغيل التلقائي للمنصة' : 'Règles d’automatisation'}
+              </h3>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                {[
+                  {
+                    key: 'autoDraftUnansweredRequests' as const,
+                    labelAr: 'توليد إعلان تلقائي للطلبات المفتوحة بدون عروض',
+                    labelFr: 'Brouillon auto pour les demandes sans devis',
+                  },
+                  {
+                    key: 'autoPrepareDailyPack' as const,
+                    labelAr: 'تحضير حزمة إشهار يومية لاستقطاب التجار والضمان',
+                    labelFr: 'Pack quotidien auto vendeurs & Escrow',
+                  },
+                  {
+                    key: 'autoFlagExpiringSubs' as const,
+                    labelAr: 'رصد الاشتراكات التي تنتهي خلال 7 أيام للتذكير السريع',
+                    labelFr: 'Signaler les abonnements expirant sous 7 jours',
+                  },
+                  {
+                    key: 'autoIncludeUtm' as const,
+                    labelAr: 'إرفاق روابط تتبّع (UTM) تلقائياً بكل إشهار',
+                    labelFr: 'Ajouter des liens UTM automatiquement',
+                  },
+                ].map((rule) => (
+                  <label
+                    key={rule.key}
+                    className="flex items-start justify-between gap-3 p-3 rounded-lg border border-[#E2E8F0] dark:border-white/[0.08] bg-white/60 dark:bg-white/[0.02] cursor-pointer"
+                  >
+                    <span className="text-[#1B1B1B] dark:text-[#F5F5F5] font-medium leading-snug">
+                      {lang === 'ar' ? rule.labelAr : rule.labelFr}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={autoSnap.rules[rule.key]}
+                      onChange={(e) => updateAutoPilotRules({ [rule.key]: e.target.checked })}
+                      className="mt-0.5 w-4 h-4 accent-[#0067C0]"
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {!isFreeLaunch && (
+              <div className="lg:col-span-7 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-bold text-[#5C5C5C] dark:text-[#A3A3A3]">
+                    {lang === 'ar'
+                      ? `تذكير سريع للاشتراكات القريبة من الانتهاء (${expiringSubs.length})`
+                      : `Relance rapide abonnements (${expiringSubs.length})`}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => onJumpToTab('billing_d17')}
+                    className="text-xs font-semibold text-[#0067C0] dark:text-[#4CC2FF] hover:underline cursor-pointer"
+                  >
+                    {lang === 'ar' ? 'إدارة كل الاشتراكات' : 'Tout gérer'}
+                  </button>
+                </div>
+
+                {expiringSubs.length === 0 ? (
+                  <p className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3]">
+                    {lang === 'ar'
+                      ? 'لا توجد اشتراكات تنتهي خلال الـ 7 أيام القادمة حالياً.'
+                      : 'Aucun abonnement n’expire dans les 7 prochains jours.'}
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {expiringSubs.slice(0, 6).map(({ merchant, daysLeft }) => (
+                      <div
+                        key={merchant.id}
+                        className="p-3 rounded-lg border border-[#E2E8F0] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3 bg-white/60 dark:bg-white/[0.02]"
+                      >
+                        <div>
+                          <div className="text-xs font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
+                            {lang === 'ar' ? merchant.nameAr : merchant.nameFr}
+                          </div>
+                          <div className="text-[11px] font-semibold text-[#B45309] dark:text-[#FBBF24]">
+                            {daysLeft <= 0
+                              ? lang === 'ar'
+                                ? 'منتهي الصلاحية'
+                                : 'Expiré'
+                              : lang === 'ar'
+                                ? `متبقي ${daysLeft} يوم`
+                                : `${daysLeft} jour(s) restants`}
+                          </div>
+                        </div>
+                        <a
+                          href={buildSubscriptionRenewalWhatsAppUrl(merchant, daysLeft, settings)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold bg-[#0F7B0F] hover:bg-[#0C660C] text-white"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          <span>{lang === 'ar' ? 'تذكير واتساب D17' : 'Relancer via WhatsApp'}</span>
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         )}
-      </div>
+      </section>
     </div>
   );
 };

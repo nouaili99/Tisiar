@@ -37,19 +37,17 @@ export const TelegramBridgeButton: React.FC<TelegramBridgeButtonProps> = ({ lang
     lang === 'ar' ? 'تواصل عبر ميسنجر' : 'Contacter via Messenger';
 
   return (
-    <div className="fixed bottom-[76px] lg:bottom-5 end-4 z-30 flex items-center gap-2 max-w-[calc(100vw-2rem)]">
-      {/* Peer-to-Peer WhatsApp Share Button (no owner number — opens WhatsApp directly) */}
+    <div className="fixed bottom-[72px] lg:bottom-5 end-3 sm:end-4 z-30 flex items-center gap-1.5 sm:gap-2 max-w-[calc(100vw-1.5rem)]">
+      {/* Peer-to-Peer WhatsApp Share Button */}
       <a
         href={waShareHref}
         target="_blank"
         rel="noopener noreferrer"
         title={waTitle}
         aria-label={waTitle}
-        className="inline-flex items-center gap-2 h-11 px-3.5 sm:px-4 rounded-2xl bg-gradient-to-b from-[#22C55E] to-[#15803D] hover:from-[#16A34A] hover:to-[#166534] text-white border border-white/30 shadow-lg shadow-[#16A34A]/30 hover:shadow-xl transition-all duration-200 cursor-pointer shrink-0"
+        className="inline-flex items-center gap-1.5 h-10 px-3 sm:px-3.5 rounded-xl bg-gradient-to-b from-[#22C55E] to-[#15803D] hover:from-[#16A34A] hover:to-[#166534] text-white border border-white/25 shadow-md shadow-[#16A34A]/25 hover:shadow-lg transition-all duration-200 cursor-pointer shrink-0"
       >
-        <span className="w-6 h-6 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-          <MessageCircle className="w-3.5 h-3.5" />
-        </span>
+        <MessageCircle className="w-4 h-4 shrink-0" />
         <span className="text-xs font-bold whitespace-nowrap">
           {lang === 'ar' ? 'واتساب' : 'WhatsApp'}
         </span>
@@ -63,23 +61,23 @@ export const TelegramBridgeButton: React.FC<TelegramBridgeButtonProps> = ({ lang
           rel="noopener noreferrer"
           title={msgTitle}
           aria-label={msgTitle}
-          className="inline-flex items-center gap-1.5 h-11 px-3 rounded-2xl bg-gradient-to-b from-[#1877F2] to-[#0B57D0] hover:from-[#166FE5] hover:to-[#0842A0] text-white border border-white/25 shadow-lg shadow-[#1877F2]/25 hover:shadow-xl transition-all duration-200 cursor-pointer shrink-0"
+          className="hidden sm:inline-flex items-center gap-1.5 h-10 px-3 rounded-xl bg-gradient-to-b from-[#1877F2] to-[#0B57D0] hover:from-[#166FE5] hover:to-[#0842A0] text-white border border-white/25 shadow-md shadow-[#1877F2]/20 hover:shadow-lg transition-all duration-200 cursor-pointer shrink-0"
         >
           <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden sm:inline text-xs font-bold whitespace-nowrap">
+          <span className="text-xs font-bold whitespace-nowrap">
             {lang === 'ar' ? 'ميسنجر' : 'Messenger'}
           </span>
         </a>
       )}
 
-      {/* Public Community Group: Texiar Club on Telegram (keeps owner personal account private) */}
+      {/* Public Community Group: Texiar Club on Telegram */}
       <a
         href={tgClubHref}
         target="_blank"
         rel="noopener noreferrer"
         title={tgTitle}
         aria-label={tgTitle}
-        className="inline-flex items-center gap-1.5 h-11 px-3 sm:px-3.5 rounded-2xl btn-crystal-active shadow-lg shadow-[#0284C7]/25 hover:shadow-xl transition-all duration-200 cursor-pointer shrink-0"
+        className="inline-flex items-center gap-1.5 h-10 px-3 sm:px-3.5 rounded-xl btn-crystal-active shadow-md shadow-[#0284C7]/20 hover:shadow-lg transition-all duration-200 cursor-pointer shrink-0"
       >
         <Send className="w-3.5 h-3.5 shrink-0" />
         <span className="hidden sm:inline text-xs font-bold whitespace-nowrap">

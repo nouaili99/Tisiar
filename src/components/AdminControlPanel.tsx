@@ -18,7 +18,6 @@ import {
   Download,
   Eye,
   FileSpreadsheet,
-  Layers,
   Lock,
   LogOut,
   MessageCircle,
@@ -31,7 +30,6 @@ import {
   ShieldCheck,
   ShieldOff,
   Star,
-  Trash2,
   TrendingUp,
   Wrench,
   X,
@@ -108,12 +106,9 @@ interface AdminControlPanelProps {
   adminEmail: string | null;
   adminToken?: string | null;
   isFirebaseAdmin: boolean;
-  isPurgingCloud: boolean;
-  cloudPurgeDone: boolean;
   onSelectPlatformIcon: (iconId: PlatformIconId) => void;
   onUpdateNtfyConfig: (config: NtfyConfig) => void;
   onConnectGoogleAdmin: () => void;
-  onPurgeCloudSeedData: () => void;
   onCreateMerchant: (input: CreateMerchantInput) => void;
   onCreateMechanic: (input: CreateMechanicInput) => void;
   onUpdateMechanicVerification: (mechanicId: string, status: VerificationStatus) => void;
@@ -140,12 +135,9 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
   adminEmail,
   adminToken = null,
   isFirebaseAdmin,
-  isPurgingCloud,
-  cloudPurgeDone,
   onSelectPlatformIcon,
   onUpdateNtfyConfig,
   onConnectGoogleAdmin,
-  onPurgeCloudSeedData,
   onCreateMerchant,
   onCreateMechanic,
   onUpdateMechanicVerification,
@@ -790,7 +782,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
             )}
           </div>
 
-          {!isFirebaseAdmin ? (
+          {!isFirebaseAdmin && (
             <button
               type="button"
               onClick={onConnectGoogleAdmin}
@@ -799,26 +791,6 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               <span>
                 {lang === 'ar' ? 'تأكيد Google' : 'Google Admin'}
-              </span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={isPurgingCloud}
-              onClick={onPurgeCloudSeedData}
-              className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold border border-[#DC2626]/30 text-[#B91C1C] dark:text-[#F87171] hover:bg-[#DC2626]/10 transition-colors disabled:opacity-60 cursor-pointer"
-            >
-              <Trash2 className="w-3.5 h-3.5 shrink-0" />
-              <span>
-                {isPurgingCloud
-                  ? '...'
-                  : cloudPurgeDone
-                    ? lang === 'ar'
-                      ? 'تم التنظيف'
-                      : 'Nettoyé'
-                    : lang === 'ar'
-                      ? 'حذف التجريبي'
-                      : 'Purger démo'}
               </span>
             </button>
           )}
@@ -889,45 +861,40 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
         onOpenSettings={() => selectAdminTab('platform_settings')}
       />
 
-      {/* Live Interventions Summary Strip */}
-      {totalInterventions > 0 ? (
+      {/* Calm Single-Line Pending Interventions Summary (no duplicate pills) */}
+      {totalInterventions > 0 && interventionTargets.length > 0 && (
         <div
           role="region"
           aria-label={lang === 'ar' ? 'التدخلات المطلوبة الآن' : 'Actions requises'}
-          className="rounded-xl border border-[#D13438]/25 bg-[#D13438]/[0.06] dark:bg-[#D13438]/[0.12] px-3.5 py-2.5 flex flex-wrap items-center gap-2"
+          className="rounded-xl border border-[#D13438]/25 bg-[#D13438]/[0.05] dark:bg-[#D13438]/[0.1] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
         >
-          <div className="inline-flex items-center gap-2 text-xs font-bold text-[#A4262C] dark:text-[#FF99A4] shrink-0">
-            <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#D13438] text-white text-[11px] font-bold inline-flex items-center justify-center leading-none tabular-nums shadow-xs">
+          <div className="inline-flex items-center gap-2 font-bold text-[#A4262C] dark:text-[#FF99A4]">
+            <span className="min-w-[20px] h-[20px] px-1.5 rounded-md bg-[#D13438] text-white text-[11px] font-bold inline-flex items-center justify-center leading-none tabular-nums">
               {totalInterventions > 99 ? '99+' : totalInterventions}
             </span>
             <span>
-              {lang === 'ar' ? 'التدخلات المطلوبة الآن:' : 'Actions requises :'}
+              {lang === 'ar'
+                ? 'عناصر تحتاج مراجعتك الآن:'
+                : 'Éléments nécessitant votre attention :'}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {interventionTargets.map((item) => (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {interventionTargets.slice(0, 4).map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={item.onClick}
-                className="min-h-[28px] px-2.5 py-1 rounded-full bg-white dark:bg-[#242424] border border-[#D13438]/25 hover:border-[#D13438]/60 text-[11px] font-semibold text-[#1B1B1B] dark:text-[#F5F5F5] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="font-semibold text-[#1B1B1B] dark:text-[#F5F5F5] hover:text-[#0067C0] dark:hover:text-[#4CC2FF] hover:underline inline-flex items-center gap-1 cursor-pointer"
               >
                 <span>{item.label}</span>
-                {renderUrgentBadge(item.count)}
+                <span className="font-mono-tabular text-[#D13438] dark:text-[#FF99A4]">
+                  ({item.count})
+                </span>
               </button>
             ))}
           </div>
         </div>
-      ) : settingsHealth.checked ? (
-        <div className="rounded-xl border border-[#0F7B0F]/25 bg-[#0F7B0F]/[0.06] dark:bg-[#0F7B0F]/[0.12] px-3.5 py-2 flex items-center gap-2 text-xs font-semibold text-[#0F7B0F] dark:text-[#6CCB5F]">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>
-            {lang === 'ar'
-              ? 'لا توجد تدخلات معلّقة الآن — كل شيء تمام'
-              : 'Aucune action en attente — tout est en ordre'}
-          </span>
-        </div>
-      ) : null}
+      )}
 
       {/* Admin Quick View Switcher — Clean Daily Essentials + Collapsible Post-Launch Tools */}
       <div className="space-y-2.5 pb-3 border-b border-[#E2E8F0] dark:border-white/[0.08]">
@@ -1034,8 +1001,8 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
             )}
             <span>
               {lang === 'ar'
-                ? 'أدوات متقدمة (ما بعد الشهرين)'
-                : 'Avancé (après lancement)'}
+                ? 'المالية وأدوات إضافية'
+                : 'Finance & outils'}
             </span>
             {renderUrgentBadge(advancedActionCount)}
           </button>
@@ -1090,13 +1057,6 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                 id: 'icon',
                 label: lang === 'ar' ? 'الشعار والأيقونة' : 'Identité',
                 icon: Eye,
-                urgentCount: 0,
-                infoCount: null as number | null,
-              },
-              {
-                id: 'all',
-                label: lang === 'ar' ? 'الكل' : 'Tout',
-                icon: Layers,
                 urgentCount: 0,
                 infoCount: null as number | null,
               },
@@ -2311,7 +2271,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                     </div>
                     <input
                       type="range"
-                      min={10}
+                      min={0}
                       max={250}
                       step={5}
                       value={monetization.projectedPayingMerchants}
@@ -2335,7 +2295,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                     </div>
                     <input
                       type="range"
-                      min={50}
+                      min={0}
                       max={1500}
                       step={25}
                       value={monetization.projectedMonthlyOrders}

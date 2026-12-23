@@ -15,7 +15,7 @@ import {
   Sparkles,
   XCircle,
 } from 'lucide-react';
-import { useAppSettings } from '../context/SettingsContext';
+import { getWhatsAppUrl, useAppSettings } from '../context/SettingsContext';
 import { getPlatformShortUrl, getPromoBaseOrigin } from '../services/shortLinkService';
 import { Language } from '../types/marketplace';
 
@@ -101,6 +101,16 @@ export const AdminMetaKitCard: React.FC<AdminMetaKitCardProps> = ({
       labelAr: 'رابط Webhook لواتساب (Callback URL)',
       labelFr: 'Callback URL WhatsApp Webhook',
       url: `${origin}/api/whatsapp/webhook`,
+      testPath: '/api/whatsapp/status',
+    },
+    {
+      key: 'wa_entry_link',
+      labelAr: 'رابط الدخول الآمن لواتساب (يفتح نافذة الرد الآلي 24س في منشورات فيسبوك)',
+      labelFr: 'Lien d’entrée WhatsApp IA (ouvre la fenêtre 24h)',
+      url: getWhatsAppUrl(
+        settings.whatsapp_number,
+        'عسلامة Texiar! أريد تشخيص عطل سيارتي بالصورة أو الصوت أو طلب قطعة غيار.'
+      ),
       testPath: '/api/whatsapp/status',
     },
   ];
@@ -367,7 +377,7 @@ Répondez STOP pour vous désinscrire.`;
         ctx.font = 'bold 260px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('QT', 512, 512);
+        ctx.fillText('TX', 512, 512);
       }
 
       const blob = await new Promise<Blob | null>((resolve) =>
@@ -377,7 +387,7 @@ Répondez STOP pour vous désinscrire.`;
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'qita-tn-meta-icon-1024.png';
+      a.download = 'texiar-meta-icon-1024.png';
       document.body.appendChild(a);
       a.click();
       a.remove();

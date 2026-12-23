@@ -1,7 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { CheckCircle2, Copy, Download, Link2, Loader2, Printer, QrCode, X } from 'lucide-react';
-import { useAppSettings } from '../context/SettingsContext';
+import {
+  getSafeTelegramGroupUrl,
+  getWhatsAppUrl,
+  useAppSettings,
+} from '../context/SettingsContext';
 import { getCachedShortUrl, getPromoBaseOrigin, shortenPromoUrl } from '../services/shortLinkService';
 import { Language } from '../types/marketplace';
 
@@ -11,16 +15,25 @@ interface QrInviteCardModalProps {
   lang: Language;
 }
 
-type InviteTargetPreset = 'general' | 'merchant' | 'mechanic' | 'buyer';
+type InviteTargetPreset =
+  | 'general'
+  | 'merchant'
+  | 'mechanic'
+  | 'buyer'
+  | 'whatsapp_diag'
+  | 'telegram_club';
 
 export const QrInviteCardModal: React.FC<QrInviteCardModalProps> = ({ open, onClose, lang }) => {
   const { settings } = useAppSettings();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  const [preset, setPreset] = useState<InviteTargetPreset>('merchant');
+  const [preset, setPreset] = useState<InviteTargetPreset>('whatsapp_diag');
   const [sourceTag, setSourceTag] = useState('qr_field');
   const [customTitle, setCustomTitle] = useState('');
   const [customSubtitle, setCustomSubtitle] = useState('');
+  const [waGreeting, setWaGreeting] = useState(
+    'عسلامة Texiar! أريد تشخيص عطل سيارتي أو البحث عن قطعة غيار.'
+  );
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [shortening, setShortening] = useState(false);
   const [shortenedMap, setShortenedMap] = useState<Record<string, string>>({});
@@ -32,6 +45,16 @@ export const QrInviteCardModal: React.FC<QrInviteCardModalProps> = ({ open, onCl
   );
 
   const rawTargetUrl = useMemo(() => {
+    if (preset === 'whatsapp_diag') {
+      const greeting =
+        waGreeting.trim() || 'عسلامة Texiar! أريد تشخيص عطل سيارتي أو البحث عن قطعة غيار.';
+      return getWhatsAppUrl(settings.whatsapp_number, greeting);
+    }
+    if (preset === 'telegram_club') {
+      return (
+        getSafeTelegramGroupUrl(settings.telegram_group_url) || 'https://t.me/+tjbEBx6UM_4zZmU0'
+      );
+    }
     const cleanSource = sourceTag.trim().toLowerCase().replace(/[^a-z0-9_\-]/g, '_') || 'qr_card';
     const params = new URLSearchParams({
       utm_source: cleanSource,
@@ -41,7 +64,7 @@ export const QrInviteCardModal: React.FC<QrInviteCardModalProps> = ({ open, onCl
     if (preset === 'merchant') params.set('join', 'merchant');
     if (preset === 'mechanic') params.set('join', 'mechanic');
     return `${origin}/?${params.toString()}`;
-  }, [origin, preset, sourceTag]);
+  }, [origin, preset, settings.telegram_group_url, settings.whatsapp_number, sourceTag, waGreeting]);
 
   const targetUrl =
     shortenedMap[rawTargetUrl] || getCachedShortUrl(rawTargetUrl) || rawTargetUrl;
@@ -63,6 +86,10 @@ export const QrInviteCardModal: React.FC<QrInviteCardModalProps> = ({ open, onCl
   const cardHeadline = useMemo(() => {
     if (customTitle.trim()) return customTitle.trim();
     switch (preset) {
+      case 'whatsapp_diag':
+        return 'شخّص عطل سيارتك عبر واتساب فوراً';
+      case 'telegram_club':
+        return 'انضم لنادي وبوت Texiar Club';
       case 'merchant':
         return 'دعوة خاصة لتجار قطع الغيار والفيراي';
       case 'mechanic':
@@ -77,6 +104,10 @@ export const QrInviteCardModal: React.FC<QrInviteCardModalProps> = ({ open, onCl
   const cardSubtitle = useMemo(() => {
     if (customSubtitle.trim()) return customSubtitle.trim();
     switch (preset) {
+      case 'whatsapp_diag':
+        return 'والآن بهذا التطبيق أصبح لهاتفك قيمة أخرى — أرسل رسالة وابدأ التشخيص';
+      case 'telegram_club':
+        return 'تشخيص بالصورة والصوت وعروض قطع الغيار مجاناً عبر 24 ولاية';
       case 'merchant':
         return 'استقبل طلبات حقيقية مجاناً لمدة شهرين — بلا معاليم';
       case 'mechanic':
@@ -232,7 +263,7 @@ export const QrInviteCardModal: React.FC<QrInviteCardModalProps> = ({ open, onCl
     const dataUrl = canvasRef.current.toDataURL('image/png');
     const a = document.createElement('a');
     a.href = dataUrl;
-    a.download = `qita-tn-qr-${preset}-${sourceTag.replace(/[^a-z0-9_\-]/gi, '_') || 'invite'}.png`;
+    a.download = `texiar-qr-${preset}-${sourceTag.replace(/[^a-z0-9_\-]/gi, '_') || 'invite'}.png`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -318,6 +349,8 @@ export const QrInviteCardModal: React.FC<QrInviteCardModalProps> = ({ open, onCl
               <div className="grid grid-cols-2 gap-2">
                 {(
                   [
+                    { id: 'whatsapp_diag', ar: 'واتساب (فتح الرد الآلي 24س)', fr: 'WhatsApp (IA 24h)' },
+                    { id: 'telegram_club', ar: 'نادي تليغرام Texiar Club', fr: 'Club Telegram' },
                     { id: 'merchant', ar: 'فيراي وقطع غيار', fr: 'Ferraille / Pièces' },
                     { id: 'mechanic', ar: 'ورشة ميكانيك', fr: 'Garage mécanicien' },
                     { id: 'buyer', ar: 'أصحاب السيارات', fr: 'Acheteurs' },
@@ -340,19 +373,40 @@ export const QrInviteCardModal: React.FC<QrInviteCardModalProps> = ({ open, onCl
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
-                {lang === 'ar' ? 'وسم المصدر (UTM) لتتبّع الولاية أو الحملة' : 'Tag Source (UTM)'}
-              </label>
-              <input
-                type="text"
-                dir="ltr"
-                value={sourceTag}
-                onChange={(e) => setSourceTag(e.target.value)}
-                placeholder="qr_ben_arous"
-                className="w-full h-9 px-3 text-xs font-mono rounded-lg border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#27272B]"
-              />
-            </div>
+            {preset === 'whatsapp_diag' ? (
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
+                  {lang === 'ar'
+                    ? 'رسالة الدخول الجاهزة (تفتح نافذة الـ 24 ساعة وتُفعّل الرد الآلي)'
+                    : 'Message pré-rempli (ouvre la fenêtre IA 24h)'}
+                </label>
+                <input
+                  type="text"
+                  value={waGreeting}
+                  onChange={(e) => setWaGreeting(e.target.value)}
+                  className="w-full h-9 px-3 text-xs rounded-lg border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#27272B]"
+                />
+                <p className="text-[11px] text-[#0F7B0F] dark:text-[#6CCB5F]">
+                  {lang === 'ar'
+                    ? 'آمن 100% وفق قواعد Meta: بمجرد إرسال الحريف هذه الرسالة يبدأ الذكاء الاصطناعي بالرد عليه آلياً.'
+                    : '100% conforme Meta : dès que le client envoie ce message, l’assistant IA répond automatiquement.'}
+                </p>
+              </div>
+            ) : preset !== 'telegram_club' ? (
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">
+                  {lang === 'ar' ? 'وسم المصدر (UTM) لتتبّع الولاية أو الحملة' : 'Tag Source (UTM)'}
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={sourceTag}
+                  onChange={(e) => setSourceTag(e.target.value)}
+                  placeholder="qr_ben_arous"
+                  className="w-full h-9 px-3 text-xs font-mono rounded-lg border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#27272B]"
+                />
+              </div>
+            ) : null}
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-[#334155] dark:text-[#CBD5E1]">

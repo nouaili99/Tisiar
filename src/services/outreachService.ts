@@ -241,61 +241,10 @@ export const DEFAULT_FAQ_RULES: OutreachFaqRule[] = [
   },
 ];
 
-const INITIAL_DEMO_PROSPECTS: ProspectRecord[] = [
-  {
-    id: 'prosp_1',
-    name: 'كريم بن سالم',
-    shopName: 'فيراي بن سالم لقطع الغيار',
-    phone: '+216 98 412 310',
-    governorate: 'بن عروس',
-    specialtyBrands: 'Peugeot, Renault, Citroën',
-    category: 'ferraille',
-    source: 'زيارة ميدانية',
-    nextFollowUpDate: getTodayDateStr(),
-    status: 'new',
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 18).toISOString(),
-  },
-  {
-    id: 'prosp_2',
-    name: 'مهدي الطرابلسي',
-    shopName: 'الطرابلسي أوتو بياس',
-    phone: '+216 55 204 881',
-    governorate: 'صفاقس',
-    specialtyBrands: 'Volkswagen, Audi, Seat',
-    category: 'dealer',
-    source: 'مجموعة فيسبوك: قطع غيار تونس',
-    nextFollowUpDate: getTodayDateStr(),
-    status: 'invited',
-    lastContactedAt: new Date(Date.now() - 1000 * 60 * 60 * 6).toISOString(),
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 30).toISOString(),
-  },
-  {
-    id: 'prosp_3',
-    name: 'سفيان الغربي',
-    shopName: 'الغربي فيراي الساحل',
-    phone: '+216 22 771 905',
-    governorate: 'سوسة',
-    specialtyBrands: 'Hyundai, Kia, Toyota',
-    category: 'ferraille',
-    source: 'إحالة ميكانيكي',
-    status: 'replied',
-    notes: 'مهتم بالتجربة المجانية لمدة شهرين',
-    lastContactedAt: new Date(Date.now() - 1000 * 60 * 90).toISOString(),
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 48).toISOString(),
-  },
-  {
-    id: 'prosp_4',
-    name: 'أمين الجلاصي',
-    shopName: 'دار الغيار الشمالي',
-    phone: '+216 50 618 442',
-    governorate: 'أريانة',
-    specialtyBrands: 'BMW, Mercedes, Fiat',
-    category: 'mechanic',
-    source: 'مجموعة فيسبوك: ميكانيك تونس',
-    status: 'new',
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 12).toISOString(),
-  },
-];
+import { AUTHENTIC_TUNISIAN_PROSPECTS } from '../data/tunisianLeadsDirectory';
+
+const LEGACY_DEMO_PROSPECT_IDS = new Set(['prosp_1', 'prosp_2', 'prosp_3', 'prosp_4']);
+const INITIAL_DEMO_PROSPECTS: ProspectRecord[] = AUTHENTIC_TUNISIAN_PROSPECTS;
 
 function makeId(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -350,7 +299,9 @@ export function getOutreachSnapshot(): OutreachSnapshot {
     if (!raw) return getDefaultSnapshot();
     const parsed = JSON.parse(raw) as Partial<OutreachSnapshot>;
     return {
-      prospects: Array.isArray(parsed.prospects) ? parsed.prospects : INITIAL_DEMO_PROSPECTS,
+      prospects: Array.isArray(parsed.prospects)
+        ? parsed.prospects.filter((p) => !LEGACY_DEMO_PROSPECT_IDS.has(p.id))
+        : [],
       logs: Array.isArray(parsed.logs) ? parsed.logs : [],
       inviteTemplate:
         typeof parsed.inviteTemplate === 'string' && parsed.inviteTemplate.trim()

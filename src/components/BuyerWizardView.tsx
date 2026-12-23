@@ -12,6 +12,7 @@ import {
   Search,
   Send,
   ShieldCheck,
+  Sparkles,
   Star,
   Trash2,
   Truck,
@@ -275,8 +276,8 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
             </p>
           </div>
 
-          <div className="pt-8 space-y-5">
-            <div className="flex flex-wrap items-center gap-3">
+          <div className="pt-8 space-y-4">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={scrollToWizard}
@@ -287,34 +288,26 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
               </button>
               <button
                 type="button"
+                onClick={() =>
+                  document.getElementById('ai-diag-section')?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'start',
+                  })
+                }
+                className="btn-secondary min-h-12 h-auto py-2.5 px-4 sm:px-5 text-sm sm:text-[15px]"
+              >
+                <Sparkles className="w-4 h-4 text-[#0067C0] dark:text-[#4CC2FF] shrink-0" />
+                <span>
+                  {lang === 'ar' ? 'شخّص العطل (صورة / صوت)' : 'Diagnostic IA (photo / audio)'}
+                </span>
+              </button>
+              <button
+                type="button"
                 onClick={() => onNavigateToQuotes()}
-                className="btn-secondary min-h-12 h-auto py-2.5 px-5 text-sm sm:text-[15px]"
+                className="min-h-12 px-3 text-xs sm:text-sm font-semibold text-[#0067C0] dark:text-[#4CC2FF] hover:underline cursor-pointer"
               >
                 {t.hero.ctaSecondary}
               </button>
-            </div>
-
-            {/* Subtle unboxed OEM Part Category Quick Triggers */}
-            <div className="pt-4 border-t border-[#E2E8F0] dark:border-white/[0.08] flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#5C5C5C] dark:text-[#A3A3A3]">
-              <span className="font-semibold text-[#1B1B1B] dark:text-[#E5E5E5]">
-                {lang === 'ar' ? 'أكثر القطع طلبًا:' : 'Pièces phares :'}
-              </span>
-              {COMMON_TUNISIAN_PARTS.slice(0, 4).map((part, idx) => (
-                <React.Fragment key={part.fr}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPartName(part[lang]);
-                      setStep(2);
-                      scrollToWizard();
-                    }}
-                    className="hover:text-[#0067C0] dark:hover:text-[#4CC2FF] hover:underline transition-colors"
-                  >
-                    {part[lang]}
-                  </button>
-                  {idx < 3 && <span aria-hidden="true">·</span>}
-                </React.Fragment>
-              ))}
             </div>
           </div>
         </div>
@@ -359,8 +352,14 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
         </div>
         <div className="p-5 sm:p-6">
           <div className="text-2xl sm:text-3xl font-bold font-mono-tabular text-[#0067C0] dark:text-[#4CC2FF]">
-            {avgResponseMinutes}{' '}
-            <span className="text-base font-semibold">{t.hero.statValues.responseUnit}</span>
+            {avgResponseMinutes > 0 ? (
+              <>
+                {avgResponseMinutes}{' '}
+                <span className="text-base font-semibold">{t.hero.statValues.responseUnit}</span>
+              </>
+            ) : (
+              '0'
+            )}
           </div>
           <div className="mt-1 text-xs sm:text-sm text-[#5C5C5C] dark:text-[#A3A3A3]">
             {t.hero.stats.responseTime}

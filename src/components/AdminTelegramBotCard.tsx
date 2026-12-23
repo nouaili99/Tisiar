@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Send,
   ShieldCheck,
+  Sparkles,
   Unlink,
 } from 'lucide-react';
 import { getTelegramUrl } from '../context/SettingsContext';
@@ -30,6 +31,7 @@ interface TelegramBotStatus {
   lastErrorMessage?: string;
   clubUrl?: string;
   clubTitle?: string;
+  clubChatIdConfigured?: boolean;
   error?: string;
 }
 
@@ -46,7 +48,7 @@ export const AdminTelegramBotCard: React.FC<AdminTelegramBotCardProps> = ({
 }) => {
   const [status, setStatus] = useState<TelegramBotStatus | null>(null);
   const [loading, setLoading] = useState(false);
-  const [action, setAction] = useState<'setup' | 'remove' | 'test' | null>(null);
+  const [action, setAction] = useState<'setup' | 'remove' | 'test' | 'broadcast' | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -176,6 +178,50 @@ export const AdminTelegramBotCard: React.FC<AdminTelegramBotCardProps> = ({
               : lang === 'ar'
                 ? `تعذر الإرسال: ${data.error || 'اضغط Start في البوت أولاً'}`
                 : `Échec d’envoi : ${data.error || 'Appuyez d’abord sur Start'}`,
+        });
+      }
+    } finally {
+      setAction(null);
+    }
+  };
+
+  const handleBroadcastDailyTip = async () => {
+    if (!adminToken) return;
+    setAction('broadcast');
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/telegram/broadcast-daily-tip', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({}),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        sentTo?: 'club' | 'owner';
+        error?: string;
+      };
+      if (res.ok && data.ok) {
+        setFeedback({
+          ok: true,
+          text:
+            data.sentTo === 'club'
+              ? lang === 'ar'
+                ? 'تم نشر نصيحة التشخيص اليومية تلقائياً داخل مجموعة Texiar Club!'
+                : 'Conseil diagnostic du jour publié dans le groupe Texiar Club !'
+              : lang === 'ar'
+                ? 'تم إرسال نصيحة اليوم لحسابك الخاص (اكتب /club داخل مجموعة Texiar Club لربط البث المباشر للمجموعة).'
+                : 'Conseil envoyé sur votre chat admin (tapez /club dans le groupe pour l’y diffuser directement).',
+        });
+      } else {
+        setFeedback({
+          ok: false,
+          text:
+            lang === 'ar'
+              ? `تعذر بث نصيحة اليوم: ${data.error || 'تأكد من ضبط البوت'}`
+              : `Échec de diffusion : ${data.error || 'Vérifiez le bot'}`,
         });
       }
     } finally {
@@ -450,6 +496,26 @@ export const AdminTelegramBotCard: React.FC<AdminTelegramBotCardProps> = ({
             <Send className="w-3.5 h-3.5" />
           )}
           <span>{isAr ? 'إرسال رسالة اختبار' : 'Envoyer un test'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void handleBroadcastDailyTip()}
+          disabled={action !== null || !status?.tokenConfigured || !status?.chatIdConfigured}
+          className="h-10 px-3.5 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold bg-[#0F7B0F] hover:bg-[#0C660C] text-white transition-colors cursor-pointer disabled:opacity-50"
+        >
+          {action === 'broadcast' ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <Sparkles className="w-3.5 h-3.5" />
+          )}
+          <span>
+            {isAr
+              ? status?.clubChatIdConfigured
+                ? 'نشر نصيحة اليوم في النادي'
+                : 'توليد وإرسال نصيحة اليوم'
+              : 'Diffuser conseil IA du jour'}
+          </span>
         </button>
 
         {status?.clubUrl && (
