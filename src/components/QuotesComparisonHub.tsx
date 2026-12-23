@@ -21,6 +21,7 @@ import {
   getGovernorateLabel,
   getWarrantyLabel,
 } from '../data/tunisiaCatalog';
+import { cleanWhatsAppPhone } from '../context/SettingsContext';
 import { TranslationBundle } from '../i18n/translations';
 import { formatRelativeTime, formatTnd } from '../services/marketplaceRepository';
 import {
@@ -838,7 +839,7 @@ export const QuotesComparisonHub: React.FC<QuotesComparisonHubProps> = ({
               <a
                 href={
                   contactDialog.mode === 'whatsapp'
-                    ? `https://wa.me/${contactDialog.merchant.whatsapp}?text=${encodeURIComponent(
+                    ? `https://wa.me/${cleanWhatsAppPhone(contactDialog.merchant.whatsapp || contactDialog.merchant.phone)}?text=${encodeURIComponent(
                         `Bonjour / السلام عليكم — Texiar (${activeRequest.referenceCode}) : ${activeRequest.partName} — ${formatTnd(contactDialog.quote.priceTnd, lang)}`
                       )}`
                     : `tel:${contactDialog.merchant.phone.replace(/\s+/g, '')}`

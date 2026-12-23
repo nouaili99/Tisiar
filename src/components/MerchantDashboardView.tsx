@@ -91,6 +91,7 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
     requestId: string;
     message: string;
     shareText?: string;
+    buyerPhone?: string;
   } | null>(null);
 
   const stockFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -193,7 +194,12 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
       `المرجع: ${drawerRequest.referenceCode}`,
     ].join('\n');
     setDrawerRequest(null);
-    setQuoteToast({ requestId: targetReqId, message: t.merchant.quoteSuccessToast, shareText });
+    setQuoteToast({
+      requestId: targetReqId,
+      message: t.merchant.quoteSuccessToast,
+      shareText,
+      buyerPhone: drawerRequest.buyerPhone,
+    });
     setTimeout(() => {
       setQuoteToast((prev) => (prev?.requestId === targetReqId ? null : prev));
     }, 8000);
@@ -438,13 +444,17 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <a
-              href={getWhatsAppUrl(liveSettings.whatsapp_number, quoteToast.shareText)}
+              href={
+                quoteToast.buyerPhone && quoteToast.buyerPhone.replace(/\D/g, '').length >= 8
+                  ? getWhatsAppUrl(quoteToast.buyerPhone, quoteToast.shareText)
+                  : `https://wa.me/?text=${encodeURIComponent(quoteToast.shareText || '')}`
+              }
               target="_blank"
               rel="noopener noreferrer"
               className="h-9 px-3.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 bg-gradient-to-b from-[#22C55E] to-[#15803D] hover:from-[#16A34A] hover:to-[#166534] text-white"
             >
               <MessageCircle className="w-3.5 h-3.5 shrink-0" />
-              <span>{lang === 'ar' ? 'واتساب' : 'WhatsApp'}</span>
+              <span>{lang === 'ar' ? 'إرسال للحريف واتساب' : 'WhatsApp client'}</span>
             </a>
             <a
               href={getTelegramUrl(liveSettings.telegram_handle, quoteToast.shareText)}
@@ -653,20 +663,38 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
                     )}
                   </div>
 
-                  {activeMerchant && (
-                    <button
-                      type="button"
-                      onClick={() => openQuoteDrawer(req)}
-                      className={`min-h-[36px] px-3.5 py-1.5 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold max-w-full text-center transition-colors ${
-                        myQuote
-                          ? 'border border-[#0067C0] dark:border-[#4CC2FF] text-[#0067C0] dark:text-[#4CC2FF] hover:bg-[#0067C0]/10'
-                          : 'btn-crystal-active'
-                      }`}
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>{myQuote ? t.merchant.quoteSentBtn : t.merchant.sendQuoteBtn}</span>
-                    </button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {req.buyerPhone && req.buyerPhone.replace(/\D/g, '').length >= 8 && (
+                      <a
+                        href={getWhatsAppUrl(
+                          req.buyerPhone,
+                          lang === 'ar'
+                            ? `السلام عليكم، بخصوص طلبك على قطعة تونس (${req.referenceCode}): ${req.partName}`
+                            : `Bonjour, concernant votre demande Qit'a TN (${req.referenceCode}) : ${req.partName}`
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[36px] px-3 py-1.5 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-bold bg-gradient-to-b from-[#22C55E] to-[#15803D] hover:from-[#16A34A] hover:to-[#166534] text-white transition-colors whitespace-nowrap"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>{lang === 'ar' ? 'واتساب الحريف' : 'WhatsApp client'}</span>
+                      </a>
+                    )}
+                    {activeMerchant && (
+                      <button
+                        type="button"
+                        onClick={() => openQuoteDrawer(req)}
+                        className={`min-h-[36px] px-3.5 py-1.5 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold max-w-full text-center transition-colors ${
+                          myQuote
+                            ? 'border border-[#0067C0] dark:border-[#4CC2FF] text-[#0067C0] dark:text-[#4CC2FF] hover:bg-[#0067C0]/10'
+                            : 'btn-crystal-active'
+                        }`}
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>{myQuote ? t.merchant.quoteSentBtn : t.merchant.sendQuoteBtn}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </article>
             );

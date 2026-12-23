@@ -1,13 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { signInWithPopup } from 'firebase/auth';
 import {
+  Fingerprint,
   KeyRound,
+  Loader2,
   Lock,
   Mail,
   ShieldCheck,
   X,
 } from 'lucide-react';
 import { auth, googleProvider, isFirebaseConfigured } from '../lib/firebase';
+import {
+  authenticateAdminBiometric,
+  describeBiometricError,
+  isPhoneBiometricSupported,
+} from '../lib/webauthn';
 import { Language } from '../types/marketplace';
 
 interface AdminAuthStatus {
@@ -15,13 +22,15 @@ interface AdminAuthStatus {
   setupRequired: boolean;
   firebaseConfigured: boolean;
   adminEmailHint: string | null;
+  biometricConfigured?: boolean;
+  biometricCount?: number;
 }
 
 interface AdminAuthGateModalProps {
   lang: Language;
   isOpen: boolean;
   onClose: () => void;
-  onAuthenticated: (token: string, email: string, method: 'pin' | 'email') => void;
+  onAuthenticated: (token: string, email: string, method: 'pin' | 'email' | 'biometric') => void;
 }
 
 export const AdminAuthGateModal: React.FC<AdminAuthGateModalProps> = ({
@@ -30,8 +39,9 @@ export const AdminAuthGateModal: React.FC<AdminAuthGateModalProps> = ({
   onClose,
   onAuthenticated,
 }) => {
-  const [authMethod, setAuthMethod] = useState<'pin' | 'email'>('pin');
+  const [authMethod, setAuthMethod] = useState<'biometric' | 'pin' | 'email'>('pin');
   const [status, setStatus] = useState<AdminAuthStatus | null>(null);
+  const [bioSupported, setBioSupported] = useState(false);
 
   // PIN states
   const [pinInput, setPinInput] = useState('');
@@ -47,20 +57,52 @@ export const AdminAuthGateModal: React.FC<AdminAuthGateModalProps> = ({
     setPinInput('');
     setPinConfirm('');
 
-    fetch('/api/admin/status')
-      .then((res) => res.json())
-      .then((data: AdminAuthStatus) => setStatus(data))
-      .catch(() => {
-        setStatus({
+    let active = true;
+    Promise.all([
+      fetch('/api/admin/status')
+        .then((res) => res.json() as Promise<AdminAuthStatus>)
+        .catch(() => ({
           pinConfigured: false,
           setupRequired: true,
           firebaseConfigured: isFirebaseConfigured,
           adminEmailHint: null,
-        });
-      });
+          biometricConfigured: false,
+        })),
+      isPhoneBiometricSupported(),
+    ]).then(([data, supported]) => {
+      if (!active) return;
+      setStatus(data);
+      setBioSupported(supported);
+      if (data.biometricConfigured && supported) {
+        setAuthMethod('biometric');
+      } else {
+        setAuthMethod('pin');
+      }
+    });
+
+    return () => {
+      active = false;
+    };
   }, [isOpen]);
 
   if (!isOpen) return null;
+
+  const handleBiometricUnlock = async () => {
+    setErrorMsg(null);
+    setLoading(true);
+    try {
+      const result = await authenticateAdminBiometric();
+      if (result.ok) {
+        onAuthenticated(result.token, result.email, 'biometric');
+      } else {
+        setErrorMsg(describeBiometricError(new Error(result.error), lang));
+      }
+    } catch (err) {
+      setErrorMsg(describeBiometricError(err, lang));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSetupPin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -206,8 +248,8 @@ export const AdminAuthGateModal: React.FC<AdminAuthGateModalProps> = ({
               </h2>
               <p className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3]">
                 {lang === 'ar'
-                  ? 'مخصصة لمالك المنصة فقط'
-                  : 'Réservé exclusivement au propriétaire'}
+                  ? 'لا تفتح إلا بأحد الأقفال — لمالك المنصة فقط'
+                  : 'Déverrouillage explicite requis — propriétaire uniquement'}
               </p>
             </div>
           </div>
@@ -220,22 +262,38 @@ export const AdminAuthGateModal: React.FC<AdminAuthGateModalProps> = ({
           </button>
         </div>
 
-        {/* Auth Method Tabs: Option 1 (PIN) / Option 2 (Google Email) */}
-        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-black/[0.05] dark:bg-white/[0.06]">
+        {/* Auth Method Tabs: Biometric / PIN / Google */}
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-black/[0.05] dark:bg-white/[0.06]">
+          <button
+            type="button"
+            onClick={() => {
+              setAuthMethod('biometric');
+              setErrorMsg(null);
+            }}
+            className={`h-9 rounded-lg text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+              authMethod === 'biometric'
+                ? 'bg-white dark:bg-[#343434] text-[#0067C0] dark:text-[#4CC2FF] shadow-xs'
+                : 'text-[#5C5C5C] dark:text-[#A3A3A3]'
+            }`}
+          >
+            <Fingerprint className="w-3.5 h-3.5 shrink-0" />
+            <span>{lang === 'ar' ? 'بصمة الهاتف' : 'Empreinte'}</span>
+          </button>
+
           <button
             type="button"
             onClick={() => {
               setAuthMethod('pin');
               setErrorMsg(null);
             }}
-            className={`h-9 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+            className={`h-9 rounded-lg text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
               authMethod === 'pin'
                 ? 'bg-white dark:bg-[#343434] text-[#0067C0] dark:text-[#4CC2FF] shadow-xs'
                 : 'text-[#5C5C5C] dark:text-[#A3A3A3]'
             }`}
           >
-            <KeyRound className="w-3.5 h-3.5" />
-            <span>{lang === 'ar' ? 'أرقام سرية (PIN)' : 'Code Secret (PIN)'}</span>
+            <KeyRound className="w-3.5 h-3.5 shrink-0" />
+            <span>{lang === 'ar' ? 'الرقم السري' : 'Code PIN'}</span>
           </button>
 
           <button
@@ -244,16 +302,78 @@ export const AdminAuthGateModal: React.FC<AdminAuthGateModalProps> = ({
               setAuthMethod('email');
               setErrorMsg(null);
             }}
-            className={`h-9 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+            className={`h-9 rounded-lg text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
               authMethod === 'email'
                 ? 'bg-white dark:bg-[#343434] text-[#0067C0] dark:text-[#4CC2FF] shadow-xs'
                 : 'text-[#5C5C5C] dark:text-[#A3A3A3]'
             }`}
           >
-            <Mail className="w-3.5 h-3.5" />
-            <span>{lang === 'ar' ? 'الإيمايل / Google (خيار 2)' : 'E-mail / Google'}</span>
+            <Mail className="w-3.5 h-3.5 shrink-0" />
+            <span>Google</span>
           </button>
         </div>
+
+        {/* Method 0: Phone Fingerprint / Face ID (WebAuthn Passkey) */}
+        {authMethod === 'biometric' && (
+          <div className="space-y-4">
+            <div className="p-4 rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.03] text-center space-y-2.5">
+              <div className="w-12 h-12 rounded-2xl mx-auto bg-[#0067C0]/12 dark:bg-[#4CC2FF]/15 text-[#0067C0] dark:text-[#4CC2FF] flex items-center justify-center">
+                <Fingerprint className="w-6 h-6" />
+              </div>
+              <p className="text-xs font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
+                {status?.biometricConfigured
+                  ? lang === 'ar'
+                    ? 'افتح لوحة الإدارة ببصمة هاتفك أو Face ID'
+                    : 'Déverrouillez avec votre empreinte ou Face ID'
+                  : lang === 'ar'
+                    ? 'لم تُسجَّل بصمة هاتف بعد على هذا الرابط'
+                    : 'Aucune empreinte enregistrée sur ce domaine'}
+              </p>
+              <p className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3] leading-relaxed">
+                {status?.biometricConfigured
+                  ? lang === 'ar'
+                    ? 'اضغط الزر بالأسفل وأكّد بصمتك مباشرة على هاتفك.'
+                    : 'Appuyez ci-dessous pour vérifier votre empreinte.'
+                  : lang === 'ar'
+                    ? 'ادخل الآن مرة واحدة بالرقم السري أو Google، ثم من «إعدادات المنصة» اضغط «تفعيل بصمة هذا الهاتف».'
+                    : 'Connectez-vous une fois avec PIN ou Google, puis activez votre empreinte dans les paramètres.'}
+              </p>
+              {!bioSupported && status?.biometricConfigured && (
+                <p className="text-[11px] text-[#B45309] dark:text-[#FBBF24]">
+                  {lang === 'ar'
+                    ? 'افتح المنصة مباشرة من رابطها الرسمي (https://qit-a-tn.ai.studio) لاستعمال البصمة.'
+                    : 'Ouvrez https://qit-a-tn.ai.studio directement sur votre téléphone.'}
+                </p>
+              )}
+            </div>
+
+            {errorMsg && (
+              <p role="alert" className="text-xs font-medium text-[#B91C1C] dark:text-[#FCA5A5]">
+                {errorMsg}
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={() => void handleBiometricUnlock()}
+              disabled={loading || !status?.biometricConfigured}
+              className="btn-primary w-full h-11 text-sm disabled:opacity-60"
+            >
+              {loading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Fingerprint className="w-4 h-4" />
+              )}
+              <span>
+                {loading
+                  ? '...'
+                  : lang === 'ar'
+                    ? 'فتح ببصمة الهاتف الآن'
+                    : 'Déverrouiller par empreinte'}
+              </span>
+            </button>
+          </div>
+        )}
 
         {/* Method 1: Secret PIN */}
         {authMethod === 'pin' && (
@@ -389,8 +509,8 @@ export const AdminAuthGateModal: React.FC<AdminAuthGateModalProps> = ({
               </div>
               <p className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3] leading-relaxed">
                 {lang === 'ar'
-                  ? 'بضغطة واحدة عبر حساب Google الخاص بك، يتم فتح الإدارة وتفعيل صلاحيات المزامنة السحابية الكاملة.'
-                  : 'Connectez-vous en un clic avec votre compte Google administrateur pour débloquer la console et la synchronisation cloud.'}
+                  ? 'لا يفتح تلقائياً أبداً: اضغط الزر بالأسفل للتأكيد اليدوي بحساب Google الخاص بك وفتح الإدارة.'
+                  : 'Ne s’ouvre jamais automatiquement : cliquez ci-dessous pour valider manuellement votre compte Google Admin.'}
               </p>
             </div>
 

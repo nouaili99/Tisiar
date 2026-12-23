@@ -1031,15 +1031,16 @@ export async function getWhatsAppApiStatus(): Promise<{
   templateLang: string;
 }> {
   try {
-    const res = await fetch('/api/whatsapp/status');
+    const res = await fetch('/api/whatsapp/status?verify=1');
     if (res.ok) {
       const data = (await res.json()) as {
         configured?: boolean;
+        tokenLiveValid?: boolean;
         templateName?: string;
         templateLang?: string;
       };
       return {
-        configured: Boolean(data.configured),
+        configured: Boolean(data.configured && data.tokenLiveValid !== false),
         templateName: data.templateName || '',
         templateLang: data.templateLang || 'ar',
       };

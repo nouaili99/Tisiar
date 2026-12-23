@@ -23,6 +23,8 @@ import {
 } from '../context/SettingsContext';
 import { sendTestD17NtfyAlert } from '../services/ntfyService';
 import { Language } from '../types/marketplace';
+import { AdminBiometricCard } from './AdminBiometricCard';
+import { AdminTelegramBotCard } from './AdminTelegramBotCard';
 import { AdminMetaKitCard } from './AdminMetaKitCard';
 
 interface AdminPlatformSettingsTabProps {
@@ -579,6 +581,8 @@ export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> =
         </button>
       </div>
 
+      <AdminBiometricCard lang={lang} adminToken={adminToken} />
+      <AdminTelegramBotCard lang={lang} adminToken={adminToken} />
       <AdminMetaKitCard lang={lang} adminToken={adminToken} />
     </form>
   );

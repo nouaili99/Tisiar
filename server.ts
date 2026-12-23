@@ -79,13 +79,105 @@ function timingSafeCompareText(a: string, b: string): boolean {
 
 interface AdminSessionPayload {
   sub: 'admin';
-  method: 'pin' | 'email';
+  method: 'pin' | 'email' | 'biometric';
   email: string;
   jti: string;
   exp: number;
 }
 
-function signAdminToken(method: 'pin' | 'email', email: string): string {
+interface StoredPasskey {
+  id: string; // base64url credential ID
+  publicKeySpki: string; // base64 DER SPKI
+  alg: number; // -7 (ES256) or -257 (RS256)
+  counter: number;
+  rpId: string;
+  deviceLabel: string;
+  createdAt: string;
+}
+
+interface WebAuthnChallenge {
+  challenge: string; // base64url
+  rpId: string;
+  origin: string;
+  kind: 'register' | 'auth';
+  expiresAt: number;
+}
+
+const PASSKEYS_DIR = path.resolve(process.cwd(), '.data');
+const PASSKEYS_FILE = path.join(PASSKEYS_DIR, 'admin-passkeys.json');
+const webauthnChallenges = new Map<string, WebAuthnChallenge>();
+
+function loadStoredPasskeys(): StoredPasskey[] {
+  try {
+    if (!fs.existsSync(PASSKEYS_FILE)) return [];
+    const raw = fs.readFileSync(PASSKEYS_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as StoredPasskey[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+let storedPasskeys: StoredPasskey[] = loadStoredPasskeys();
+
+function persistPasskeys(): void {
+  try {
+    if (!fs.existsSync(PASSKEYS_DIR)) {
+      fs.mkdirSync(PASSKEYS_DIR, { recursive: true, mode: 0o700 });
+    }
+    fs.writeFileSync(PASSKEYS_FILE, JSON.stringify(storedPasskeys, null, 2), {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+  } catch {
+    // Keep working in-memory if filesystem is read-only
+  }
+}
+
+function purgeExpiredChallenges(): void {
+  const now = Date.now();
+  for (const [key, entry] of webauthnChallenges.entries()) {
+    if (entry.expiresAt < now) webauthnChallenges.delete(key);
+  }
+  if (webauthnChallenges.size > 100) {
+    const oldest = Array.from(webauthnChallenges.keys()).slice(0, webauthnChallenges.size - 100);
+    for (const key of oldest) webauthnChallenges.delete(key);
+  }
+}
+
+function getSafeWebAuthnOriginAndRpId(req: express.Request): { origin: string; rpId: string } {
+  const rawOriginHeader = String(req.get('origin') || '').trim();
+  if (rawOriginHeader) {
+    try {
+      const u = new URL(rawOriginHeader);
+      const host = u.hostname.toLowerCase();
+      const allowedHost =
+        host === 'localhost' ||
+        host === '127.0.0.1' ||
+        /^[a-z0-9.-]+\.ai\.studio$/.test(host) ||
+        /^[a-z0-9.-]+\.run\.app$/.test(host);
+      if (allowedHost && (u.protocol === 'https:' || host === 'localhost' || host === '127.0.0.1')) {
+        return { origin: u.origin, rpId: host };
+      }
+    } catch {
+      // Fallback below
+    }
+  }
+  const fallbackOrigin = PUBLIC_SHARE_ORIGIN;
+  return { origin: fallbackOrigin, rpId: new URL(fallbackOrigin).hostname.toLowerCase() };
+}
+
+function decodeBase64Url(input: string): Buffer {
+  const normalized = input.replace(/-/g, '+').replace(/_/g, '/');
+  const pad = normalized.length % 4 === 0 ? '' : '='.repeat(4 - (normalized.length % 4));
+  return Buffer.from(normalized + pad, 'base64');
+}
+
+function encodeBase64Url(buf: Buffer): string {
+  return buf.toString('base64url');
+}
+
+function signAdminToken(method: 'pin' | 'email' | 'biometric', email: string): string {
   const payload: AdminSessionPayload = {
     sub: 'admin',
     method,
@@ -171,7 +263,7 @@ async function startServer() {
   );
 
   // Admin auth status (no secrets exposed)
-  app.get('/api/admin/status', (_req, res) => {
+  app.get('/api/admin/status', (req, res) => {
     const envPinSet = Boolean(process.env.ADMIN_PIN && process.env.ADMIN_PIN.trim().length > 0);
     const pinConfigured = envPinSet || claimedPin !== null;
     const supabaseConfigured = Boolean(
@@ -180,13 +272,315 @@ async function startServer() {
     const firebaseConfigPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
     const firebaseConfigured = fs.existsSync(firebaseConfigPath);
     const email = getEffectiveAdminEmail();
+    const { rpId } = getSafeWebAuthnOriginAndRpId(req);
+    const matchingPasskeys = storedPasskeys.filter((p) => p.rpId === rpId);
     res.json({
       pinConfigured,
       setupRequired: !pinConfigured,
       supabaseConfigured,
       firebaseConfigured,
       adminEmailHint: email ? maskEmail(email) : null,
+      biometricConfigured: matchingPasskeys.length > 0,
+      biometricCount: matchingPasskeys.length,
+      biometricTotalCount: storedPasskeys.length,
+      rpId,
     });
+  });
+
+  // WebAuthn / Phone Fingerprint Passkey Management & Authentication
+  app.get('/api/admin/biometric/list', (req, res) => {
+    const token = extractBearerToken(req);
+    const payload = token ? verifyAdminToken(token) : null;
+    if (!payload) {
+      res.status(401).json({ ok: false, error: 'ADMIN_AUTH_REQUIRED' });
+      return;
+    }
+    const { rpId } = getSafeWebAuthnOriginAndRpId(req);
+    res.json({
+      ok: true,
+      rpId,
+      devices: storedPasskeys.map((p) => ({
+        id: p.id,
+        deviceLabel: p.deviceLabel,
+        rpId: p.rpId,
+        createdAt: p.createdAt,
+        currentDomain: p.rpId === rpId,
+      })),
+    });
+  });
+
+  app.post('/api/admin/biometric/remove', (req, res) => {
+    const token = extractBearerToken(req);
+    const payload = token ? verifyAdminToken(token) : null;
+    if (!payload) {
+      res.status(401).json({ ok: false, error: 'ADMIN_AUTH_REQUIRED' });
+      return;
+    }
+    const id = typeof req.body?.id === 'string' ? req.body.id.trim() : '';
+    if (!id) {
+      res.status(400).json({ ok: false, error: 'CREDENTIAL_ID_REQUIRED' });
+      return;
+    }
+    const before = storedPasskeys.length;
+    storedPasskeys = storedPasskeys.filter((p) => p.id !== id);
+    if (storedPasskeys.length !== before) {
+      persistPasskeys();
+    }
+    res.json({ ok: true, remaining: storedPasskeys.length });
+  });
+
+  app.post('/api/admin/biometric/register/options', (req, res) => {
+    const token = extractBearerToken(req);
+    const payload = token ? verifyAdminToken(token) : null;
+    if (!payload) {
+      res.status(401).json({ ok: false, error: 'ADMIN_AUTH_REQUIRED' });
+      return;
+    }
+    purgeExpiredChallenges();
+    const { origin, rpId } = getSafeWebAuthnOriginAndRpId(req);
+    const challenge = encodeBase64Url(crypto.randomBytes(32));
+    const challengeId = crypto.randomUUID();
+    webauthnChallenges.set(challengeId, {
+      challenge,
+      rpId,
+      origin,
+      kind: 'register',
+      expiresAt: Date.now() + 2 * 60 * 1000,
+    });
+    const adminEmail = getEffectiveAdminEmail();
+    res.json({
+      ok: true,
+      challengeId,
+      options: {
+        challenge,
+        rp: { name: "Qit'a TN Admin", id: rpId },
+        user: {
+          id: encodeBase64Url(crypto.createHash('sha256').update(adminEmail).digest()),
+          name: adminEmail,
+          displayName: "Qit'a TN Owner",
+        },
+        pubKeyCredParams: [
+          { type: 'public-key', alg: -7 },
+          { type: 'public-key', alg: -257 },
+        ],
+        timeout: 60000,
+        attestation: 'none',
+        authenticatorSelection: {
+          authenticatorAttachment: 'platform',
+          userVerification: 'required',
+          residentKey: 'preferred',
+        },
+        excludeCredentials: storedPasskeys
+          .filter((p) => p.rpId === rpId)
+          .map((p) => ({ type: 'public-key', id: p.id })),
+      },
+    });
+  });
+
+  app.post('/api/admin/biometric/register/verify', (req, res) => {
+    const token = extractBearerToken(req);
+    const payload = token ? verifyAdminToken(token) : null;
+    if (!payload) {
+      res.status(401).json({ ok: false, error: 'ADMIN_AUTH_REQUIRED' });
+      return;
+    }
+    const challengeId = typeof req.body?.challengeId === 'string' ? req.body.challengeId : '';
+    const record = webauthnChallenges.get(challengeId);
+    webauthnChallenges.delete(challengeId);
+    if (!record || record.kind !== 'register' || record.expiresAt < Date.now()) {
+      res.status(400).json({ ok: false, error: 'INVALID_OR_EXPIRED_CHALLENGE' });
+      return;
+    }
+
+    const credId = typeof req.body?.id === 'string' ? req.body.id.trim() : '';
+    const clientDataB64 =
+      typeof req.body?.clientDataJSON === 'string' ? req.body.clientDataJSON : '';
+    const spkiB64 = typeof req.body?.publicKeySpki === 'string' ? req.body.publicKeySpki : '';
+    const alg = Number(req.body?.alg);
+    const deviceLabel =
+      (typeof req.body?.deviceLabel === 'string' ? req.body.deviceLabel.trim() : '')
+        .slice(0, 60) || 'هاتف المالك (بصمة)';
+
+    if (!credId || !clientDataB64 || !spkiB64 || (alg !== -7 && alg !== -257)) {
+      res.status(400).json({ ok: false, error: 'INVALID_CREDENTIAL_PAYLOAD' });
+      return;
+    }
+
+    try {
+      const clientData = JSON.parse(decodeBase64Url(clientDataB64).toString('utf8')) as {
+        type?: string;
+        challenge?: string;
+        origin?: string;
+      };
+      if (
+        clientData.type !== 'webauthn.create' ||
+        !clientData.challenge ||
+        !timingSafeCompareText(clientData.challenge, record.challenge) ||
+        clientData.origin !== record.origin
+      ) {
+        res.status(400).json({ ok: false, error: 'CLIENT_DATA_MISMATCH' });
+        return;
+      }
+
+      const spkiBuf = decodeBase64Url(spkiB64);
+      const keyObj = crypto.createPublicKey({ key: spkiBuf, format: 'der', type: 'spki' });
+      if (
+        (alg === -7 && keyObj.asymmetricKeyType !== 'ec') ||
+        (alg === -257 && keyObj.asymmetricKeyType !== 'rsa')
+      ) {
+        res.status(400).json({ ok: false, error: 'UNSUPPORTED_PUBLIC_KEY_TYPE' });
+        return;
+      }
+
+      const nextRecord: StoredPasskey = {
+        id: credId,
+        publicKeySpki: spkiBuf.toString('base64'),
+        alg,
+        counter: 0,
+        rpId: record.rpId,
+        deviceLabel,
+        createdAt: new Date().toISOString(),
+      };
+      storedPasskeys = [...storedPasskeys.filter((p) => p.id !== credId), nextRecord];
+      persistPasskeys();
+      res.json({
+        ok: true,
+        device: {
+          id: nextRecord.id,
+          deviceLabel: nextRecord.deviceLabel,
+          rpId: nextRecord.rpId,
+          createdAt: nextRecord.createdAt,
+        },
+      });
+    } catch {
+      res.status(400).json({ ok: false, error: 'PUBLIC_KEY_PARSE_FAILED' });
+    }
+  });
+
+  app.post('/api/admin/biometric/auth/options', (req, res) => {
+    purgeExpiredChallenges();
+    const { origin, rpId } = getSafeWebAuthnOriginAndRpId(req);
+    const matching = storedPasskeys.filter((p) => p.rpId === rpId);
+    if (matching.length === 0) {
+      res.status(404).json({ ok: false, error: 'NO_BIOMETRIC_REGISTERED' });
+      return;
+    }
+    const challenge = encodeBase64Url(crypto.randomBytes(32));
+    const challengeId = crypto.randomUUID();
+    webauthnChallenges.set(challengeId, {
+      challenge,
+      rpId,
+      origin,
+      kind: 'auth',
+      expiresAt: Date.now() + 2 * 60 * 1000,
+    });
+    res.json({
+      ok: true,
+      challengeId,
+      options: {
+        challenge,
+        rpId,
+        timeout: 60000,
+        userVerification: 'required',
+        allowCredentials: matching.map((p) => ({ type: 'public-key', id: p.id })),
+      },
+    });
+  });
+
+  app.post('/api/admin/biometric/auth/verify', (req, res) => {
+    const clientIp = req.ip || 'unknown';
+    const attempt = failedAttempts.get(clientIp);
+    if (attempt && attempt.lockedUntil > Date.now()) {
+      res.status(429).json({ ok: false, error: 'TOO_MANY_ATTEMPTS' });
+      return;
+    }
+
+    const challengeId = typeof req.body?.challengeId === 'string' ? req.body.challengeId : '';
+    const record = webauthnChallenges.get(challengeId);
+    webauthnChallenges.delete(challengeId);
+    if (!record || record.kind !== 'auth' || record.expiresAt < Date.now()) {
+      res.status(400).json({ ok: false, error: 'INVALID_OR_EXPIRED_CHALLENGE' });
+      return;
+    }
+
+    const credId = typeof req.body?.id === 'string' ? req.body.id.trim() : '';
+    const clientDataB64 =
+      typeof req.body?.clientDataJSON === 'string' ? req.body.clientDataJSON : '';
+    const authDataB64 =
+      typeof req.body?.authenticatorData === 'string' ? req.body.authenticatorData : '';
+    const sigB64 = typeof req.body?.signature === 'string' ? req.body.signature : '';
+
+    const stored = storedPasskeys.find((p) => p.id === credId && p.rpId === record.rpId);
+    if (!stored || !clientDataB64 || !authDataB64 || !sigB64) {
+      res.status(401).json({ ok: false, error: 'BIOMETRIC_NOT_RECOGNIZED' });
+      return;
+    }
+
+    let verified = false;
+    try {
+      const clientDataBuf = decodeBase64Url(clientDataB64);
+      const clientData = JSON.parse(clientDataBuf.toString('utf8')) as {
+        type?: string;
+        challenge?: string;
+        origin?: string;
+      };
+      const authDataBuf = decodeBase64Url(authDataB64);
+      const sigBuf = decodeBase64Url(sigB64);
+
+      if (
+        clientData.type === 'webauthn.get' &&
+        clientData.challenge &&
+        timingSafeCompareText(clientData.challenge, record.challenge) &&
+        clientData.origin === record.origin &&
+        authDataBuf.length >= 37
+      ) {
+        const rpIdHash = authDataBuf.subarray(0, 32);
+        const expectedRpIdHash = crypto.createHash('sha256').update(record.rpId).digest();
+        const flags = authDataBuf[32];
+        const userPresent = (flags & 0x01) !== 0;
+        const userVerified = (flags & 0x04) !== 0;
+        const newCounter = authDataBuf.readUInt32BE(33);
+        const counterValid =
+          stored.counter === 0 || newCounter === 0 || newCounter > stored.counter;
+
+        if (
+          crypto.timingSafeEqual(rpIdHash, expectedRpIdHash) &&
+          userPresent &&
+          userVerified &&
+          counterValid
+        ) {
+          const clientDataHash = crypto.createHash('sha256').update(clientDataBuf).digest();
+          const signedPayload = Buffer.concat([authDataBuf, clientDataHash]);
+          const publicKeyObj = crypto.createPublicKey({
+            key: Buffer.from(stored.publicKeySpki, 'base64'),
+            format: 'der',
+            type: 'spki',
+          });
+          verified = crypto.verify('sha256', signedPayload, publicKeyObj, sigBuf);
+          if (verified && newCounter > stored.counter) {
+            stored.counter = newCounter;
+            persistPasskeys();
+          }
+        }
+      }
+    } catch {
+      verified = false;
+    }
+
+    if (!verified) {
+      const nextCount = (attempt?.count ?? 0) + 1;
+      failedAttempts.set(clientIp, {
+        count: nextCount,
+        lockedUntil: nextCount >= 5 ? Date.now() + 5 * 60 * 1000 : 0,
+      });
+      res.status(401).json({ ok: false, error: 'BIOMETRIC_VERIFICATION_FAILED' });
+      return;
+    }
+
+    failedAttempts.delete(clientIp);
+    const email = getEffectiveAdminEmail();
+    const token = signAdminToken('biometric', email);
+    res.json({ ok: true, token, method: 'biometric', email });
   });
 
   // First-run atomic PIN claim (only allowed when ADMIN_PIN env var is unset and no claimed PIN exists)
@@ -1276,6 +1670,60 @@ async function startServer() {
   const getTelegramBotToken = () => readEnvSmart('TELEGRAM_BOT_TOKEN', 'TG_BOT_TOKEN');
   const getTelegramChatId = () =>
     readEnvSmart('TELEGRAM_CHAT_ID', 'TELEGRAM_OWNER_CHAT_ID', 'TG_CHAT_ID');
+  const getTelegramWebhookSecret = () => {
+    const explicit = readEnvSmart('TELEGRAM_WEBHOOK_SECRET', 'TG_WEBHOOK_SECRET');
+    if (explicit && /^[a-zA-Z0-9_-]{12,256}$/.test(explicit)) return explicit;
+    const botToken = getTelegramBotToken();
+    if (!botToken) return '';
+    return crypto
+      .createHmac('sha256', botToken)
+      .update('qitatn-telegram-webhook-v1')
+      .digest('base64url')
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .slice(0, 48);
+  };
+  const telegramReplyCooldowns = new Map<string, number>();
+
+  async function telegramApiCall<T = unknown>(
+    method: string,
+    body?: Record<string, unknown>
+  ): Promise<{ ok: boolean; configured: boolean; result?: T; error?: string }> {
+    const botToken = getTelegramBotToken();
+    if (!botToken) {
+      return { ok: false, configured: false, error: 'TELEGRAM_BOT_NOT_CONFIGURED' };
+    }
+    try {
+      const tgRes = await fetch(
+        `https://api.telegram.org/bot${encodeURIComponent(botToken)}/${method}`,
+        {
+          method: body ? 'POST' : 'GET',
+          headers: body ? { 'Content-Type': 'application/json' } : undefined,
+          body: body ? JSON.stringify(body) : undefined,
+          signal: AbortSignal.timeout(9000),
+        }
+      );
+      const data = (await tgRes.json().catch(() => ({}))) as {
+        ok?: boolean;
+        result?: T;
+        description?: string;
+      };
+      if (tgRes.ok && data.ok) {
+        return { ok: true, configured: true, result: data.result };
+      }
+      return {
+        ok: false,
+        configured: true,
+        error: data.description || `TELEGRAM_HTTP_${tgRes.status}`,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        configured: true,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
   const getDefaultNtfyServerUrl = () => {
     const raw = readEnvSmart('NTFY_SERVER_URL') || 'https://ntfy.sh';
     return raw.replace(/\/+$/, '');
@@ -1350,47 +1798,23 @@ async function startServer() {
   }
 
   async function sendTelegramBotMessage(
-    text: string
+    text: string,
+    overrideChatId?: string | number
   ): Promise<{ ok: boolean; configured: boolean; messageId?: number; error?: string }> {
     const botToken = getTelegramBotToken();
-    const chatId = getTelegramChatId();
+    const chatId = overrideChatId !== undefined ? String(overrideChatId) : getTelegramChatId();
     if (!botToken || !chatId) {
       return { ok: false, configured: false, error: 'TELEGRAM_BOT_NOT_CONFIGURED' };
     }
-    try {
-      const tgRes = await fetch(
-        `https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            chat_id: chatId,
-            text: text.slice(0, 4000),
-            disable_web_page_preview: false,
-          }),
-          signal: AbortSignal.timeout(9000),
-        }
-      );
-      const data = (await tgRes.json().catch(() => ({}))) as {
-        ok?: boolean;
-        result?: { message_id?: number };
-        description?: string;
-      };
-      if (tgRes.ok && data.ok) {
-        return { ok: true, configured: true, messageId: data.result?.message_id };
-      }
-      return {
-        ok: false,
-        configured: true,
-        error: data.description || `TELEGRAM_HTTP_${tgRes.status}`,
-      };
-    } catch (err) {
-      return {
-        ok: false,
-        configured: true,
-        error: err instanceof Error ? err.message : String(err),
-      };
+    const res = await telegramApiCall<{ message_id?: number }>('sendMessage', {
+      chat_id: chatId,
+      text: text.slice(0, 4000),
+      disable_web_page_preview: false,
+    });
+    if (res.ok) {
+      return { ok: true, configured: true, messageId: res.result?.message_id };
     }
+    return { ok: false, configured: res.configured, error: res.error };
   }
 
   async function pushUrgentOwnerAlert(
@@ -1706,6 +2130,219 @@ async function startServer() {
       telegramDirectUrl,
       telegramShareUrl,
     });
+  });
+
+  // Safe Telegram Bot management & signed incoming webhook (runs directly on this server — no Vercel needed)
+  const getSafeTelegramWebhookUrl = (): string => `${PUBLIC_SHARE_ORIGIN}/api/telegram/webhook`;
+
+  app.get('/api/telegram/status', async (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    const tokenConfigured = Boolean(getTelegramBotToken());
+    const chatIdConfigured = Boolean(getTelegramChatId());
+    const targetWebhookUrl = getSafeTelegramWebhookUrl();
+
+    if (!tokenConfigured) {
+      res.json({
+        ok: true,
+        tokenConfigured: false,
+        chatIdConfigured,
+        botReady: false,
+        targetWebhookUrl,
+        webhookActive: false,
+        webhookMatches: false,
+      });
+      return;
+    }
+
+    const [meRes, whRes] = await Promise.all([
+      telegramApiCall<{ username?: string; first_name?: string }>('getMe'),
+      telegramApiCall<{
+        url?: string;
+        pending_update_count?: number;
+        last_error_message?: string;
+      }>('getWebhookInfo'),
+    ]);
+
+    const currentUrl = whRes.result?.url || '';
+    res.json({
+      ok: true,
+      tokenConfigured: true,
+      chatIdConfigured,
+      botReady: Boolean(meRes.ok),
+      botUsername: meRes.result?.username ? `@${meRes.result.username}` : undefined,
+      botName: meRes.result?.first_name,
+      targetWebhookUrl,
+      webhookUrl: currentUrl || undefined,
+      webhookActive: Boolean(currentUrl),
+      webhookMatches: currentUrl === targetWebhookUrl,
+      pendingUpdateCount: Number(whRes.result?.pending_update_count ?? 0),
+      lastErrorMessage: whRes.result?.last_error_message || undefined,
+      error: !meRes.ok ? meRes.error : !whRes.ok ? whRes.error : undefined,
+    });
+  });
+
+  app.post('/api/telegram/webhook/setup', async (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    const secret = getTelegramWebhookSecret();
+    if (!secret) {
+      res.status(400).json({ ok: false, error: 'TELEGRAM_BOT_NOT_CONFIGURED' });
+      return;
+    }
+    const targetWebhookUrl = getSafeTelegramWebhookUrl();
+    const result = await telegramApiCall<boolean>('setWebhook', {
+      url: targetWebhookUrl,
+      secret_token: secret,
+      allowed_updates: ['message'],
+      drop_pending_updates: false,
+    });
+    if (!result.ok) {
+      res.status(502).json({
+        ok: false,
+        error: result.error || 'TELEGRAM_SET_WEBHOOK_FAILED',
+      });
+      return;
+    }
+    res.json({
+      ok: true,
+      webhookUrl: targetWebhookUrl,
+    });
+  });
+
+  app.post('/api/telegram/webhook/remove', async (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    const result = await telegramApiCall<boolean>('deleteWebhook', {
+      drop_pending_updates: false,
+    });
+    if (!result.ok) {
+      res.status(result.configured ? 502 : 400).json({
+        ok: false,
+        error: result.error || 'TELEGRAM_DELETE_WEBHOOK_FAILED',
+      });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  app.post('/api/telegram/test', async (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    const sent = await sendTelegramBotMessage(
+      [
+        `✅ اتصال بوت تليغرام بمنصة قطعة تونس (Qit'a TN) يعمل بنجاح!`,
+        `ستصلك هنا التنبيهات العاجلة وتقارير الذكاء الاصطناعي فوراً بدون الحاجة لـ Vercel.`,
+        `🔗 ${PUBLIC_SHARE_ORIGIN}`,
+      ].join('\n')
+    );
+    if (!sent.ok) {
+      res.status(sent.configured ? 502 : 400).json({
+        ok: false,
+        error: sent.error || 'TELEGRAM_TEST_FAILED',
+      });
+      return;
+    }
+    res.json({ ok: true, messageId: sent.messageId });
+  });
+
+  app.post('/api/telegram/webhook', async (req, res) => {
+    const expectedSecret = getTelegramWebhookSecret();
+    const providedSecret = String(req.headers['x-telegram-bot-api-secret-token'] ?? '');
+    if (!expectedSecret || !providedSecret || !timingSafeCompareText(providedSecret, expectedSecret)) {
+      res.sendStatus(403);
+      return;
+    }
+
+    const msg = req.body?.message;
+    const chatId = msg?.chat?.id;
+    const text = typeof msg?.text === 'string' ? msg.text.trim().slice(0, 1000) : '';
+    const senderName =
+      typeof msg?.from?.first_name === 'string' ? msg.from.first_name.trim().slice(0, 60) : '';
+
+    if (chatId === undefined || chatId === null || !text) {
+      res.json({ ok: true });
+      return;
+    }
+
+    const chatIdStr = String(chatId);
+    const ownerChatId = getTelegramChatId();
+    const isOwner = Boolean(ownerChatId && timingSafeCompareText(chatIdStr, ownerChatId));
+    const lowerCmd = text.split(/\s+/)[0].toLowerCase().replace(/@[a-zA-Z0-9_]+$/, '');
+    const shortLink =
+      externalShortCache.get(`${PUBLIC_SHARE_ORIGIN}/`) || DEFAULT_PLATFORM_SHORT_URL;
+
+    // Rate limit per chat to avoid spam/looping
+    const now = Date.now();
+    const lastTs = telegramReplyCooldowns.get(chatIdStr) ?? 0;
+    if (!isOwner && now - lastTs < 4000) {
+      res.json({ ok: true });
+      return;
+    }
+    telegramReplyCooldowns.set(chatIdStr, now);
+    if (telegramReplyCooldowns.size > 500) {
+      const oldestKey = telegramReplyCooldowns.keys().next().value;
+      if (oldestKey) telegramReplyCooldowns.delete(oldestKey);
+    }
+
+    try {
+      if (lowerCmd === '/id') {
+        await sendTelegramBotMessage(
+          `🆔 رقم محادثتك (TELEGRAM_CHAT_ID):\n${chatIdStr}`,
+          chatIdStr
+        );
+      } else if (lowerCmd === '/start') {
+        if (isOwner) {
+          await sendTelegramBotMessage(
+            [
+              `👋 أهلاً بك يا مدير قطعة تونس!`,
+              `بوت الإدارة مربوط بنجاح على الخادم مباشرةً (بدون Vercel).`,
+              `الأوامر المتاحة لك:`,
+              `/report — تقرير الذكاء الاصطناعي والوضع الحالي`,
+              `/id — عرض رقم المحادثة`,
+            ].join('\n'),
+            chatIdStr
+          );
+        } else {
+          await sendTelegramBotMessage(
+            [
+              `👋 أهلاً ${senderName ? `${senderName} ` : ''}في منصة قطعة تونس (Qit'a TN)!`,
+              `ابحث عن قطع غيار سيارتك أو تواصل مع تجار وورشات تونس مجاناً من هنا:`,
+              `🔗 ${shortLink}`,
+              `📩 للتواصل مع الإدارة مباشرةً: @Katounsi`,
+            ].join('\n'),
+            chatIdStr
+          );
+        }
+      } else if ((lowerCmd === '/report' || lowerCmd === '/status') && isOwner) {
+        const report = await buildOwnerDiagnosticBriefing();
+        await sendTelegramBotMessage(report.text, chatIdStr);
+      } else if (lowerCmd === '/help') {
+        await sendTelegramBotMessage(
+          isOwner
+            ? `أوامر المالك:\n/report — تقرير الحالة والاقتراحات\n/id — عرض رقم المحادثة\n/start — رسالة الترحيب`
+            : `مرحباً بك في قطعة تونس!\nاستعمل المنصة من هنا: ${shortLink}\nأو راسل الإدارة على: @Katounsi`,
+          chatIdStr
+        );
+      } else if (!isOwner) {
+        await sendTelegramBotMessage(
+          [
+            `شكراً على رسالتك!`,
+            `لتقديم طلب قطعة غيار أو الاطلاع على عروض التجار مباشرةً:`,
+            `🔗 ${shortLink}`,
+            `وللتواصل المباشر مع فريق الإدارة: @Katounsi`,
+          ].join('\n'),
+          chatIdStr
+        );
+        // Notify owner politely with cooldown so non-owner DMs can't flood alerts
+        void pushUrgentOwnerAlert(
+          `tg-dm-${chatIdStr}`,
+          `📩 رسالة جديدة على بوت تليغرام`,
+          `${senderName ? `${senderName}: ` : ''}${text.slice(0, 220)}`,
+          { priority: 4, tags: ['incoming_envelope', 'car'], cooldownMs: 5 * 60 * 1000 }
+        );
+      }
+    } catch {
+      // Acknowledge Telegram cleanly to avoid retry storms
+    }
+
+    res.json({ ok: true });
   });
 
   // Meta webhook verification (required when subscribing to incoming WhatsApp replies)

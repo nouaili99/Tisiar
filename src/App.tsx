@@ -277,35 +277,36 @@ export function App() {
       setAuthReady(true);
       return;
     }
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
       const verifiedAdmin = Boolean(
         user?.emailVerified && user.email?.toLowerCase() === ADMIN_EMAIL
       );
+      // Track Firebase auth solely for Firestore rule access; NEVER auto-unlock the Admin panel UI.
       setIsFirebaseAdmin(verifiedAdmin);
       setAuthReady(true);
-
-      if (verifiedAdmin && user) {
-        try {
-          const idToken = await user.getIdToken();
-          const res = await fetch('/api/admin/verify-firebase-token', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ idToken }),
-          });
-          if (res.ok) {
-            const data = (await res.json()) as { token?: string; email?: string };
-            if (data.token) {
-              setAdminToken((curr) => curr ?? data.token ?? null);
-              setAdminEmail((curr) => curr ?? data.email ?? user.email ?? null);
-            }
-          }
-        } catch {
-          // Keep current session state on transient errors
-        }
-      }
     });
     return unsubscribe;
   }, []);
+
+  // Auto-lock Admin if the tab/app stays hidden in background for more than 5 minutes
+  useEffect(() => {
+    if (!adminToken) return;
+    let hiddenAt: number | null = null;
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        hiddenAt = Date.now();
+      } else if (hiddenAt && Date.now() - hiddenAt > 5 * 60 * 1000) {
+        hiddenAt = null;
+        setAdminToken(null);
+        setAdminEmail(null);
+        setActiveTab((curr) => (curr === 'admin' ? 'buyer' : curr));
+      } else {
+        hiddenAt = null;
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [adminToken]);
 
   // Hydrate live Firestore data once Auth readiness is confirmed
   useEffect(() => {
@@ -648,7 +649,11 @@ export function App() {
     }
   };
 
-  const handleAdminAuthenticated = (token: string, email: string) => {
+  const handleAdminAuthenticated = (
+    token: string,
+    email: string,
+    _method?: 'pin' | 'email' | 'biometric'
+  ) => {
     setAdminToken(token);
     setAdminEmail(email);
     setShowAdminGate(false);
