@@ -2242,6 +2242,26 @@ async function startServer() {
     res.json({ ok: true, messageId: sent.messageId });
   });
 
+  app.post('/api/telegram/send-draft', async (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    const text = typeof req.body?.text === 'string' ? req.body.text.trim().slice(0, 3500) : '';
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 120) : '';
+    if (!text) {
+      res.status(400).json({ ok: false, error: 'DRAFT_TEXT_REQUIRED' });
+      return;
+    }
+    const payload = title ? `${title}\n\n${text}` : text;
+    const sent = await sendTelegramBotMessage(payload);
+    if (!sent.ok) {
+      res.status(sent.configured ? 502 : 400).json({
+        ok: false,
+        error: sent.error || 'TELEGRAM_SEND_FAILED',
+      });
+      return;
+    }
+    res.json({ ok: true, messageId: sent.messageId });
+  });
+
   app.post('/api/telegram/webhook', async (req, res) => {
     const expectedSecret = getTelegramWebhookSecret();
     const providedSecret = String(req.headers['x-telegram-bot-api-secret-token'] ?? '');
@@ -2294,6 +2314,7 @@ async function startServer() {
               `👋 أهلاً بك يا مدير قطعة تونس!`,
               `بوت الإدارة مربوط بنجاح على الخادم مباشرةً (بدون Vercel).`,
               `الأوامر المتاحة لك:`,
+              `/daily — منشور فيسبوك يومي جاهز للنسخ والنشر`,
               `/report — تقرير الذكاء الاصطناعي والوضع الحالي`,
               `/id — عرض رقم المحادثة`,
             ].join('\n'),
@@ -2313,10 +2334,36 @@ async function startServer() {
       } else if ((lowerCmd === '/report' || lowerCmd === '/status') && isOwner) {
         const report = await buildOwnerDiagnosticBriefing();
         await sendTelegramBotMessage(report.text, chatIdStr);
+      } else if (lowerCmd === '/daily' && isOwner) {
+        let dailyPost = [
+          `🚗 تلوج على قطعة غيار لكرهبتك في تونس بلا ما تضيع وقتك؟`,
+          `في منصة قطعة تونس (Qit'a TN) تبعث طلبك مرة وحدة وتوصلك عروض من تجار الفيراي والقطع الموثقين في كل الولايات!`,
+          `✅ مجاني تماماً لأصحاب السيارات، وللتجار والورشات شهرين مجاناً عند التسجيل الآن.`,
+          `🔗 سجّل ولا ابعث طلبك من هنا: ${shortLink}`,
+          `📩 للاستفسار: @Katounsi`,
+        ].join('\n');
+        if (aiClient) {
+          try {
+            const interaction = await aiClient.interactions.create({
+              model: 'gemini-helium',
+              system_instruction: `Write ONE short, fresh, natural Tunisian Arabic Facebook post inviting car owners, ferraille merchants, and mechanics to register on Qit'a TN (قطعة تونس). Vary the opening hook every time so it avoids spam detection. Keep it under 80 words, no hashtags clutter (max 2), and end with the link: ${shortLink}`,
+              input: `Create today's unique Facebook daily post (${new Date().toISOString().slice(0, 10)} #${Math.floor(Math.random() * 900 + 100)}).`,
+              store: false,
+            });
+            const generated = interaction.output_text?.trim();
+            if (generated) {
+              dailyPost = /https?:\/\//i.test(generated) ? generated : `${generated}\n🔗 ${shortLink}`;
+              aiAcquisitionMetrics.aiDraftsGenerated += 1;
+            }
+          } catch {
+            // Keep clean fallback post
+          }
+        }
+        await sendTelegramBotMessage(dailyPost, chatIdStr);
       } else if (lowerCmd === '/help') {
         await sendTelegramBotMessage(
           isOwner
-            ? `أوامر المالك:\n/report — تقرير الحالة والاقتراحات\n/id — عرض رقم المحادثة\n/start — رسالة الترحيب`
+            ? `أوامر المالك:\n/daily — منشور فيسبوك يومي جاهز للنسخ\n/report — تقرير الحالة والاقتراحات\n/id — عرض رقم المحادثة\n/start — رسالة الترحيب`
             : `مرحباً بك في قطعة تونس!\nاستعمل المنصة من هنا: ${shortLink}\nأو راسل الإدارة على: @Katounsi`,
           chatIdStr
         );

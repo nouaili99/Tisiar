@@ -21,6 +21,7 @@ import {
   Users,
 } from 'lucide-react';
 import { getTelegramUrl, useAppSettings } from '../context/SettingsContext';
+import { AdminFacebookDailyHub } from './AdminFacebookDailyHub';
 import { buildNtfySubscribeUrls, getStoredNtfyConfig } from '../lib/ntfy';
 import { TUNISIA_GOVERNORATES, getGovernorateLabel } from '../data/tunisiaCatalog';
 import {
@@ -941,6 +942,22 @@ ${freeNoteAr}
           </button>
         </div>
       )}
+
+      <AdminFacebookDailyHub
+        lang={lang}
+        savedGroups={savedGroups}
+        shortUrl={baseShortUrl}
+        requestsCount={requests.length}
+        openNoQuotesCount={
+          requests.filter(
+            (r) => r.status === 'open' && !quotes.some((q) => q.requestId === r.id)
+          ).length
+        }
+        merchantsCount={merchants.length}
+        mechanicsCount={mechanics.length}
+        adminToken={adminToken}
+        telegramBotConfigured={Boolean(liveStatus?.telegramBotConfigured)}
+      />
 
       {/* SECTION 1: Honest AI Acquisition Status & Real Analytics */}
       <section className="fluent-card rounded-2xl p-5 sm:p-6 space-y-5">
