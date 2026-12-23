@@ -21,7 +21,7 @@ export interface AppSettings {
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   admin_d17_phone: '',
   admin_edinar_card: '',
-  admin_account_name: "Qit'a TN - Admin",
+  admin_account_name: "Texiar - Admin",
   escrow_fee_percent: 5,
   whatsapp_number: '21623647512',
   telegram_handle: '@Katounsi',

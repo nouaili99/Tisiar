@@ -70,7 +70,7 @@ export const QrInviteCardModal: React.FC<QrInviteCardModalProps> = ({ open, onCl
       case 'buyer':
         return 'اطلب قطعة سيارتك من 24 ولاية';
       default:
-        return 'منصة قطعة تونس · Qit’a TN';
+        return 'منصة Texiar';
     }
   }, [customTitle, preset]);
 
@@ -144,7 +144,7 @@ export const QrInviteCardModal: React.FC<QrInviteCardModalProps> = ({ open, onCl
         ctx.direction = 'rtl';
         ctx.fillStyle = '#0067C0';
         ctx.font = 'bold 62px "Segoe UI", system-ui, sans-serif';
-        ctx.fillText('قطعة تونس', W / 2, cardY + 130);
+        ctx.fillText('Texiar', W / 2, cardY + 130);
 
         ctx.direction = 'ltr';
         ctx.fillStyle = '#475569';
@@ -255,7 +255,7 @@ export const QrInviteCardModal: React.FC<QrInviteCardModalProps> = ({ open, onCl
       doc.write(`
         <!doctype html>
         <html>
-          <head><title>Qit'a TN QR Invite</title>
+          <head><title>Texiar QR Invite</title>
           <style>body{margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;}img{max-width:100%;max-height:100vh;}</style>
           </head>
           <body><img src="${dataUrl}" onload="window.print();setTimeout(()=>parent.document.body.removeChild(window.frameElement),500);" /></body>

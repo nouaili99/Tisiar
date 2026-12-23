@@ -15,10 +15,10 @@ export default defineConfig(() => {
         useCredentials: true,
         manifest: {
           id: '/',
-          name: 'Texiar (تيكسيار) — المنصة الذكية لقطع الغيار',
+          name: 'Texiar — المنصة الذكية لقطع الغيار',
           short_name: 'Texiar',
           description:
-            'منصة تيكسيار (Texiar) لبيع وشراء قطع الغيار المستعملة والفيراي والورشات عبر 24 ولاية تونسية.',
+            'منصة Texiar لبيع وشراء قطع الغيار المستعملة والفيراي والورشات عبر 24 ولاية تونسية.',
           theme_color: '#0067C0',
           background_color: '#F3F3F3',
           display: 'standalone',

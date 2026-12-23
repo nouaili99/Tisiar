@@ -201,13 +201,13 @@ export const AdminFacebookDailyHub: React.FC<AdminFacebookDailyHubProps> = ({
   const buildLocalFallback = (targetChannel: DailyChannel, customComment?: string): string => {
     const tg = settings.telegram_handle || '@Katounsi';
     const clubLine = tgGroupUrl
-      ? `👥 انضم لنقاشات نادي تاكسيار على تليغرام: ${tgGroupUrl}`
+      ? `👥 انضم لنقاشات Texiar Club على تليغرام: ${tgGroupUrl}`
       : '';
     const stamp = Math.floor((Date.now() / 60000) % 3);
     if (targetChannel === 'page') {
       const openers = [
         `🚗 صباح الخير لتونس الكل — عندك كرهبة وتلوّج على قطعة غيار بلا دوخة؟`,
-        `🔧 جديد منصة قطعة تونس (Qit'a TN): الطلب الواحد يوصلك لعشرات التجار الموثقين!`,
+        `🔧 جديد منصة Texiar: الطلب الواحد يوصلك لعشرات التجار الموثقين!`,
         `💡 علاش تبقى تدور على الفيراي بالتليفون؟ ابعث طلبك أونلاين وخلي العروض توصلك!`,
       ];
       return [
@@ -228,7 +228,7 @@ export const AdminFacebookDailyHub: React.FC<AdminFacebookDailyHubProps> = ({
         `السلام عليكم جماعة ${groupName} 👋`,
         openNoQuotesCount > 0
           ? `فمّا حالياً ${openNoQuotesCount} طلبات قطع غيار مفتوحة وتستنى عروض تجار في ${region} وباقي الولايات!`
-          : `أطلقنا منصة قطعة تونس (Qit'a TN) لتجميع طلبات قطع الغيار وربط الحرفاء بتجار الفيراي والميكانيك في ${region} وكل تونس.`,
+          : `أطلقنا منصة Texiar لتجميع طلبات قطع الغيار وربط الحرفاء بتجار الفيراي والميكانيك في ${region} وكل تونس.`,
         `✅ التسجيل مجاني تماماً لأصحاب السيارات، وشهرين مجاناً للتجار والورشات.`,
         `🔗 جرّبها ولا سجّل محلك من هنا: ${trackedUrl}`,
         clubLine,
@@ -240,7 +240,7 @@ export const AdminFacebookDailyHub: React.FC<AdminFacebookDailyHubProps> = ({
     if (targetChannel === 'individuals') {
       return [
         `السلام عليكم خويا 👋 شفتك مهتم بمجال السيارات / القطع في تونس.`,
-        `حبيت نقلك على منصة "قطعة تونس" — تسهل عليك تلقى القطعة بالسوم الباهي أو تستقبل طلبات حرفاء جدد مباشرة لمحلك.`,
+        `حبيت نقلك على منصة "Texiar" — تسهل عليك تلقى القطعة بالسوم الباهي أو تستقبل طلبات حرفاء جدد مباشرة لمحلك.`,
         `حالياً التسجيل مجاني (وشهرين مجاناً للتجار والورشات): ${trackedUrl}`,
         clubLine,
         `كان عندك أي سؤال جاوبني هنا ولا على تليغرام ${tg} 🙏`,
@@ -273,14 +273,14 @@ export const AdminFacebookDailyHub: React.FC<AdminFacebookDailyHubProps> = ({
     let question = '';
 
     const clubHint = tgGroupUrl
-      ? ` وأضف رابط الانضمام لمجموعة نادي تاكسيار على تليغرام: ${tgGroupUrl}.`
+      ? ` وأضف رابط الانضمام لمجموعة Texiar Club على تليغرام: ${tgGroupUrl}.`
       : '';
     if (channel === 'page') {
-      question = `اكتب منشوراً يومياً قصيراً ومقنعاً لصفحة فيسبوك منصة قطعة تونس (Qit'a TN). الأرقام الحالية: ${requestsCount} طلب، ${merchantsCount} تاجر، ${mechanicsCount} ورشة. التنويع: ${variationSeed}. وجّه الناس للتسجيل عبر الرابط ${trackedUrl} وتليغرام ${tg}.${clubHint}`;
+      question = `اكتب منشوراً يومياً قصيراً ومقنعاً لصفحة فيسبوك منصة Texiar. الأرقام الحالية: ${requestsCount} طلب، ${merchantsCount} تاجر، ${mechanicsCount} ورشة. التنويع: ${variationSeed}. وجّه الناس للتسجيل عبر الرابط ${trackedUrl} وتليغرام ${tg}.${clubHint}`;
     } else if (channel === 'groups') {
       question = `اكتب منشوراً طبيعياً بالدارجة التونسية المحترمة لنشره في مجموعة/نادي سيارات على فيسبوك باسم "${selectedGroup?.name || 'مجموعة سيارات تونس'}" (${selectedGroup?.governorate || 'تونس'}). عدد الطلبات المفتوحة بدون عروض: ${openNoQuotesCount}. التنويع: ${variationSeed}. ادعُ التجار والحرفاء والميكانيكيين للتسجيل من الرابط ${trackedUrl}.${clubHint} بدون مبالغة أو هاشتاغات كثيرة حتى لا يُرفض المنشور.`;
     } else if (channel === 'individuals') {
-      question = `اكتب رسالة قصيرة ودودة ولطيفة بالدارجة التونسية لمراسلة فرد أو تاجر على ماسنجر فيسبوك لتعريفه بمنصة قطعة تونس (شهرين مجاناً للتجار ومجاني للحرفاء) ودعوته للتسجيل: ${trackedUrl}.${clubHint} التنويع: ${variationSeed}.`;
+      question = `اكتب رسالة قصيرة ودودة ولطيفة بالدارجة التونسية لمراسلة فرد أو تاجر على ماسنجر فيسبوك لتعريفه بمنصة Texiar (شهرين مجاناً للتجار ومجاني للحرفاء) ودعوته للتسجيل: ${trackedUrl}.${clubHint} التنويع: ${variationSeed}.`;
     } else {
       question = `شخص كتب هذا التعليق أو السؤال على فيسبوك: "${activeComment || 'كيفاش نسجّل في المنصة؟'}". اكتب رداً قصيراً جداً ومقنعاً بالدارجة التونسية المحترمة يجاوب على سؤاله ويوجهه للتسجيل عبر ${trackedUrl} أو التواصل على تليغرام ${tg}.${clubHint}`;
     }
@@ -291,14 +291,14 @@ export const AdminFacebookDailyHub: React.FC<AdminFacebookDailyHubProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           question,
-          systemPrompt: `You write short, high-converting, friendly Tunisian Arabic Facebook copy for Qit'a TN (قطعة تونس). Always vary opening hooks to avoid spam flags. Keep posts concise (under 75 words) and replies very short (under 40 words). Always include the link ${trackedUrl}${tgGroupUrl ? ` and the Telegram club group link ${tgGroupUrl}` : ''} and mention @Katounsi only once if helpful. Never invent numbers.`,
+          systemPrompt: `You write short, high-converting, friendly Tunisian Arabic Facebook copy for Texiar. Always vary opening hooks to avoid spam flags. Keep posts concise (under 75 words) and replies very short (under 40 words). Always include the link ${trackedUrl}${tgGroupUrl ? ` and the Telegram club group link ${tgGroupUrl}` : ''} and mention @Katounsi only once if helpful. Never invent numbers.`,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; reply?: string };
       if (data.ok && data.reply) {
         let finalReply = data.reply.trim();
         if (tgGroupUrl && !finalReply.includes(tgGroupUrl)) {
-          finalReply = `${finalReply}\n👥 نادي تاكسيار (تليغرام): ${tgGroupUrl}`;
+          finalReply = `${finalReply}\n👥 Texiar Club (تليغرام): ${tgGroupUrl}`;
         }
         setDraft(finalReply);
         setFeedback({
@@ -732,7 +732,7 @@ export const AdminFacebookDailyHub: React.FC<AdminFacebookDailyHubProps> = ({
         {!tgGroupUrl && (
           <div className="text-[11px] text-[#5C5C5C] dark:text-[#A3A3A3]">
             {isAr
-              ? '💡 أضف البوت كـ Admin في مجموعة «نادي تاكسيار» واكتب /club مرة واحدة — وسيُربط رابط المجموعة هنا تلقائياً في كل منشور!'
+              ? '💡 أضف البوت كـ Admin في مجموعة «Texiar Club» واكتب /club مرة واحدة — وسيُربط رابط المجموعة هنا تلقائياً في كل منشور!'
               : '💡 Ajoutez le bot en Admin dans votre groupe et tapez /club une seule fois pour lier le groupe automatiquement !'}
           </div>
         )}

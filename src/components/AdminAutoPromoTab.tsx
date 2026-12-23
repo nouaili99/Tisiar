@@ -416,7 +416,7 @@ export const AdminAutoPromoTab: React.FC<AdminAutoPromoTabProps> = ({
             </div>
             <h2 className="text-lg sm:text-xl font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
               {lang === 'ar'
-                ? 'تحكم يدوي سريع في منصة قطعة تونس + حملات إشهار ذاتية التشغيل'
+                ? 'تحكم يدوي سريع في منصة Texiar + حملات إشهار ذاتية التشغيل'
                 : 'Contrôle manuel simplifié + moteur publicitaire autonome'}
             </h2>
             <p className="text-xs sm:text-sm text-[#5C5C5C] dark:text-[#A3A3A3]">

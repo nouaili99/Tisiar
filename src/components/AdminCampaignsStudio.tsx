@@ -157,7 +157,7 @@ export const AdminCampaignsStudio: React.FC<AdminCampaignsStudioProps> = ({
       id: `ad-${Date.now()}`,
       titleAr: titleAr.trim() || titleFr.trim(),
       titleFr: titleFr.trim() || titleAr.trim(),
-      subtitleAr: 'عرض ترويجي موثق على منصة تيكسيار',
+      subtitleAr: 'عرض ترويجي موثق على منصة Texiar',
       subtitleFr: 'Offre partenaire vérifiée sur Texiar',
       imageUrl: selectedImage,
       targetUrl: safeUrl,

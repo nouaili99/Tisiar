@@ -51,7 +51,7 @@ const PROMO_MEDIA_ASSETS: PromoMediaAsset[] = [
     platformsAr: 'فيسبوك · إنستغرام · لينكدإن',
     platformsFr: 'Facebook · Instagram · LinkedIn',
     captionAr: (link) =>
-      `🏪 صاحب محل قطع غيار في تونس؟\nانضم لمنصة تيكسيار (Texiar) واستقبل طلبات الحرفاء والميكانيكيين مصفّاة حسب الماركة والولاية مع رقم الهيكل (VIN).\n✅ تسجيل مجاني 100% حالياً (0 د.ت)\n✅ تواصل مباشر على الواتساب والهاتف\n👇 فعّل محلك الآن:\n${link}/?utm_source=facebook&utm_campaign=shops_hub`,
+      `🏪 صاحب محل قطع غيار في تونس؟\nانضم لمنصة Texiar واستقبل طلبات الحرفاء والميكانيكيين مصفّاة حسب الماركة والولاية مع رقم الهيكل (VIN).\n✅ تسجيل مجاني 100% حالياً (0 د.ت)\n✅ تواصل مباشر على الواتساب والهاتف\n👇 فعّل محلك الآن:\n${link}/?utm_source=facebook&utm_campaign=shops_hub`,
     captionFr: (link) =>
       `🏪 Gérant de magasin de pièces auto en Tunisie ?\nRejoignez Texiar et recevez des demandes qualifiées par marque et N° VIN directement sur votre tableau de bord.\n✅ Inscription 100% gratuite (0 TND)\n✅ Contact direct WhatsApp & Téléphone\n👇 Activez votre boutique :\n${link}/?utm_source=facebook&utm_campaign=shops_hub`,
   },
@@ -85,7 +85,7 @@ const PROMO_MEDIA_ASSETS: PromoMediaAsset[] = [
     platformsAr: 'غلاف فيسبوك · إعلانات مموّلة',
     platformsFr: 'Couverture Facebook · Ads',
     captionAr: (link) =>
-      `🎯 لا مزيد من إرجاع القطع بسبب اختلاف المرجع!\nعلى منصة تيكسيار، كل طلب يصلك برقم الشاسي (VIN) وصورة القطعة لترد بالعرض الصحيح من أول مرة.\n👇 اكتشف المنصة وسجّل مجاناً:\n${link}/?utm_source=facebook&utm_campaign=vin_precision`,
+      `🎯 لا مزيد من إرجاع القطع بسبب اختلاف المرجع!\nعلى منصة Texiar، كل طلب يصلك برقم الشاسي (VIN) وصورة القطعة لترد بالعرض الصحيح من أول مرة.\n👇 اكتشف المنصة وسجّل مجاناً:\n${link}/?utm_source=facebook&utm_campaign=vin_precision`,
     captionFr: (link) =>
       `🎯 Fini les erreurs de référence et retours inutiles !\nSur Texiar, chaque demande arrive avec le N° de Châssis (VIN) et la photo de la pièce.\n👇 Rejoignez le réseau gratuitement :\n${link}/?utm_source=facebook&utm_campaign=vin_precision`,
   },
@@ -119,7 +119,7 @@ const PROMO_MEDIA_ASSETS: PromoMediaAsset[] = [
     platformsAr: 'منشور مربع فيسبوك / إنستغرام',
     platformsFr: 'Post carré Facebook / Instagram',
     captionAr: (link) =>
-      `⚡ من التشخيص في الورشة إلى وصول القطعة المناسبة بأسرع وقت!\nمنصة تيكسيار تجمع الميكانيكي وتاجر القطع في نظام واحد واضح وسريع على مدار 24 ساعة.\n👇 جرّبها لورشتك مجاناً:\n${link}/?utm_source=facebook&utm_campaign=workshop_sync`,
+      `⚡ من التشخيص في الورشة إلى وصول القطعة المناسبة بأسرع وقت!\nمنصة Texiar تجمع الميكانيكي وتاجر القطع في نظام واحد واضح وسريع على مدار 24 ساعة.\n👇 جرّبها لورشتك مجاناً:\n${link}/?utm_source=facebook&utm_campaign=workshop_sync`,
     captionFr: (link) =>
       `⚡ Du diagnostic en atelier jusqu'à la bonne pièce au meilleur prix !\nTexiar connecte mécaniciens et vendeurs de pièces en temps réel dans toute la Tunisie.\n👇 Rejoignez gratuitement :\n${link}/?utm_source=facebook&utm_campaign=workshop_sync`,
   },
@@ -136,9 +136,9 @@ const PROMO_MEDIA_ASSETS: PromoMediaAsset[] = [
     platformsAr: 'بوست فيسبوك · ستوري · واتساب',
     platformsFr: 'Post Facebook · Story · WhatsApp',
     captionAr: (link) =>
-      `🇹🇳 في جميع الولايات الـ 24 — تيكسيار (قطعة تونس)\nسواء كنت صاحب محل قطع غيار، فيراي، أو ورشة ميكانيك: مكانتك محجوزة مجاناً (0 د.ت) لبناء حضورك الرقمي واستقبال الطلبات المباشرة.\n👇 انضم للشبكة الآن:\n${link}/?utm_source=facebook&utm_campaign=tunisia_24gov`,
+      `🇹🇳 في جميع الولايات الـ 24 — Texiar\nسواء كنت صاحب محل قطع غيار، فيراي، أو ورشة ميكانيك: مكانتك محجوزة مجاناً (0 د.ت) لبناء حضورك الرقمي واستقبال الطلبات المباشرة.\n👇 انضم للشبكة الآن:\n${link}/?utm_source=facebook&utm_campaign=tunisia_24gov`,
     captionFr: (link) =>
-      `🇹🇳 Partout dans les 24 gouvernorats — Texiar (Qit'a TN)\nMagasins de pièces, ferrailles et garages certifiés : profitez du lancement 100% gratuit (0 TND) pour recevoir des demandes directes.\n👇 Rejoindre le réseau :\n${link}/?utm_source=facebook&utm_campaign=tunisia_24gov`,
+      `🇹🇳 Partout dans les 24 gouvernorats — Texiar\nMagasins de pièces, ferrailles et garages certifiés : profitez du lancement 100% gratuit (0 TND) pour recevoir des demandes directes.\n👇 Rejoindre le réseau :\n${link}/?utm_source=facebook&utm_campaign=tunisia_24gov`,
   },
 ];
 

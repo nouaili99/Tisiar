@@ -51,7 +51,7 @@ export async function notifyAdminD17Payment(
 ): Promise<{ ok: boolean; via?: 'proxy' | 'direct'; error?: string }> {
   const safeTypeLabel = ALERT_TYPE_LABELS_AR[payload.type] ?? payload.type;
   const amountFormatted = Number(payload.amountTnd || 0).toFixed(2);
-  const title = "Qit'a TN - D17 Payment Alert";
+  const title = "Texiar - D17 Payment Alert";
   const body = [
     `🔔 تنبيه دفع D17 جديد — ${safeTypeLabel}`,
     `المبلغ: ${amountFormatted} د.ت`,

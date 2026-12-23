@@ -243,11 +243,11 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
         text:
           lang === 'ar'
             ? liveSettings.free_launch_mode !== false
-              ? `عسلامة! أنا المساعد الذكي الرسمي لمنصة قطعة تونس (Qit'a TN). جرّب تسألني أي سؤال يطرحه تاجر أو ميكانيكي (المنصة مجانية 100% خلال فترة الإطلاق).\n🔗 ${shortUrl}`
-              : `عسلامة! أنا المساعد الذكي الرسمي لمنصة قطعة تونس (Qit'a TN). جرّب تسألني أي سؤال يطرحه تاجر فيراي أو قطع غيار.\n🔗 ${shortUrl}`
+              ? `عسلامة! أنا المساعد الذكي الرسمي لمنصة Texiar. جرّب تسألني أي سؤال يطرحه تاجر أو ميكانيكي (المنصة مجانية 100% خلال فترة الإطلاق).\n🔗 ${shortUrl}`
+              : `عسلامة! أنا المساعد الذكي الرسمي لمنصة Texiar. جرّب تسألني أي سؤال يطرحه تاجر فيراي أو قطع غيار.\n🔗 ${shortUrl}`
             : liveSettings.free_launch_mode !== false
-              ? `Bienvenue ! Je suis l'assistant IA officiel de Qit'a TN. La plateforme est 100% gratuite pendant la phase de lancement.\n🔗 ${shortUrl}`
-              : `Bienvenue ! Je suis l'assistant IA officiel de Qit'a TN. Testez une question de marchand.\n🔗 ${shortUrl}`,
+              ? `Bienvenue ! Je suis l'assistant IA officiel de Texiar. La plateforme est 100% gratuite pendant la phase de lancement.\n🔗 ${shortUrl}`
+              : `Bienvenue ! Je suis l'assistant IA officiel de Texiar. Testez une question de marchand.\n🔗 ${shortUrl}`,
         source: 'faq_local',
       },
     ];

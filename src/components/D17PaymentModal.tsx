@@ -41,7 +41,7 @@ export const D17PaymentModal: React.FC<D17PaymentModalProps> = ({
     settings.admin_d17_phone || (lang === 'ar' ? 'يُضبط من إعدادات الإدارة' : 'À configurer (Admin)');
   const edinarCardDisplay =
     settings.admin_edinar_card || (lang === 'ar' ? 'يُضبط من إعدادات الإدارة' : 'À configurer (Admin)');
-  const accountNameDisplay = settings.admin_account_name || "Qit'a TN - Admin";
+  const accountNameDisplay = settings.admin_account_name || "Texiar - Admin";
 
   const [referenceNumber, setReferenceNumber] = useState('');
   const [receiptUrl, setReceiptUrl] = useState<string | undefined>(undefined);
@@ -173,7 +173,7 @@ export const D17PaymentModal: React.FC<D17PaymentModalProps> = ({
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               {(() => {
                 const msg = [
-                  "إشعار تحويل D17 جديد — قطعة تونس (Qit'a TN)",
+                  "إشعار تحويل D17 جديد — Texiar",
                   `التاجر: ${merchantName}`,
                   `الباقة: ${plan.labelAr}`,
                   `المبلغ: ${plan.amountTnd} د.ت`,

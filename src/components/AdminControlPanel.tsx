@@ -72,6 +72,7 @@ import { AdminOutreachTab } from './AdminOutreachTab';
 import { AdminPlatformSettingsTab } from './AdminPlatformSettingsTab';
 import { AdminAutoPromoTab } from './AdminAutoPromoTab';
 import { AdminFacebookGroupsTab } from './AdminFacebookGroupsTab';
+import { AdminTelegramQuickBar } from './AdminTelegramQuickBar';
 import {
   AdminLaunchPlaybookModal,
   TOTAL_PLAYBOOK_STEPS,
@@ -80,6 +81,7 @@ import {
 import {
   BillingSnapshot,
   getBillingSnapshot,
+  loadBillingFromFirestore,
   subscribeBilling,
 } from '../services/billingService';
 import {
@@ -88,6 +90,7 @@ import {
 } from '../services/outreachService';
 import {
   getAutoPromoSnapshot,
+  loadAutoPromoFromFirestore,
   subscribeAutoPromo,
 } from '../services/autoPromoService';
 
@@ -208,17 +211,32 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
   const [billingSnap, setBillingSnap] = useState<BillingSnapshot>(() => getBillingSnapshot());
   useEffect(() => subscribeBilling(setBillingSnap), []);
   const [outreachNewCount, setOutreachNewCount] = useState<number>(
-    () => getOutreachSnapshot().prospects.filter((p) => p.status === 'new').length
+    () =>
+      getOutreachSnapshot().prospects.filter(
+        (p) => p.category !== 'facebook_group' && p.status === 'new'
+      ).length
   );
   const [fbGroupsCount, setFbGroupsCount] = useState<number>(
     () => getOutreachSnapshot().prospects.filter((p) => p.category === 'facebook_group').length
   );
+  const [fbGroupsUnpostedCount, setFbGroupsUnpostedCount] = useState<number>(
+    () =>
+      getOutreachSnapshot().prospects.filter(
+        (p) => p.category === 'facebook_group' && p.status === 'new'
+      ).length
+  );
   useEffect(
     () =>
       subscribeOutreach((snap) => {
-        setOutreachNewCount(snap.prospects.filter((p) => p.status === 'new').length);
+        setOutreachNewCount(
+          snap.prospects.filter((p) => p.category !== 'facebook_group' && p.status === 'new').length
+        );
         setFbGroupsCount(
           snap.prospects.filter((p) => p.category === 'facebook_group').length
+        );
+        setFbGroupsUnpostedCount(
+          snap.prospects.filter((p) => p.category === 'facebook_group' && p.status === 'new')
+            .length
         );
       }),
     []
@@ -233,10 +251,220 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
       ),
     []
   );
+
+  // Sync D17 payments, escrow orders, subscriptions, and promo queue from Cloud Firestore for Admin
+  useEffect(() => {
+    if (!isFirebaseAdmin) return;
+    void loadBillingFromFirestore();
+    void loadAutoPromoFromFirestore();
+  }, [isFirebaseAdmin]);
+
+  // Live settings & integration health check (strictly from real server responses)
+  const [settingsHealth, setSettingsHealth] = useState<{
+    checked: boolean;
+    biometricMissing: boolean;
+    telegramWebhookDisconnected: boolean;
+    whatsappTokenInvalid: boolean;
+  }>({
+    checked: false,
+    biometricMissing: false,
+    telegramWebhookDisconnected: false,
+    whatsappTokenInvalid: false,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadHealth = async () => {
+      const [adminRes, telegramRes, whatsappRes] = await Promise.allSettled([
+        fetch('/api/admin/status').then((r) => (r.ok ? r.json() : null)),
+        fetch('/api/telegram/health').then((r) => (r.ok ? r.json() : null)),
+        fetch('/api/whatsapp/status?verify=1').then((r) => (r.ok ? r.json() : null)),
+      ]);
+      if (cancelled) return;
+      const adminData =
+        adminRes.status === 'fulfilled' && adminRes.value
+          ? (adminRes.value as { biometricConfigured?: boolean })
+          : null;
+      const telegramData =
+        telegramRes.status === 'fulfilled' && telegramRes.value
+          ? (telegramRes.value as { webhookConnected?: boolean; tokenConfigured?: boolean })
+          : null;
+      const whatsappData =
+        whatsappRes.status === 'fulfilled' && whatsappRes.value
+          ? (whatsappRes.value as { tokenLiveValid?: boolean })
+          : null;
+
+      setSettingsHealth({
+        checked: true,
+        biometricMissing: adminData ? adminData.biometricConfigured === false : false,
+        telegramWebhookDisconnected: telegramData
+          ? telegramData.webhookConnected === false
+          : false,
+        whatsappTokenInvalid: whatsappData ? whatsappData.tokenLiveValid === false : false,
+      });
+    };
+    loadHealth();
+    return () => {
+      cancelled = true;
+    };
+  }, [adminToken]);
+
   const pendingD17Count = billingSnap.payments.filter((p) => p.status === 'pending').length;
   const escrowActiveCount = billingSnap.escrowOrders.filter(
     (o) => o.status !== 'completed_released' && o.status !== 'refunded'
   ).length;
+  const pendingMerchantsCount = useMemo(
+    () => merchants.filter((m) => m.verificationStatus === 'pending').length,
+    [merchants]
+  );
+  const pendingMechanicsCount = useMemo(
+    () => mechanics.filter((w) => w.verificationStatus === 'pending').length,
+    [mechanics]
+  );
+  const openNoQuotesCount = useMemo(
+    () => requests.filter((r) => r.status === 'open' && !quotes.some((q) => q.requestId === r.id)).length,
+    [requests, quotes]
+  );
+  const ownerHubActionCount = queuedPromoCount + openNoQuotesCount;
+  const settingsActionItems = useMemo(() => {
+    const items: Array<{ id: string; label: string }> = [];
+    if (settingsHealth.whatsappTokenInvalid) {
+      items.push({
+        id: 'whatsapp',
+        label: lang === 'ar' ? 'تجديد رمز WhatsApp' : 'Renouveler le jeton WhatsApp',
+      });
+    }
+    if (settingsHealth.telegramWebhookDisconnected) {
+      items.push({
+        id: 'telegram',
+        label: lang === 'ar' ? 'تفعيل Webhook تليغرام' : 'Activer le webhook Telegram',
+      });
+    }
+    if (settingsHealth.biometricMissing) {
+      items.push({
+        id: 'biometric',
+        label: lang === 'ar' ? 'تفعيل بصمة الهاتف' : 'Activer la biométrie',
+      });
+    }
+    return items;
+  }, [settingsHealth, lang]);
+  const settingsActionCount = settingsActionItems.length;
+  const advancedActionCount = pendingD17Count + escrowActiveCount;
+  const totalInterventions =
+    ownerHubActionCount +
+    pendingMerchantsCount +
+    pendingMechanicsCount +
+    outreachNewCount +
+    fbGroupsUnpostedCount +
+    settingsActionCount +
+    advancedActionCount;
+
+  const interventionTargets = useMemo(() => {
+    const list: Array<{
+      id: typeof adminTab;
+      label: string;
+      count: number;
+      onClick: () => void;
+    }> = [];
+    if (ownerHubActionCount > 0) {
+      list.push({
+        id: 'owner_hub',
+        label: lang === 'ar' ? 'القيادة والطلبات' : 'Pilotage',
+        count: ownerHubActionCount,
+        onClick: () => selectAdminTab('owner_hub'),
+      });
+    }
+    if (pendingMerchantsCount > 0) {
+      list.push({
+        id: 'ferraille',
+        label: lang === 'ar' ? 'فيراي قيد المراجعة' : 'Ferrailles',
+        count: pendingMerchantsCount,
+        onClick: () => {
+          setStatusFilter('pending');
+          selectAdminTab('ferraille');
+        },
+      });
+    }
+    if (pendingMechanicsCount > 0) {
+      list.push({
+        id: 'mechanics',
+        label: lang === 'ar' ? 'ورشات قيد المراجعة' : 'Mécaniciens',
+        count: pendingMechanicsCount,
+        onClick: () => {
+          setMechStatusFilter('pending');
+          selectAdminTab('mechanics');
+        },
+      });
+    }
+    if (outreachNewCount > 0) {
+      list.push({
+        id: 'outreach_ai',
+        label: lang === 'ar' ? 'الاستقطاب' : 'Outreach',
+        count: outreachNewCount,
+        onClick: () => selectAdminTab('outreach_ai'),
+      });
+    }
+    if (fbGroupsUnpostedCount > 0) {
+      list.push({
+        id: 'fb_groups',
+        label: lang === 'ar' ? 'مجموعات فيسبوك' : 'Groupes FB',
+        count: fbGroupsUnpostedCount,
+        onClick: () => selectAdminTab('fb_groups'),
+      });
+    }
+    if (settingsActionCount > 0) {
+      list.push({
+        id: 'platform_settings',
+        label: lang === 'ar' ? 'الإعدادات' : 'Paramètres',
+        count: settingsActionCount,
+        onClick: () => selectAdminTab('platform_settings'),
+      });
+    }
+    if (pendingD17Count > 0) {
+      list.push({
+        id: 'billing_d17',
+        label: lang === 'ar' ? 'تأكيد D17' : 'D17',
+        count: pendingD17Count,
+        onClick: () => {
+          setShowAdvancedTabs(true);
+          selectAdminTab('billing_d17');
+        },
+      });
+    }
+    if (escrowActiveCount > 0) {
+      list.push({
+        id: 'escrow_sales',
+        label: lang === 'ar' ? 'الوساطة' : 'Escrow',
+        count: escrowActiveCount,
+        onClick: () => {
+          setShowAdvancedTabs(true);
+          selectAdminTab('escrow_sales');
+        },
+      });
+    }
+    return list;
+  }, [
+    ownerHubActionCount,
+    pendingMerchantsCount,
+    pendingMechanicsCount,
+    outreachNewCount,
+    fbGroupsUnpostedCount,
+    settingsActionCount,
+    pendingD17Count,
+    escrowActiveCount,
+    lang,
+  ]);
+
+  const renderUrgentBadge = (count: number) =>
+    count > 0 ? (
+      <span
+        aria-label={lang === 'ar' ? `${count} تدخل مطلوب` : `${count} action(s) requise(s)`}
+        className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#D13438] text-white text-[10px] font-bold inline-flex items-center justify-center leading-none tabular-nums shadow-xs shrink-0"
+      >
+        {count > 99 ? '99+' : count}
+      </span>
+    ) : null;
+
   const [isSyncingDirectory, setIsSyncingDirectory] = useState(false);
   const [directorySyncNotice, setDirectorySyncNotice] = useState<string | null>(null);
 
@@ -655,6 +883,52 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
         </div>
       )}
 
+      <AdminTelegramQuickBar
+        lang={lang}
+        adminToken={adminToken}
+        onOpenSettings={() => selectAdminTab('platform_settings')}
+      />
+
+      {/* Live Interventions Summary Strip */}
+      {totalInterventions > 0 ? (
+        <div
+          role="region"
+          aria-label={lang === 'ar' ? 'التدخلات المطلوبة الآن' : 'Actions requises'}
+          className="rounded-xl border border-[#D13438]/25 bg-[#D13438]/[0.06] dark:bg-[#D13438]/[0.12] px-3.5 py-2.5 flex flex-wrap items-center gap-2"
+        >
+          <div className="inline-flex items-center gap-2 text-xs font-bold text-[#A4262C] dark:text-[#FF99A4] shrink-0">
+            <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#D13438] text-white text-[11px] font-bold inline-flex items-center justify-center leading-none tabular-nums shadow-xs">
+              {totalInterventions > 99 ? '99+' : totalInterventions}
+            </span>
+            <span>
+              {lang === 'ar' ? 'التدخلات المطلوبة الآن:' : 'Actions requises :'}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {interventionTargets.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={item.onClick}
+                className="min-h-[28px] px-2.5 py-1 rounded-full bg-white dark:bg-[#242424] border border-[#D13438]/25 hover:border-[#D13438]/60 text-[11px] font-semibold text-[#1B1B1B] dark:text-[#F5F5F5] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <span>{item.label}</span>
+                {renderUrgentBadge(item.count)}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : settingsHealth.checked ? (
+        <div className="rounded-xl border border-[#0F7B0F]/25 bg-[#0F7B0F]/[0.06] dark:bg-[#0F7B0F]/[0.12] px-3.5 py-2 flex items-center gap-2 text-xs font-semibold text-[#0F7B0F] dark:text-[#6CCB5F]">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>
+            {lang === 'ar'
+              ? 'لا توجد تدخلات معلّقة الآن — كل شيء تمام'
+              : 'Aucune action en attente — tout est en ordre'}
+          </span>
+        </div>
+      ) : null}
+
       {/* Admin Quick View Switcher — Clean Daily Essentials + Collapsible Post-Launch Tools */}
       <div className="space-y-2.5 pb-3 border-b border-[#E2E8F0] dark:border-white/[0.08]">
         <div className="flex flex-wrap items-center gap-2">
@@ -663,37 +937,43 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
               id: 'owner_hub',
               label: lang === 'ar' ? 'القيادة والإشهار التلقائي' : 'Pilotage & Auto-Promo',
               icon: Zap,
-              count: queuedPromoCount > 0 ? queuedPromoCount : null,
+              urgentCount: ownerHubActionCount,
+              infoCount: null as number | null,
             },
             {
               id: 'ferraille',
               label: lang === 'ar' ? 'محلات الفيراي' : 'Ferrailles',
               icon: Building2,
-              count: merchants.length,
+              urgentCount: pendingMerchantsCount,
+              infoCount: merchants.length,
             },
             {
               id: 'mechanics',
               label: lang === 'ar' ? 'ورشات الميكانيك' : 'Mécaniciens',
               icon: Wrench,
-              count: mechanics.length,
+              urgentCount: pendingMechanicsCount,
+              infoCount: mechanics.length,
             },
             {
               id: 'outreach_ai',
               label: lang === 'ar' ? 'الاستقطاب الآلي' : 'Outreach',
               icon: Bot,
-              count: outreachNewCount > 0 ? outreachNewCount : null,
+              urgentCount: outreachNewCount,
+              infoCount: null as number | null,
             },
             {
               id: 'fb_groups',
               label: lang === 'ar' ? 'مجموعات فيسبوك والإحصائيات' : 'Groupes FB & Stats',
               icon: Share2,
-              count: fbGroupsCount > 0 ? fbGroupsCount : null,
+              urgentCount: fbGroupsUnpostedCount,
+              infoCount: fbGroupsCount > 0 ? fbGroupsCount : null,
             },
             {
               id: 'platform_settings',
               label: lang === 'ar' ? 'إعدادات المنصة والاتصال' : 'Paramètres',
               icon: Settings,
-              count: null,
+              urgentCount: settingsActionCount,
+              infoCount: null as number | null,
             },
           ].map((tab) => {
             const isActive = adminTab === tab.id;
@@ -711,17 +991,19 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
               >
                 <Icon className="w-3.5 h-3.5" />
                 <span>{tab.label}</span>
-                {tab.count !== null && (
-                  <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                      isActive
-                        ? 'bg-white/20 text-white dark:bg-black/20 dark:text-[#0B192C]'
-                        : 'bg-black/[0.06] dark:bg-white/[0.08] text-[#1B1B1B] dark:text-white'
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                )}
+                {tab.urgentCount > 0
+                  ? renderUrgentBadge(tab.urgentCount)
+                  : tab.infoCount !== null && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+                          isActive
+                            ? 'bg-white/20 text-white dark:bg-black/20 dark:text-[#0B192C]'
+                            : 'bg-black/[0.06] dark:bg-white/[0.08] text-[#1B1B1B] dark:text-white'
+                        }`}
+                      >
+                        {tab.infoCount}
+                      </span>
+                    )}
               </button>
             );
           })}
@@ -755,6 +1037,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                 ? 'أدوات متقدمة (ما بعد الشهرين)'
                 : 'Avancé (après lancement)'}
             </span>
+            {renderUrgentBadge(advancedActionCount)}
           </button>
         </div>
 
@@ -765,49 +1048,57 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                 id: 'campaigns',
                 label: lang === 'ar' ? 'الإعلانات والبانرات' : 'Campagnes',
                 icon: Award,
-                count: adCampaigns.length,
+                urgentCount: 0,
+                infoCount: adCampaigns.length as number | null,
               },
               {
                 id: 'kpis',
                 label: lang === 'ar' ? 'المؤشرات' : 'KPIs',
                 icon: TrendingUp,
-                count: null,
+                urgentCount: 0,
+                infoCount: null as number | null,
               },
               {
                 id: 'billing_d17',
                 label: lang === 'ar' ? 'الاشتراكات وتأكيد D17' : 'Abonnements & D17',
                 icon: CreditCard,
-                count: pendingD17Count > 0 ? pendingD17Count : null,
+                urgentCount: pendingD17Count,
+                infoCount: null as number | null,
               },
               {
                 id: 'escrow_sales',
                 label: lang === 'ar' ? 'الوساطة والعمولات' : 'Escrow & Commissions',
                 icon: ShieldCheck,
-                count: escrowActiveCount > 0 ? escrowActiveCount : null,
+                urgentCount: escrowActiveCount,
+                infoCount: null as number | null,
               },
               {
                 id: 'monetization',
                 label: lang === 'ar' ? 'التسعير والربح' : 'Monétisation',
                 icon: Coins,
-                count: null,
+                urgentCount: 0,
+                infoCount: null as number | null,
               },
               {
                 id: 'ntfy',
                 label: lang === 'ar' ? 'الإشعارات' : 'Alertes',
                 icon: Bell,
-                count: null,
+                urgentCount: 0,
+                infoCount: null as number | null,
               },
               {
                 id: 'icon',
                 label: lang === 'ar' ? 'الشعار والأيقونة' : 'Identité',
                 icon: Eye,
-                count: null,
+                urgentCount: 0,
+                infoCount: null as number | null,
               },
               {
                 id: 'all',
                 label: lang === 'ar' ? 'الكل' : 'Tout',
                 icon: Layers,
-                count: null,
+                urgentCount: 0,
+                infoCount: null as number | null,
               },
             ].map((tab) => {
               const isActive = adminTab === tab.id;
@@ -825,17 +1116,19 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                 >
                   <Icon className="w-3.5 h-3.5" />
                   <span>{tab.label}</span>
-                  {tab.count !== null && (
-                    <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        isActive
-                          ? 'bg-white/20 text-white dark:bg-black/20 dark:text-[#0B192C]'
-                          : 'bg-black/[0.06] dark:bg-white/[0.08] text-[#1B1B1B] dark:text-white'
-                      }`}
-                    >
-                      {tab.count}
-                    </span>
-                  )}
+                  {tab.urgentCount > 0
+                    ? renderUrgentBadge(tab.urgentCount)
+                    : tab.infoCount !== null && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+                            isActive
+                              ? 'bg-white/20 text-white dark:bg-black/20 dark:text-[#0B192C]'
+                              : 'bg-black/[0.06] dark:bg-white/[0.08] text-[#1B1B1B] dark:text-white'
+                          }`}
+                        >
+                          {tab.infoCount}
+                        </span>
+                      )}
                 </button>
               );
             })}
@@ -1078,13 +1371,14 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => setStatusFilter(item.id)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
                     statusFilter === item.id
                       ? 'bg-white dark:bg-[#333333] text-[#1B1B1B] dark:text-white shadow-xs font-semibold'
                       : 'text-[#5C5C5C] dark:text-[#A3A3A3]'
                   }`}
                 >
-                  {item.label}
+                  <span>{item.label}</span>
+                  {item.id === 'pending' && renderUrgentBadge(pendingMerchantsCount)}
                 </button>
               ))}
             </div>
@@ -1467,13 +1761,14 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => setMechStatusFilter(item.id)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
                     mechStatusFilter === item.id
                       ? 'bg-white dark:bg-[#333333] text-[#1B1B1B] dark:text-white shadow-xs font-semibold'
                       : 'text-[#5C5C5C] dark:text-[#A3A3A3]'
                   }`}
                 >
-                  {item.label}
+                  <span>{item.label}</span>
+                  {item.id === 'pending' && renderUrgentBadge(pendingMechanicsCount)}
                 </button>
               ))}
             </div>
@@ -2187,7 +2482,31 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
 
       {/* Platform Settings Tab */}
       {(adminTab === 'all' || adminTab === 'platform_settings') && (
-        <AdminPlatformSettingsTab lang={lang} adminToken={adminToken} />
+        <div className="space-y-4">
+          {settingsActionItems.length > 0 && (
+            <div className="rounded-xl border border-[#D13438]/25 bg-[#D13438]/[0.06] dark:bg-[#D13438]/[0.12] px-4 py-3 flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-2 text-xs font-bold text-[#A4262C] dark:text-[#FF99A4]">
+                {renderUrgentBadge(settingsActionItems.length)}
+                <span>
+                  {lang === 'ar'
+                    ? 'إعدادات تحتاج تدخلك الآن:'
+                    : 'Paramètres à vérifier :'}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {settingsActionItems.map((item) => (
+                  <span
+                    key={item.id}
+                    className="px-2.5 py-0.5 rounded-full bg-white dark:bg-[#242424] border border-[#D13438]/25 text-[11px] font-semibold text-[#1B1B1B] dark:text-[#F5F5F5]"
+                  >
+                    {item.label}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+          <AdminPlatformSettingsTab lang={lang} adminToken={adminToken} />
+        </div>
       )}
 
       {/* Merchant Compliance Dossier Drawer */}

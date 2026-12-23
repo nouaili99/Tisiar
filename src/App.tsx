@@ -18,9 +18,10 @@ import { TexiarLogoMark } from './components/BrandMark';
 import {
   getFacebookPageUrl,
   getMessengerUrl,
-  getTelegramUrl,
+  getSafeTelegramGroupUrl,
   useAppSettings,
 } from './context/SettingsContext';
+import { TELEGRAM_GROUP_URL } from './config/appConfig';
 import { translations } from './i18n/translations';
 import { getPlatformShortUrl } from './services/shortLinkService';
 import { auth, googleProvider, isFirebaseConfigured } from './lib/firebase';
@@ -912,13 +913,14 @@ export function App() {
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
             <a
-              href={getTelegramUrl(liveSettings.telegram_handle)}
+              href={
+                getSafeTelegramGroupUrl(liveSettings.telegram_group_url) || TELEGRAM_GROUP_URL
+              }
               target="_blank"
               rel="noopener noreferrer"
               className="font-semibold text-[#0284C7] dark:text-[#7DD3FC] hover:underline transition-colors whitespace-nowrap"
-              dir="ltr"
             >
-              Telegram {liveSettings.telegram_handle}
+              {lang === 'ar' ? 'Texiar Club (تليغرام)' : 'Club Texiar (Telegram)'}
             </a>
             {getMessengerUrl(liveSettings.messenger_username, liveSettings.facebook_page_url) && (
               <>
@@ -1083,7 +1085,7 @@ export function App() {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-bold text-[#1B1B1B] dark:text-white">
                 <QrCode className="w-4 h-4 text-[#0067C0] dark:text-[#4CC2FF]" />
-                <span>{lang === 'ar' ? 'رمز QR السريع للمنصة' : 'QR Code Qit’a TN'}</span>
+                <span>{lang === 'ar' ? 'رمز QR السريع للمنصة' : 'QR Code Texiar'}</span>
               </div>
               <button
                 type="button"

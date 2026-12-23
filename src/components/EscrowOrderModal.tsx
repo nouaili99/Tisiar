@@ -47,7 +47,7 @@ export const EscrowOrderModal: React.FC<EscrowOrderModalProps> = ({
     settings.admin_d17_phone || (lang === 'ar' ? 'يُضبط من إعدادات الإدارة' : 'À configurer (Admin)');
   const edinarCardDisplay =
     settings.admin_edinar_card || (lang === 'ar' ? 'يُضبط من إعدادات الإدارة' : 'À configurer (Admin)');
-  const accountNameDisplay = settings.admin_account_name || "Qit'a TN - Admin";
+  const accountNameDisplay = settings.admin_account_name || "Texiar - Admin";
   const breakdown = computeEscrowBreakdown(quote.priceTnd, settings.escrow_fee_percent);
   const [referenceNumber, setReferenceNumber] = useState('');
   const [buyerPhone, setBuyerPhone] = useState(request.buyerPhone || '');
@@ -188,7 +188,7 @@ export const EscrowOrderModal: React.FC<EscrowOrderModalProps> = ({
             <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
               {(() => {
                 const msg = [
-                  "طلب شراء مضمون (Escrow D17) — قطعة تونس (Qit'a TN)",
+                  "طلب شراء مضمون (Escrow D17) — Texiar",
                   `المرجع: ${request.referenceCode}`,
                   `القطعة: ${request.partName}`,
                   `المتجر: ${lang === 'ar' ? merchant.nameAr : merchant.nameFr}`,

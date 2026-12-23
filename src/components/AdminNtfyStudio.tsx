@@ -659,7 +659,7 @@ export const AdminNtfyStudio: React.FC<AdminNtfyStudioProps> = ({
             <div className="space-y-1 max-w-full px-2">
               <div className="inline-flex items-center justify-center gap-2 text-sm font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
                 <TexiarLogoMark className="w-6 h-6 shrink-0" />
-                <span>{lang === 'ar' ? 'تيكسيار (Texiar)' : 'Texiar — Pièces Auto'}</span>
+                <span>{lang === 'ar' ? 'Texiar' : 'Texiar — Pièces Auto'}</span>
               </div>
               <div
                 className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3] font-mono truncate max-w-[260px]"

@@ -116,62 +116,62 @@ export function addDaysDateStr(days: number): string {
 }
 
 export const DEFAULT_INVITE_TEMPLATE = `عسلامة {{name}} 👋
-معاك فريق منصة قطعة تونس (Qit'a TN).
+معاك فريق منصة Texiar.
 نحبّوا ندعيوك تسجّل محلك المختص في {{specialty}} ({{governorate}}) مجاناً لمدة شهرين (60 يوم تجربة كاملة بلاش معاليم) بش توصلك طلبات حقيقية من الحرفاء في 24 ولاية مباشرة على تليفونك.
 
 🔗 رابط المنصة: {{url}}
 أو ابعثلنا ميساج مباشرة على تليغرام: {{telegram}}
 
-Bonjour {{name}}, rejoignez Qit'a TN ({{url}}) gratuitement pendant 2 mois pour recevoir des demandes de pièces réelles dans {{governorate}}.`;
+Bonjour {{name}}, rejoignez Texiar ({{url}}) gratuitement pendant 2 mois pour recevoir des demandes de pièces réelles dans {{governorate}}.`;
 
 export const DEFAULT_CATEGORY_TEMPLATES: Record<ProspectCategory, string[]> = {
   ferraille: [
     `عسلامة خويا {{name}} 👋
-معاك إدارة منصة **قطعة تونس (Qit'a TN)**.
+معاك إدارة منصة **Texiar**.
 عندنا طلبات يومية على قطع الغيار المستعملة ({{specialty}}) في {{governorate}} و24 ولاية. التسجيل حالياً **مجاني 100% لمدة شهرين** بلا أي معاليم أو اشتراكات.
 🔗 رابط المنصة: {{url}}
 وتواصل معنا على تليغرام: {{telegram}}`,
     `صباح الخير / عسلامة {{name}}،
-أطلقنا منصة **قطعة تونس** لربط محلات الفيراي مباشرة بالمشترين والميكانيكيين في كامل تونس.
+أطلقنا منصة **Texiar** لربط محلات الفيراي مباشرة بالمشترين والميكانيكيين في كامل تونس.
 لمدة شهرين الأولين الخدمة **بلاش مصاريف** — سجّل {{shop}} المختص في {{specialty}} ({{governorate}}) وتلقى الطلبات على هاتفك: {{url}}`,
     `Bonjour {{name}},
-La plateforme Qit'a TN connecte les ferrailles de {{governorate}} directement aux acheteurs ({{specialty}}).
+La plateforme Texiar connecte les ferrailles de {{governorate}} directement aux acheteurs ({{specialty}}).
 Lancement 100% gratuit pendant 2 mois (aucun frais).
 🔗 Lien : {{url}} | Telegram : {{telegram}}`,
   ],
   dealer: [
     `عسلامة {{name}} 👋
-منصة **قطعة تونس (Qit'a TN)** تجمع طلبات أصحاب السيارات والورشات لقطع الغيار الجديدة ({{specialty}}) في {{governorate}}.
+منصة **Texiar** تجمع طلبات أصحاب السيارات والورشات لقطع الغيار الجديدة ({{specialty}}) في {{governorate}}.
 التجربة الأولى **مجانية بالكامل لمدة شهرين دون أي معاليم**.
 تنجم تسجّل محلك {{shop}} توا من هنا: {{url}}`,
     `Bonjour {{name}},
-Rejoignez l'annuaire Qit'a TN pour recevoir des demandes ciblées de pièces neuves ({{specialty}}) à {{governorate}}.
+Rejoignez l'annuaire Texiar pour recevoir des demandes ciblées de pièces neuves ({{specialty}}) à {{governorate}}.
 2 mois d'accès 100% gratuit sans commission.
 🔗 Lien : {{url}} | Contact : {{telegram}}`,
   ],
   mechanic: [
     `عسلامة شاف {{name}} 👋
-نحيّوكم من منصة **قطعة تونس**. عملنا دليل خاص بورشات الميكانيك والديانوستيك الموثقة في {{governorate}} باش الحرفاء يلقاوك بسهولة وتلقى أنت زادة قطع الغيار بسرعة من عدة محلات فيراي.
+نحيّوكم من منصة **Texiar**. عملنا دليل خاص بورشات الميكانيك والديانوستيك الموثقة في {{governorate}} باش الحرفاء يلقاوك بسهولة وتلقى أنت زادة قطع الغيار بسرعة من عدة محلات فيراي.
 التسجيل **مجاني 100% لمدة شهرين** بلا معاليم: {{url}}`,
     `Bonjour {{name}},
-Inscrivez votre garage {{shop}} ({{governorate}}) gratuitement sur Qit'a TN : plus de visibilité client + devis pièces rapides auprès des vendeurs vérifiés ({{specialty}}).
+Inscrivez votre garage {{shop}} ({{governorate}}) gratuitement sur Texiar : plus de visibilité client + devis pièces rapides auprès des vendeurs vérifiés ({{specialty}}).
 100% gratuit pendant 2 mois : {{url}} | Telegram : {{telegram}}`,
   ],
   buyer: [
     `عسلامة {{name}} 👋
-شكراً لتواصلك مع **قطعة تونس**. كان مازلت تلوّج على قطعة لسيارتك ({{specialty}})، تنجم تنشر طلبك مجاناً وتقارن العروض من المحلات في {{governorate}} و24 ولاية بدون عمولة.
+شكراً لتواصلك مع **Texiar**. كان مازلت تلوّج على قطعة لسيارتك ({{specialty}})، تنجم تنشر طلبك مجاناً وتقارن العروض من المحلات في {{governorate}} و24 ولاية بدون عمولة.
 ادخل مباشرة من هنا: {{url}}`,
     `Bonjour {{name}},
-Besoin d'une pièce ({{specialty}}) ? Comparez gratuitement les offres des ferrailles et magasins de {{governorate}} sur Qit'a TN : {{url}}`,
+Besoin d'une pièce ({{specialty}}) ? Comparez gratuitement les offres des ferrailles et magasins de {{governorate}} sur Texiar : {{url}}`,
   ],
   facebook_group: [
     `تلوّج على قطعة غيار (جديدة ولا فيراي) لسيارتك في {{governorate}} ولا أي ولاية في تونس؟ 🔧🚗
-اليوم أطلقنا منصة **قطعة تونس (Qit'a TN)** اللي تجمع محلات الفيراي وورشات الميكانيك في بلاصة وحدة.
+اليوم أطلقنا منصة **Texiar** اللي تجمع محلات الفيراي وورشات الميكانيك في بلاصة وحدة.
 ✅ إطلاق **مجاني 100% لمدة شهرين** للمشترين والتجّار والورشات — بلا أي معاليم أو اشتراكات!
 📲 ادخل جربها توا: {{url}}
 أو ابعثلنا على تليغرام: {{telegram}}`,
     `أصحاب محلات الفيراي، قطع الغيار، وورشات الميكانيك في {{governorate}}!
-سجّلوا محلاتكم اليوم مجاناً على **قطعة تونس (Qit'a TN)** واستقبلوا طلبات حقيقية من الحرفاء في 24 ولاية — بدون معاليم خلال فترة الإطلاق (شهرين).
+سجّلوا محلاتكم اليوم مجاناً على **Texiar** واستقبلوا طلبات حقيقية من الحرفاء في 24 ولاية — بدون معاليم خلال فترة الإطلاق (شهرين).
 🔗 رابط الدخول المباشر: {{url}}
 Contact Telegram : {{telegram}}`,
   ],
@@ -183,16 +183,16 @@ export const DEFAULT_FAQ_RULES: OutreachFaqRule[] = [
     topic: 'Free Trial / شهرين مجاني',
     keywords: ['مجاني', 'مجانا', 'بلاش', 'تجربة', 'شهرين', 'trial', 'gratuit', 'free', 'essai', '60'],
     answerAr:
-      'مرحبا بيك في قطعة تونس! حالياً عندك تجربة مجانية لمدة شهرين (60 يوم) باش تستقبل طلبات حقيقية من 24 ولاية وتجرّب المنصة بكل أريحية. سجّل مباشرة عبر الرابط: https://is.gd/HWcfFd أو تواصل معنا على @Katounsi!',
+      'مرحبا بيك في Texiar! حالياً عندك تجربة مجانية لمدة شهرين (60 يوم) باش تستقبل طلبات حقيقية من 24 ولاية وتجرّب المنصة بكل أريحية. سجّل مباشرة عبر الرابط: https://is.gd/HWcfFd أو تواصل معنا على @Katounsi!',
     answerFr:
-      "Bienvenue sur Qit'a TN ! Vous bénéficiez de 2 mois d'essai gratuit (60 jours) pour recevoir des demandes réelles sur les 24 gouvernorats. Inscrivez-vous ici : https://is.gd/HWcfFd ou écrivez-nous sur Telegram @Katounsi !",
+      "Bienvenue sur Texiar ! Vous bénéficiez de 2 mois d'essai gratuit (60 jours) pour recevoir des demandes réelles sur les 24 gouvernorats. Inscrivez-vous ici : https://is.gd/HWcfFd ou écrivez-nous sur Telegram @Katounsi !",
   },
   {
     id: 'faq_d17',
     topic: 'D17 Payment / الدفع عبر D17',
     keywords: ['d17', 'دفع', 'فلوس', 'اشتراك', 'خلص', 'تحويل', 'دينار', 'paiement', 'abonnement', 'tarif', 'prix', 'standard', 'pro', '50', '90', '20', 'نقاط', 'crédit'],
     answerAr:
-      'الدفع على منصة قطعة تونس حصري عبر تطبيق D17 أو بطاقة e-Dinar: الباقة القياسية 50 د.ت/شهر، باقة موثّق Pro بـ 90 د.ت/شهر (شارة ذهبية + أولوية الطلبات)، أو شحن 20 نقطة بـ 20 د.ت لكشف أرقام المشترين. بعد التحويل ترفع صورة الوصل ورقم العملية وتتفعل الباقة في وقت قياسي. 🔗 https://is.gd/HWcfFd | @Katounsi',
+      'الدفع على منصة Texiar حصري عبر تطبيق D17 أو بطاقة e-Dinar: الباقة القياسية 50 د.ت/شهر، باقة موثّق Pro بـ 90 د.ت/شهر (شارة ذهبية + أولوية الطلبات)، أو شحن 20 نقطة بـ 20 د.ت لكشف أرقام المشترين. بعد التحويل ترفع صورة الوصل ورقم العملية وتتفعل الباقة في وقت قياسي. 🔗 https://is.gd/HWcfFd | @Katounsi',
     answerFr:
       "Le paiement se fait uniquement via D17 / e-Dinar : Standard 50 TND/mois, Vérifié Pro 90 TND/mois (badge Or + priorité), ou Pack 20 crédits à 20 TND. Importez simplement la capture du reçu dans votre espace Vendeur. 🔗 https://is.gd/HWcfFd | @Katounsi",
   },
@@ -219,9 +219,9 @@ export const DEFAULT_FAQ_RULES: OutreachFaqRule[] = [
     topic: 'Telegram & Support / التواصل المباشر',
     keywords: ['تليغرام', 'تليجرام', 'تواصل', 'رقم', 'واتساب', 'إدارة', 'ادارة', 'دعم', 'telegram', 'contact', 'katounsi', 'support', 'admin'],
     answerAr:
-      'تقدر تتواصل مباشرة مع إدارة قطعة تونس في أي وقت على تليغرام: https://t.me/Katounsi (@Katounsi) أو عبر المنصة: https://is.gd/HWcfFd ونجاوبوك بسرعة بالدارجة أو الفرنسية!',
+      'تقدر تتواصل مباشرة مع إدارة Texiar في أي وقت على تليغرام: https://t.me/Katounsi (@Katounsi) أو عبر المنصة: https://is.gd/HWcfFd ونجاوبوك بسرعة بالدارجة أو الفرنسية!',
     answerFr:
-      "Vous pouvez contacter directement l'équipe Qit'a TN sur Telegram : https://t.me/Katounsi (@Katounsi) ou accéder à la plateforme : https://is.gd/HWcfFd !",
+      "Vous pouvez contacter directement l'équipe Texiar sur Telegram : https://t.me/Katounsi (@Katounsi) ou accéder à la plateforme : https://is.gd/HWcfFd !",
   },
 ];
 
@@ -886,7 +886,7 @@ export function syncPlatformAudienceToProspects(params: {
     existing.add(key);
     addedRecords.push({
       id: makeId('prosp'),
-      name: r.buyerName || 'حريف قطعة تونس',
+      name: r.buyerName || 'حريف Texiar',
       shopName: r.partName || 'طلب قطعة غيار',
       phone: r.buyerPhone,
       governorate: params.govLabelResolver(r.governorateId),
@@ -1157,7 +1157,7 @@ export async function sendOutreachBatch(params: {
         headers: authHeaders,
         body: JSON.stringify({
           webhookUrl: activeWebhook,
-          platform: "Qit'a TN",
+          platform: "Texiar",
           telegram: liveTelegramUrl,
           recipients: messages,
         }),
@@ -1273,8 +1273,8 @@ function matchFaqFallback(
   if (bestRule) {
     if (isFreeLaunch && (bestRule.id === 'faq_d17' || bestRule.id === 'faq_escrow')) {
       return isFrench
-        ? `Excellente nouvelle : Qit'a TN est actuellement 100% gratuit pendant toute la phase de lancement (2 mois) — aucuns frais de service, aucun abonnement ni commission ! 🔗 ${shortPlatformUrl} | Telegram : ${liveHandle}.`
-        : `خبر ممتاز: منصة قطعة تونس (Qit'a TN) مجانية بالكامل 100% خلال فترة الإطلاق (شهرين كاملين) — لا توجد أي معاليم خدمة أو اشتراكات أو عمولات حالياً! 🔗 ${shortPlatformUrl} | تليغرام: ${liveHandle}.`;
+        ? `Excellente nouvelle : Texiar est actuellement 100% gratuit pendant toute la phase de lancement (2 mois) — aucuns frais de service, aucun abonnement ni commission ! 🔗 ${shortPlatformUrl} | Telegram : ${liveHandle}.`
+        : `خبر ممتاز: منصة Texiar مجانية بالكامل 100% خلال فترة الإطلاق (شهرين كاملين) — لا توجد أي معاليم خدمة أو اشتراكات أو عمولات حالياً! 🔗 ${shortPlatformUrl} | تليغرام: ${liveHandle}.`;
     }
     if (isFreeLaunch && bestRule.id === 'faq_verified') {
       return isFrench
@@ -1290,11 +1290,11 @@ function matchFaqFallback(
 
   return isFrench
     ? isFreeLaunch
-      ? `Merci pour votre message ! Qit'a TN est 100% gratuit pendant la phase de lancement (2 mois) sans aucuns frais de service. 🔗 ${shortPlatformUrl} | Telegram : ${liveHandle}.`
-      : `Merci pour votre message ! Qit'a TN vous offre 2 mois d'essai gratuit pour recevoir des demandes de pièces partout en Tunisie. 🔗 ${shortPlatformUrl} | Telegram : ${liveHandle}.`
+      ? `Merci pour votre message ! Texiar est 100% gratuit pendant la phase de lancement (2 mois) sans aucuns frais de service. 🔗 ${shortPlatformUrl} | Telegram : ${liveHandle}.`
+      : `Merci pour votre message ! Texiar vous offre 2 mois d'essai gratuit pour recevoir des demandes de pièces partout en Tunisie. 🔗 ${shortPlatformUrl} | Telegram : ${liveHandle}.`
     : isFreeLaunch
-      ? `أهلاً بيك في منصة قطعة تونس (Qit'a TN)! المنصة مجانية بالكامل حالياً خلال فترة الإطلاق (شهرين) بدون أي معاليم أو اشتراكات. 🔗 ${shortPlatformUrl} | تليغرام: ${liveHandle}.`
-      : `أهلاً بيك في منصة قطعة تونس (Qit'a TN)! عندك حالياً تجربة مجانية لمدة شهرين باش توصلك طلبات قطع الغيار من 24 ولاية. 🔗 ${shortPlatformUrl} | تليغرام: ${liveHandle}.`;
+      ? `أهلاً بيك في منصة Texiar! المنصة مجانية بالكامل حالياً خلال فترة الإطلاق (شهرين) بدون أي معاليم أو اشتراكات. 🔗 ${shortPlatformUrl} | تليغرام: ${liveHandle}.`
+      : `أهلاً بيك في منصة Texiar! عندك حالياً تجربة مجانية لمدة شهرين باش توصلك طلبات قطع الغيار من 24 ولاية. 🔗 ${shortPlatformUrl} | تليغرام: ${liveHandle}.`;
 }
 
 export async function askOutreachAiAssistant(params: {

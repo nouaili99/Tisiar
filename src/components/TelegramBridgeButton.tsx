@@ -2,9 +2,10 @@ import React from 'react';
 import { MessageCircle, MessageSquare, Send } from 'lucide-react';
 import {
   getMessengerUrl,
-  getTelegramUrl,
+  getSafeTelegramGroupUrl,
   useAppSettings,
 } from '../context/SettingsContext';
+import { TELEGRAM_GROUP_URL } from '../config/appConfig';
 import { getPlatformShortUrl } from '../services/shortLinkService';
 import { Language } from '../types/marketplace';
 
@@ -17,15 +18,12 @@ export const TelegramBridgeButton: React.FC<TelegramBridgeButtonProps> = ({ lang
   const shortUrl = getPlatformShortUrl(settings.custom_promo_url);
   const waShareText =
     lang === 'ar'
-      ? `السلام عليكم، شوف منصة قطعة تونس (Qit'a TN) لطلب قطع غيار السيارات والتواصل المباشر بين الحرفاء ومحلات الفيراي والميكانيكيين: ${shortUrl}`
-      : `Découvrez Qit'a TN (${shortUrl}) pour demander vos pièces auto et contacter directement vendeurs et mécaniciens en Tunisie.`;
+      ? `السلام عليكم، شوف منصة Texiar لطلب قطع غيار السيارات والتواصل المباشر بين الحرفاء ومحلات الفيراي والميكانيكيين: ${shortUrl}`
+      : `Découvrez Texiar (${shortUrl}) pour demander vos pièces auto et contacter directement vendeurs et mécaniciens en Tunisie.`;
   const waShareHref = `https://wa.me/?text=${encodeURIComponent(waShareText)}`;
 
-  const prefill =
-    lang === 'ar'
-      ? `السلام عليكم، أتواصل مع إدارة منصة قطعة تونس (Qit'a TN): ${shortUrl}`
-      : `Bonjour, je contacte l'équipe Qit'a TN (${shortUrl}).`;
-  const tgHref = getTelegramUrl(settings.telegram_handle, prefill);
+  const tgClubHref =
+    getSafeTelegramGroupUrl(settings.telegram_group_url) || TELEGRAM_GROUP_URL;
   const messengerHref = getMessengerUrl(settings.messenger_username, settings.facebook_page_url);
   const waTitle =
     lang === 'ar'
@@ -33,8 +31,8 @@ export const TelegramBridgeButton: React.FC<TelegramBridgeButtonProps> = ({ lang
       : 'Partager sur WhatsApp entre clients et commerçants';
   const tgTitle =
     lang === 'ar'
-      ? `تواصل مباشر مع الإدارة عبر تليغرام (${settings.telegram_handle})`
-      : `Contacter l'admin sur Telegram (${settings.telegram_handle})`;
+      ? 'انضم إلى مجموعة Texiar Club على تليغرام'
+      : 'Rejoindre le groupe Telegram Club Texiar';
   const msgTitle =
     lang === 'ar' ? 'تواصل عبر ميسنجر' : 'Contacter via Messenger';
 
@@ -74,9 +72,9 @@ export const TelegramBridgeButton: React.FC<TelegramBridgeButtonProps> = ({ lang
         </a>
       )}
 
-      {/* Owner / Admin Contact: Telegram (@Katounsi) */}
+      {/* Public Community Group: Texiar Club on Telegram (keeps owner personal account private) */}
       <a
-        href={tgHref}
+        href={tgClubHref}
         target="_blank"
         rel="noopener noreferrer"
         title={tgTitle}
@@ -84,8 +82,8 @@ export const TelegramBridgeButton: React.FC<TelegramBridgeButtonProps> = ({ lang
         className="inline-flex items-center gap-1.5 h-11 px-3 sm:px-3.5 rounded-2xl btn-crystal-active shadow-lg shadow-[#0284C7]/25 hover:shadow-xl transition-all duration-200 cursor-pointer shrink-0"
       >
         <Send className="w-3.5 h-3.5 shrink-0" />
-        <span className="hidden sm:inline text-xs font-bold whitespace-nowrap" dir="ltr">
-          {settings.telegram_handle}
+        <span className="hidden sm:inline text-xs font-bold whitespace-nowrap">
+          {lang === 'ar' ? 'Texiar Club' : 'Club Texiar'}
         </span>
       </a>
     </div>

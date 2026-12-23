@@ -523,14 +523,14 @@ export const AdminFacebookGroupsTab: React.FC<AdminFacebookGroupsTabProps> = ({
   }) => {
     const link = opts.shortUrl || baseShortUrl;
     const clubUrl = getSafeTelegramGroupUrl(settings.telegram_group_url) || autoClubUrl;
-    const clubLine = clubUrl ? `\n👥 انضم لنادي تاكسيار على تليغرام: ${clubUrl}` : '';
+    const clubLine = clubUrl ? `\n👥 انضم لTexiar Club على تليغرام: ${clubUrl}` : '';
     const freeNoteAr = isFreeLaunch
       ? '✅ التسجيل والخدمة **مجانية 100%** الآن خلال فترة الإطلاق (60 يوم بلا أي اشتراك أو عمولة).'
       : '✅ مقارنة شفافة بين التجار الموثقين في 24 ولاية.';
 
     if (opts.pitchGoal === 'merchants') {
       return `عسلامة أصحاب محلات قطع الغيار والفيراي في ${opts.region} 👋🚗
-أطلقنا منصة **قطعة تونس (Qit'a TN)** باش نربطوكم مباشرة بالمشترين والميكانيكيين اللي يلوّجوا يومياً على القطع بالماركة ورقم الهيكل (VIN).
+أطلقنا منصة **Texiar** باش نربطوكم مباشرة بالمشترين والميكانيكيين اللي يلوّجوا يومياً على القطع بالماركة ورقم الهيكل (VIN).
 ${freeNoteAr}
 📲 سجّل محلك في دقيقة واحدة واستقبل الطلبات على هاتفك:
 🔗 ${link}${clubLine}`;
@@ -538,20 +538,20 @@ ${freeNoteAr}
 
     if (opts.pitchGoal === 'mechanics') {
       return `تحية طيبة لأسطاوات وورشات الميكانيك والديانوستيك في ${opts.region} 🔧⚡
-مع منصة **قطعة تونس (Qit'a TN)** تنجم تنشر ورشتك في الدليل التونسي باش يلقاوك الحرفاء بسهولة، وفي نفس الوقت تطلب أي قطعة غيار بالـ VIN وتجيك عروض الأسعار مباشرة من محلات الفيراي والقطع الجديدة.
+مع منصة **Texiar** تنجم تنشر ورشتك في الدليل التونسي باش يلقاوك الحرفاء بسهولة، وفي نفس الوقت تطلب أي قطعة غيار بالـ VIN وتجيك عروض الأسعار مباشرة من محلات الفيراي والقطع الجديدة.
 ${freeNoteAr}
 🔗 ادخل سجّل ورشتك من هنا: ${link}${clubLine}`;
     }
 
     if (opts.pitchGoal === 'buyers') {
       return `تلوّج على قطعة غيار لسيارتك في ${opts.region} وما لقيتهاش ولا تخاف من الأسعار؟ 🚗🔧
-في منصة **قطعة تونس (Qit'a TN)** تكتب نوع سيارتك والقطعة المطلوبة مرة واحدة، ويوصلك الرد وعروض الأسعار من محلات الفيراي وقطع الغيار الموثقة في كامل ولايات تونس.
+في منصة **Texiar** تكتب نوع سيارتك والقطعة المطلوبة مرة واحدة، ويوصلك الرد وعروض الأسعار من محلات الفيراي وقطع الغيار الموثقة في كامل ولايات تونس.
 ${freeNoteAr}
 🔗 جرب اطلب قطعتك توا: ${link}${clubLine}`;
     }
 
     return `عسلامة شباب ${opts.region} 👋🔧
-منصة **قطعة تونس (Qit'a TN)** تجمع أصحاب السيارات، محلات الفيراي، قطع الغيار الجديدة، وورشات الميكانيك في بلاصة وحدة لكل ولايات تونس.
+منصة **Texiar** تجمع أصحاب السيارات، محلات الفيراي، قطع الغيار الجديدة، وورشات الميكانيك في بلاصة وحدة لكل ولايات تونس.
 ${freeNoteAr}
 🚗 تحب تشري قطعة أو تسجّل محلك/ورشتك؟ ادخل من هنا:
 🔗 ${link}${clubLine}`;
@@ -582,7 +582,7 @@ ${freeNoteAr}
 الشروط:
 - 4 إلى 6 أسطر فقط، بدون إطالة أو مبالغة حتى لا يرفضه مديرو المجموعة.
 - أذكر أن المنصة ${isFreeLaunch ? 'مجانية 100% حالياً لمدة شهرين (60 يوم) بدون أي عمولة أو معاليم' : 'تساعد على مقارنة العروض الموثوقة في 24 ولاية'}.
-- اترك سطراً في النهاية يحتوي على الرابط المختصر ${baseShortUrl}.${clubUrl ? `\n- أضف سطراً للانضمام لنادي تاكسيار على تليغرام: ${clubUrl}.` : ''}`;
+- اترك سطراً في النهاية يحتوي على الرابط المختصر ${baseShortUrl}.${clubUrl ? `\n- أضف سطراً للانضمام لTexiar Club على تليغرام: ${clubUrl}.` : ''}`;
 
     const res = await askOutreachAiAssistant({
       question: prompt,
@@ -592,7 +592,7 @@ ${freeNoteAr}
 
     const finalPost =
       clubUrl && !res.reply.includes(clubUrl)
-        ? `${res.reply.trim()}\n👥 نادي تاكسيار (تليغرام): ${clubUrl}`
+        ? `${res.reply.trim()}\n👥 Texiar Club (تليغرام): ${clubUrl}`
         : res.reply;
 
     setComposerTitle(opts.title);
@@ -809,8 +809,8 @@ ${freeNoteAr}
       ) {
         const directServer = (ntfyCfg.serverUrl || 'https://ntfy.sh').replace(/\/+$/, '');
         const directTitle = data.hasUrgentIssues
-          ? `🚨 تنبيه عاجل — قطعة تونس (${data.urgentCount || 1} حالات)`
-          : "📊 تقرير قطعة تونس (Qit'a TN)";
+          ? `🚨 تنبيه عاجل — Texiar (${data.urgentCount || 1} حالات)`
+          : "📊 تقرير Texiar";
         const directBody = (data.ntfySummary || data.reportText || '').slice(0, 900);
         const topicsToTry = Array.from(
           new Set(

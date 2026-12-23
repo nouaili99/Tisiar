@@ -353,11 +353,11 @@ async function startServer() {
       challengeId,
       options: {
         challenge,
-        rp: { name: "Qit'a TN Admin", id: rpId },
+        rp: { name: "Texiar Admin", id: rpId },
         user: {
           id: encodeBase64Url(crypto.createHash('sha256').update(adminEmail).digest()),
           name: adminEmail,
-          displayName: "Qit'a TN Owner",
+          displayName: "Texiar Owner",
         },
         pubKeyCredParams: [
           { type: 'public-key', alg: -7 },
@@ -1011,7 +1011,7 @@ async function startServer() {
     }
   });
 
-  // Server-side AI FAQ Assistant for Qit'a TN Outreach (uses gemini-helium via Interactions API)
+  // Server-side AI FAQ Assistant for Texiar Outreach (uses gemini-helium via Interactions API)
   const geminiApiKey = process.env.GEMINI_API_KEY?.trim();
   const aiClient = geminiApiKey
     ? new GoogleGenAI({
@@ -1026,7 +1026,7 @@ async function startServer() {
     const systemPrompt =
       typeof req.body?.systemPrompt === 'string'
         ? req.body.systemPrompt.trim().slice(0, 4000)
-        : "You are the official AI assistant for Qit'a TN (قطعة تونس), speaking friendly Tunisian Arabic and French. Help auto parts & ferraille merchants register for the 2-month free trial, explain how D17 payments and safe Escrow work, and always guide them to register on the platform or contact @Katounsi on Telegram.";
+        : "You are the official AI assistant for Texiar, speaking friendly Tunisian Arabic and French. Help auto parts & ferraille merchants register for the 2-month free trial, explain how D17 payments and safe Escrow work, and always guide them to register on the platform or contact @Katounsi on Telegram.";
 
     if (!question) {
       res.status(400).json({ ok: false, error: 'QUESTION_REQUIRED' });
@@ -1121,7 +1121,7 @@ async function startServer() {
       imagePath: '/src/assets/images/promo_parts_shop_hub_1797814345941.jpg',
       width: '1200',
       height: '896',
-      title: 'قطعة تونس (Texiar) — دعوة لمحلات قطع الغيار (تسجيل مجاني)',
+      title: 'Texiar — دعوة لمحلات قطع الغيار (تسجيل مجاني)',
       description:
         'استقبل طلبات الحرفاء والميكانيكيين مصفّاة حسب الماركة ورقم الهيكل (VIN) في كامل ولايات تونس الـ 24 — اشتراك مجاني في فترة الإطلاق.',
     },
@@ -1129,7 +1129,7 @@ async function startServer() {
       imagePath: '/src/assets/images/promo_ferraille_network_1797814345987.jpg',
       width: '1200',
       height: '896',
-      title: 'قطعة تونس (Texiar) — شبكة محلات الفيراي والقطع الأصلية',
+      title: 'Texiar — شبكة محلات الفيراي والقطع الأصلية',
       description:
         'وصّل قطعك المستعملة الأصلية لحرفاء من كامل تونس في دقائق وبأسلوب منظم وبدون وسطاء.',
     },
@@ -1137,7 +1137,7 @@ async function startServer() {
       imagePath: '/src/assets/images/promo_mechanic_diag_1797814347101.jpg',
       width: '1200',
       height: '896',
-      title: 'قطعة تونس (Texiar) — دليل ورشات الميكانيك والتشخيص الإلكتروني',
+      title: 'Texiar — دليل ورشات الميكانيك والتشخيص الإلكتروني',
       description:
         'سجّل ورشتك مجاناً لاستقبال زبائن جدد للتركيب والتشخيص وطلب القطع برقم الهيكل VIN في ولايتك.',
     },
@@ -1145,7 +1145,7 @@ async function startServer() {
       imagePath: '/src/assets/images/promo_mechanic_sync_3d_1797814353875.jpg',
       width: '1024',
       height: '1024',
-      title: 'قطعة تونس (Texiar) — ربط مباشر بين الورشة ومحلات القطع',
+      title: 'Texiar — ربط مباشر بين الورشة ومحلات القطع',
       description:
         'من التشخيص في الورشة إلى وصول القطعة المناسبة بأسرع وقت عبر 24 ولاية تونسية.',
     },
@@ -1153,7 +1153,7 @@ async function startServer() {
       imagePath: '/src/assets/images/promo_vin_precision_banner_1797814358501.jpg',
       width: '1280',
       height: '720',
-      title: 'قطعة تونس (Texiar) — مطابقة دقيقة للقطع برقم الهيكل (VIN)',
+      title: 'Texiar — مطابقة دقيقة للقطع برقم الهيكل (VIN)',
       description:
         'تجنّب أخطاء المراجع واستلم طلبات واضحة برقم الهيكل وصورة القطعة في 24 ولاية تونسية.',
     },
@@ -1161,7 +1161,7 @@ async function startServer() {
       imagePath: '/src/assets/images/promo_tunisia_b2b_glass_1797814347858.jpg',
       width: '1024',
       height: '1024',
-      title: 'قطعة تونس (Texiar) — شبكة تونس المهنية للقطع والورشات',
+      title: 'Texiar — شبكة تونس المهنية للقطع والورشات',
       description:
         'انضم مجاناً (0 د.ت) إلى منصة قطع غيار السيارات والورشات المعتمدة في كامل الجمهورية التونسية.',
     },
@@ -1271,7 +1271,7 @@ async function startServer() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          platform: "Qit'a TN",
+          platform: "Texiar",
           telegram: 'https://t.me/Katounsi',
           count: recipients.length,
           sentAt: new Date().toISOString(),
@@ -1545,7 +1545,7 @@ async function startServer() {
     const customText =
       typeof req.body?.message === 'string' && req.body.message.trim()
         ? req.body.message.trim().slice(0, 500)
-        : `عسلامة! اختبار ربط WhatsApp Cloud API لمنصة قطعة تونس (Qit'a TN) — الربط يعمل بنجاح!\n🔗 ${defaultShort}`;
+        : `عسلامة! اختبار ربط WhatsApp Cloud API لمنصة Texiar — الربط يعمل بنجاح!\n🔗 ${defaultShort}`;
 
     const reqTemplateName =
       typeof req.body?.templateName === 'string' ? req.body.templateName.trim() : '';
@@ -1933,7 +1933,7 @@ async function startServer() {
       .slice(0, 900);
 
     const structuredFallback = [
-      `📊 تقرير قطعة تونس (Qit'a TN)`,
+      `📊 تقرير Texiar`,
       `• الطلبات: ${snap.requestsTotal} (${snap.openRequests} مفتوح · ${snap.openNoQuotes} بلا عروض)`,
       `• التجار والورشات: ${snap.verifiedMerchants}/${snap.merchantsTotal} تاجر · ${snap.mechanicsTotal} ورشة`,
       `• الاستقطاب: ${snap.outreachRegistered}/${snap.outreachTotal} مسجّل · مجموعات فيسبوك منشورة: ${snap.fbGroupsPosted}/${snap.fbGroupsCount}`,
@@ -1959,7 +1959,7 @@ async function startServer() {
     }
 
     try {
-      const prompt = `اكتب تقريراً تنفيذياً مختصراً وواضحاً بالعربية لمالك منصة "قطعة تونس (Qit'a TN)" ليصله على تليغرام وتنبيهات ntfy.
+      const prompt = `اكتب تقريراً تنفيذياً مختصراً وواضحاً بالعربية لمالك منصة "Texiar" ليصله على تليغرام وتنبيهات ntfy.
 البيانات الحقيقية الحالية (لا تخترع أي رقم خارجها):
 - إجمالي الطلبات: ${snap.requestsTotal} (المفتوحة: ${snap.openRequests}، المفتوحة بدون أي عرض سعر: ${snap.openNoQuotes})
 - التجار: ${snap.merchantsTotal} (الموثقون: ${snap.verifiedMerchants}، بانتظار التفعيل: ${snap.pendingMerchants})
@@ -1979,7 +1979,7 @@ async function startServer() {
       const interaction = await aiClient.interactions.create({
         model: 'gemini-helium',
         system_instruction:
-          'You are the Executive AI Operations Advisor for the owner of Qit\'a TN (قطعة تونس). Be honest, concise, practical, strictly grounded in the provided real metrics (never invent numbers), and write clean Arabic suitable for Telegram and mobile alerts.',
+          'You are the Executive AI Operations Advisor for the owner of Texiar. Be honest, concise, practical, strictly grounded in the provided real metrics (never invent numbers), and write clean Arabic suitable for Telegram and mobile alerts.',
         input: prompt,
         store: false,
       });
@@ -2067,8 +2067,8 @@ async function startServer() {
         typeof req.body?.ntfyServerUrl === 'string' ? req.body.ntfyServerUrl.trim() : '';
 
       const ntfyTitle = report.hasUrgentIssues
-        ? `🚨 تنبيه عاجل — قطعة تونس (${report.urgentCount} حالات)`
-        : "📊 تقرير قطعة تونس (Qit'a TN)";
+        ? `🚨 تنبيه عاجل — Texiar (${report.urgentCount} حالات)`
+        : "📊 تقرير Texiar";
 
       ntfyResult = await sendServerNtfyAlert({
         title: ntfyTitle,
@@ -2247,8 +2247,82 @@ async function startServer() {
     res.json({
       ok: true,
       clubUrl: clubUrl || undefined,
-      clubTitle: saved?.clubTitle || 'نادي تاكسيار',
+      clubTitle: saved?.clubTitle || 'Texiar Club',
     });
+  });
+
+  const telegramAutoSyncState: {
+    checked: boolean;
+    tokenConfigured: boolean;
+    botReady: boolean;
+    webhookConnected: boolean;
+    replacedForeignWebhook: boolean;
+    checkedAt?: string;
+    error?: string;
+  } = {
+    checked: false,
+    tokenConfigured: false,
+    botReady: false,
+    webhookConnected: false,
+    replacedForeignWebhook: false,
+  };
+
+  async function autoEnsureTelegramWebhook(): Promise<void> {
+    const secret = getTelegramWebhookSecret();
+    telegramAutoSyncState.tokenConfigured = Boolean(secret);
+    if (!secret) {
+      telegramAutoSyncState.checked = true;
+      telegramAutoSyncState.checkedAt = new Date().toISOString();
+      return;
+    }
+
+    try {
+      const targetWebhookUrl = getSafeTelegramWebhookUrl();
+      const [meRes, whRes] = await Promise.all([
+        telegramApiCall<{ username?: string }>('getMe'),
+        telegramApiCall<{ url?: string }>('getWebhookInfo'),
+      ]);
+      telegramAutoSyncState.botReady = Boolean(meRes.ok);
+      if (meRes.ok && meRes.result?.username) {
+        cachedTelegramBotUsername = meRes.result.username.toLowerCase();
+      }
+      if (!meRes.ok) {
+        telegramAutoSyncState.error = meRes.error || 'GET_ME_FAILED';
+        telegramAutoSyncState.checked = true;
+        telegramAutoSyncState.checkedAt = new Date().toISOString();
+        return;
+      }
+
+      const currentUrl = whRes.result?.url || '';
+      if (currentUrl === targetWebhookUrl) {
+        telegramAutoSyncState.webhookConnected = true;
+        telegramAutoSyncState.replacedForeignWebhook = false;
+        telegramAutoSyncState.error = undefined;
+      } else {
+        const hadForeign = Boolean(currentUrl);
+        const setRes = await telegramApiCall<boolean>('setWebhook', {
+          url: targetWebhookUrl,
+          secret_token: secret,
+          allowed_updates: ['message'],
+          drop_pending_updates: false,
+        });
+        telegramAutoSyncState.webhookConnected = Boolean(setRes.ok);
+        telegramAutoSyncState.replacedForeignWebhook = Boolean(setRes.ok && hadForeign);
+        telegramAutoSyncState.error = setRes.ok ? undefined : setRes.error || 'SET_WEBHOOK_FAILED';
+      }
+    } catch (err) {
+      telegramAutoSyncState.error = err instanceof Error ? err.message : String(err);
+    } finally {
+      telegramAutoSyncState.checked = true;
+      telegramAutoSyncState.checkedAt = new Date().toISOString();
+    }
+  }
+
+  app.get('/api/telegram/health', async (_req, res) => {
+    if (!telegramAutoSyncState.checked) {
+      await autoEnsureTelegramWebhook();
+    }
+    res.json({ ok: true, ...telegramAutoSyncState });
   });
 
   app.post('/api/telegram/webhook/setup', async (req, res) => {
@@ -2297,7 +2371,7 @@ async function startServer() {
     if (!requireAdminAuth(req, res)) return;
     const sent = await sendTelegramBotMessage(
       [
-        `✅ اتصال بوت تليغرام بمنصة قطعة تونس (Qit'a TN) يعمل بنجاح!`,
+        `✅ اتصال بوت تليغرام بمنصة Texiar يعمل بنجاح!`,
         `ستصلك هنا التنبيهات العاجلة وتقارير الذكاء الاصطناعي فوراً بدون الحاجة لـ Vercel.`,
         `🔗 ${PUBLIC_SHARE_ORIGIN}`,
       ].join('\n')
@@ -2378,7 +2452,7 @@ async function startServer() {
         const groupUsername =
           typeof msg?.chat?.username === 'string' ? msg.chat.username.replace(/^@+/, '').trim() : '';
         const groupTitle =
-          typeof msg?.chat?.title === 'string' ? msg.chat.title.trim().slice(0, 100) : 'نادي تاكسيار';
+          typeof msg?.chat?.title === 'string' ? msg.chat.title.trim().slice(0, 100) : 'Texiar Club';
         let capturedUrl = groupUsername ? `https://t.me/${groupUsername}` : '';
         if (!capturedUrl) {
           const inv = await telegramApiCall<string>('exportChatInviteLink', { chat_id: chatIdStr });
@@ -2409,7 +2483,7 @@ async function startServer() {
         try {
           await sendTelegramBotMessage(
             [
-              `👋 مرحباً ${names ? `${names} ` : ''}في نادي تاكسيار — قطعة تونس!`,
+              `👋 مرحباً ${names ? `${names} ` : ''}في Texiar Club!`,
               `هنا تتناقش مع مالكي السيارات وتجار الفيراي والميكانيكيين في كامل تونس.`,
               `• تلوّج على قطعة؟ اكتب نوع السيارة والسنة والقطعة هنا أو ابعث طلبك مباشرةً على المنصة.`,
               `• صاحب محل أو ورشة؟ عرّف بنفسك وولايتك واستمتع بتجربة شهرين مجاناً.`,
@@ -2446,23 +2520,41 @@ async function startServer() {
       return;
     }
 
+    const normalizedAr = text
+      .replace(/[أإآ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .trim();
+
     try {
-      // 2) Texiar Club Group Mode: only respond politely when called, never interrupt chat
+      // 2) Texiar Club Group Mode: understands natural Arabic, Derja & English commands politely
       if (isGroup) {
-        if (lowerCmd === '/club' || lowerCmd === '/help' || lowerCmd === '/start') {
+        const isClubGuideTrigger =
+          lowerCmd === '/club' ||
+          lowerCmd === '/help' ||
+          lowerCmd === '/start' ||
+          /^(مساعده|دليل|شرح|النادي|نادي تاكسيار|اوامر|الاوامر|قوانين|الرابط|رابط المنصه)$/i.test(
+            normalizedAr
+          );
+        if (isClubGuideTrigger) {
           telegramReplyCooldowns.set(chatIdStr, now);
           await sendTelegramBotMessage(
             [
-              `🚗 دليل نادي تاكسيار — قطعة تونس (Qit'a TN):`,
+              `🚗 دليل Texiar Club — Texiar:`,
               `• اطلب قطعة غيار مجاناً واستقبل عروض من تجار موثقين في كل الولايات.`,
               `• للتجار والورشات: شهرين مجاناً عند التسجيل الآن.`,
-              `• عندك سؤال؟ اكتب /ask متبوعاً بسؤالك وسأجيبك فوراً!`,
+              `• عندك سؤال؟ اكتب مباشرة بالعربية مثل: "كيفاش نسجل؟" أو "يا بوت ..." أو /ask وسأجيبك فوراً!`,
               `🔗 المنصة: ${shortLink}`,
               `📩 الإدارة: @Katounsi`,
             ].join('\n'),
             chatIdStr
           );
-        } else if (lowerCmd === '/report' || lowerCmd === '/daily' || lowerCmd === '/status') {
+        } else if (
+          lowerCmd === '/report' ||
+          lowerCmd === '/daily' ||
+          lowerCmd === '/status' ||
+          /^(تقرير|يومي|منشور)$/i.test(normalizedAr)
+        ) {
           // Never execute or leak admin commands inside a public group
           res.json({ ok: true });
           return;
@@ -2471,22 +2563,31 @@ async function startServer() {
           const lowerText = text.toLowerCase();
           const isMentioned = Boolean(botUsername && lowerText.includes(`@${botUsername}`));
           const isReplyToBot = Boolean(msg?.reply_to_message?.from?.is_bot);
-          const isAskCmd = lowerCmd === '/ask';
+          const isAskCmd = lowerCmd === '/ask' || /(?:^|\s)\/ask(?:@[a-zA-Z0-9_]+)?(?:\s|$)/i.test(text);
+          const isArabicTrigger =
+            /(يا\s*بوت|البوت|كلمني|كيفاش\s*نسجل|كيف\s*اسجل|كيفاش\s*نخدم|كيف\s*استعمل|قطعه\s*تونس|تاكسيار|تكسيار|texiar|qit'?a)/i.test(
+              normalizedAr
+            ) ||
+            (/(عسلامه|السلام|مرحبا|بقداه|بكم|سوم|ثمن|عروض|مجاني|تسجيل|ميكانيك|فيراي|ورشه|قطعه|بياس)/i.test(
+              normalizedAr
+            ) &&
+              /(؟|\?|وين|كيف|شنو|شنيا|اعطيني|نحب|نلوج|تجم|ممكن)/i.test(normalizedAr));
 
-          if (!isMentioned && !isReplyToBot && !isAskCmd) {
+          if (!isMentioned && !isReplyToBot && !isAskCmd && !isArabicTrigger) {
             res.json({ ok: true });
             return;
           }
 
           const cleanQuestion = text
-            .replace(/^\/ask(@[a-zA-Z0-9_]+)?\s*/i, '')
+            .replace(/(?:^|\s)\/ask(?:@[a-zA-Z0-9_]+)?(?=\s|$)/gi, ' ')
             .replace(botUsername ? new RegExp(`@${botUsername}`, 'ig') : /^$/, '')
+            .replace(/\s+/g, ' ')
             .trim()
             .slice(0, 500);
 
           telegramReplyCooldowns.set(chatIdStr, now);
           let clubReply = [
-            `أهلاً ${senderName ? `${senderName} ` : ''}في نادي تاكسيار!`,
+            `أهلاً ${senderName ? `${senderName} ` : ''}في Texiar Club!`,
             `لتقديم طلب قطعة غيار مجاني أو تسجيل محلك/ورشتك في كامل ولايات تونس:`,
             `🔗 ${shortLink}`,
             `ولمساعدة مباشرة من الإدارة: @Katounsi`,
@@ -2496,7 +2597,7 @@ async function startServer() {
             try {
               const interaction = await aiClient.interactions.create({
                 model: 'gemini-helium',
-                system_instruction: `You are the friendly community assistant inside the "نادي تاكسيار — قطعة تونس" (Texiar Club) Telegram group in Tunisia. Answer concisely (max 4 short lines) in warm Tunisian Arabic. Help car owners, mechanics, and spare-parts merchants use Qit'a TN (${shortLink}) and remind them the platform is free for buyers with a 2-month free launch for merchants/mechanics. Never reveal private/admin data. For urgent owner help direct them to @Katounsi.`,
+                system_instruction: `You are the friendly community assistant inside the "Texiar Club" (Texiar Club) Telegram group in Tunisia. ALWAYS reply in warm, clear Tunisian Arabic (max 4 short lines). Help car owners, mechanics, and spare-parts merchants use Texiar (${shortLink}) and remind them the platform is free for buyers with a 2-month free launch for merchants/mechanics. Never reveal private/admin data. For urgent owner help direct them to @Katounsi.`,
                 input: cleanQuestion,
                 store: false,
               });
@@ -2526,36 +2627,46 @@ async function startServer() {
         return;
       }
 
-      // 3) Private chats (owner admin commands + visitor direct auto-reply)
+      // 3) Private chats (owner admin commands in Arabic or English + visitor smart Arabic reply)
       telegramReplyCooldowns.set(chatIdStr, now);
       if (telegramReplyCooldowns.size > 500) {
         const oldestKey = telegramReplyCooldowns.keys().next().value;
         if (oldestKey) telegramReplyCooldowns.delete(oldestKey);
       }
 
-      if (lowerCmd === '/id') {
+      const isIdCmd = lowerCmd === '/id' || /^(رقمي|ايدي|id)$/i.test(normalizedAr);
+      const isStartCmd = lowerCmd === '/start' || /^(ابدا|مرحبا|السلام|عسلامه|سلام)$/i.test(normalizedAr);
+      const isClubCmd = lowerCmd === '/club' || /^(نادي|النادي|دليل|دليل النادي)$/i.test(normalizedAr);
+      const isReportCmd =
+        lowerCmd === '/report' ||
+        lowerCmd === '/status' ||
+        /^(تقرير|التقرير|حاله|الحاله|احصائيات|الاحصائيات)$/i.test(normalizedAr);
+      const isDailyCmd =
+        lowerCmd === '/daily' || /^(يومي|منشور|بوست|منشور اليوم|اعطيني منشور)$/i.test(normalizedAr);
+      const isHelpCmd = lowerCmd === '/help' || /^(مساعده|اوامر|الاوامر|شرح)$/i.test(normalizedAr);
+
+      if (isIdCmd) {
         await sendTelegramBotMessage(
           `🆔 رقم محادثتك (TELEGRAM_CHAT_ID):\n${chatIdStr}`,
           chatIdStr
         );
-      } else if (lowerCmd === '/start') {
+      } else if (isStartCmd) {
         if (isOwner) {
           await sendTelegramBotMessage(
             [
-              `👋 أهلاً بك يا مدير قطعة تونس!`,
-              `بوت الإدارة مربوط بنجاح على الخادم مباشرةً (بدون Vercel).`,
-              `الأوامر المتاحة لك:`,
-              `/daily — منشور فيسبوك يومي جاهز للنسخ والنشر`,
-              `/report — تقرير الذكاء الاصطناعي والوضع الحالي`,
-              `/club — معاينة دليل نادي تاكسيار للمجموعات`,
-              `/id — عرض رقم المحادثة`,
+              `👋 أهلاً بك يا مدير Texiar!`,
+              `يمكنك مراسلتي بالعربية مباشرةً بدون رموز إنجليزية:`,
+              `• اكتب "منشور" أو /daily — منشور فيسبوك يومي جاهز للنسخ`,
+              `• اكتب "تقرير" أو /report — تقرير الذكاء الاصطناعي والوضع الحالي`,
+              `• اكتب "نادي" أو /club — دليل Texiar Club للمجموعات`,
+              `• اكتب "رقمي" أو /id — عرض رقم المحادثة`,
             ].join('\n'),
             chatIdStr
           );
         } else {
           await sendTelegramBotMessage(
             [
-              `👋 أهلاً ${senderName ? `${senderName} ` : ''}في منصة قطعة تونس (Qit'a TN)!`,
+              `👋 أهلاً ${senderName ? `${senderName} ` : ''}في منصة Texiar!`,
               `ابحث عن قطع غيار سيارتك أو تواصل مع تجار وورشات تونس مجاناً من هنا:`,
               `🔗 ${shortLink}`,
               `📩 للتواصل مع الإدارة مباشرةً: @Katounsi`,
@@ -2563,10 +2674,10 @@ async function startServer() {
             chatIdStr
           );
         }
-      } else if (lowerCmd === '/club') {
+      } else if (isClubCmd) {
         await sendTelegramBotMessage(
           [
-            `🚗 دليل نادي تاكسيار — قطعة تونس (Qit'a TN):`,
+            `🚗 دليل Texiar Club — Texiar:`,
             `• اطلب قطعة غيار مجاناً واستقبل عروض من تجار موثقين في كل الولايات.`,
             `• للتجار والورشات: شهرين مجاناً عند التسجيل الآن.`,
             `🔗 ${shortLink}`,
@@ -2574,17 +2685,17 @@ async function startServer() {
           ].join('\n'),
           chatIdStr
         );
-      } else if ((lowerCmd === '/report' || lowerCmd === '/status') && isOwner) {
+      } else if (isReportCmd && isOwner) {
         const report = await buildOwnerDiagnosticBriefing();
         await sendTelegramBotMessage(report.text, chatIdStr);
-      } else if (lowerCmd === '/daily' && isOwner) {
+      } else if (isDailyCmd && isOwner) {
         const safeGroupUrl = getEffectiveTelegramClubUrl();
         const clubLine = safeGroupUrl
-          ? `👥 انضم لنادي تاكسيار على تليغرام: ${safeGroupUrl}`
+          ? `👥 انضم لTexiar Club على تليغرام: ${safeGroupUrl}`
           : '';
         let dailyPost = [
           `🚗 تلوج على قطعة غيار لكرهبتك في تونس بلا ما تضيع وقتك؟`,
-          `في منصة قطعة تونس (Qit'a TN) تبعث طلبك مرة وحدة وتوصلك عروض من تجار الفيراي والقطع الموثقين في كل الولايات!`,
+          `في منصة Texiar تبعث طلبك مرة وحدة وتوصلك عروض من تجار الفيراي والقطع الموثقين في كل الولايات!`,
           `✅ مجاني تماماً لأصحاب السيارات، وللتجار والورشات شهرين مجاناً عند التسجيل الآن.`,
           `🔗 سجّل ولا ابعث طلبك من هنا: ${shortLink}`,
           clubLine,
@@ -2596,7 +2707,7 @@ async function startServer() {
           try {
             const interaction = await aiClient.interactions.create({
               model: 'gemini-helium',
-              system_instruction: `Write ONE short, fresh, natural Tunisian Arabic Facebook post inviting car owners, ferraille merchants, and mechanics to register on Qit'a TN (قطعة تونس). Vary the opening hook every time so it avoids spam detection. Keep it under 80 words, no hashtags clutter (max 2), and end with the link: ${shortLink}${safeGroupUrl ? ` and the Telegram club group link: ${safeGroupUrl}` : ''}`,
+              system_instruction: `Write ONE short, fresh, natural Tunisian Arabic Facebook post inviting car owners, ferraille merchants, and mechanics to register on Texiar. Vary the opening hook every time so it avoids spam detection. Keep it under 80 words, no hashtags clutter (max 2), and end with the link: ${shortLink}${safeGroupUrl ? ` and the Telegram club group link: ${safeGroupUrl}` : ''}`,
               input: `Create today's unique Facebook daily post (${new Date().toISOString().slice(0, 10)} #${Math.floor(Math.random() * 900 + 100)}).`,
               store: false,
             });
@@ -2604,7 +2715,7 @@ async function startServer() {
             if (generated) {
               dailyPost = /https?:\/\//i.test(generated) ? generated : `${generated}\n🔗 ${shortLink}`;
               if (safeGroupUrl && !dailyPost.includes(safeGroupUrl)) {
-                dailyPost = `${dailyPost}\n👥 نادي تاكسيار (تليغرام): ${safeGroupUrl}`;
+                dailyPost = `${dailyPost}\n👥 Texiar Club (تليغرام): ${safeGroupUrl}`;
               }
               aiAcquisitionMetrics.aiDraftsGenerated += 1;
             }
@@ -2613,30 +2724,49 @@ async function startServer() {
           }
         }
         await sendTelegramBotMessage(dailyPost, chatIdStr);
-      } else if (lowerCmd === '/help') {
+      } else if (isHelpCmd) {
         await sendTelegramBotMessage(
           isOwner
-            ? `أوامر المالك:\n/daily — منشور فيسبوك يومي جاهز للنسخ\n/report — تقرير الحالة والاقتراحات\n/club — دليل نادي تاكسيار\n/id — عرض رقم المحادثة\n/start — رسالة الترحيب`
-            : `مرحباً بك في قطعة تونس!\nاستعمل المنصة من هنا: ${shortLink}\nأو راسل الإدارة على: @Katounsi`,
+            ? `أوامر المالك (بالعربية أو الإنجليزية):\n• "منشور" أو /daily — منشور فيسبوك يومي جاهز\n• "تقرير" أو /report — تقرير الحالة والاقتراحات\n• "نادي" أو /club — دليل Texiar Club\n• "رقمي" أو /id — عرض رقم المحادثة`
+            : `مرحباً بك في Texiar!\nاستعمل المنصة من هنا: ${shortLink}\nأو راسل الإدارة على: @Katounsi`,
           chatIdStr
         );
-      } else if (!isOwner) {
-        await sendTelegramBotMessage(
-          [
-            `شكراً على رسالتك!`,
-            `لتقديم طلب قطعة غيار أو الاطلاع على عروض التجار مباشرةً:`,
-            `🔗 ${shortLink}`,
-            `وللتواصل المباشر مع فريق الإدارة: @Katounsi`,
-          ].join('\n'),
-          chatIdStr
-        );
-        // Notify owner politely with cooldown so non-owner DMs can't flood alerts
-        void pushUrgentOwnerAlert(
-          `tg-dm-${chatIdStr}`,
-          `📩 رسالة جديدة على بوت تليغرام`,
-          `${senderName ? `${senderName}: ` : ''}${text.slice(0, 220)}`,
-          { priority: 4, tags: ['incoming_envelope', 'car'], cooldownMs: 5 * 60 * 1000 }
-        );
+      } else {
+        // Smart Tunisian Arabic reply in private chat for both owner questions and visitors
+        let dmReply = [
+          `أهلاً ${senderName ? `${senderName} ` : ''}بك في Texiar!`,
+          `لتقديم طلب قطعة غيار أو الاطلاع على عروض التجار مباشرةً:`,
+          `🔗 ${shortLink}`,
+          `وللتواصل المباشر مع فريق الإدارة: @Katounsi`,
+        ].join('\n');
+        if (aiClient) {
+          try {
+            const interaction = await aiClient.interactions.create({
+              model: 'gemini-helium',
+              system_instruction: isOwner
+                ? `You are the executive assistant for the owner of Texiar on Telegram. Reply concisely in friendly Tunisian Arabic (max 4 short lines). Remind him he can type "منشور" for a daily Facebook post or "تقرير" for a live platform report.`
+                : `You are the friendly Tunisian Arabic support assistant for Texiar. Answer concisely (max 4 short lines), guide buyers/merchants/mechanics to register at ${shortLink} (free for buyers, 2 months free for merchants/mechanics), and direct urgent matters to @Katounsi.`,
+              input: text.slice(0, 500),
+              store: false,
+            });
+            const aiText = interaction.output_text?.trim();
+            if (aiText) {
+              dmReply = /https?:\/\//i.test(aiText) || isOwner ? aiText : `${aiText}\n🔗 ${shortLink}`;
+              aiAcquisitionMetrics.aiDraftsGenerated += 1;
+            }
+          } catch {
+            // Keep clean fallback
+          }
+        }
+        await sendTelegramBotMessage(dmReply, chatIdStr);
+        if (!isOwner) {
+          void pushUrgentOwnerAlert(
+            `tg-dm-${chatIdStr}`,
+            `📩 رسالة جديدة على بوت تليغرام`,
+            `${senderName ? `${senderName}: ` : ''}${text.slice(0, 220)}`,
+            { priority: 4, tags: ['incoming_envelope', 'car'], cooldownMs: 5 * 60 * 1000 }
+          );
+        }
       }
     } catch {
       // Acknowledge Telegram cleanly to avoid retry storms
@@ -2712,7 +2842,7 @@ async function startServer() {
               whatsappOptOuts.add(from);
               if (waReady) {
                 try {
-                  const reply = `تم إيقاف الرسائل بنجاح. مرحباً بك في أي وقت على قطعة تونس (Qit'a TN): ${shortLink}`;
+                  const reply = `تم إيقاف الرسائل بنجاح. مرحباً بك في أي وقت على Texiar: ${shortLink}`;
                   await sendMetaWhatsAppMessage({ to: from, messageText: reply });
                   inboxItem.repliedText = reply;
                 } catch {
@@ -2724,7 +2854,7 @@ async function startServer() {
                 const interaction = await aiClient.interactions.create({
                   model: 'gemini-helium',
                   system_instruction:
-                    `You are the official WhatsApp assistant for Qit'a TN (قطعة تونس). Reply concisely (2-3 sentences max) in friendly Tunisian Arabic or French depending on the user's message. IMPORTANT: The platform is 100% free right now during the 2-month launch phase — do NOT mention paid subscriptions, D17 fees, or commissions. Help merchants join for free and buyers post spare-part requests, and ALWAYS include the short platform link ${shortLink} in your greeting/reply.`,
+                    `You are the official WhatsApp assistant for Texiar. Reply concisely (2-3 sentences max) in friendly Tunisian Arabic or French depending on the user's message. IMPORTANT: The platform is 100% free right now during the 2-month launch phase — do NOT mention paid subscriptions, D17 fees, or commissions. Help merchants join for free and buyers post spare-part requests, and ALWAYS include the short platform link ${shortLink} in your greeting/reply.`,
                   input: text,
                   store: false,
                 });
@@ -2898,6 +3028,7 @@ async function startServer() {
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Texiar server listening on http://0.0.0.0:${PORT}`);
+    void autoEnsureTelegramWebhook();
   });
 }
 

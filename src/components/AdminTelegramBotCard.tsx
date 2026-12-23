@@ -317,6 +317,29 @@ export const AdminTelegramBotCard: React.FC<AdminTelegramBotCardProps> = ({
         </div>
       </div>
 
+      {status?.webhookActive && !status.webhookMatches && (
+        <div className="p-3 rounded-xl border border-[#C42B1C]/35 bg-[#C42B1C]/10 text-xs text-[#C42B1C] dark:text-[#FF99A4] space-y-1">
+          <div className="font-bold flex items-center gap-1.5">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>
+              {isAr
+                ? 'تنبيه مهم: البوت مربوط حالياً بخدمة أخرى (مثل Manybot)!'
+                : 'Attention : le bot est actuellement relié à un autre service (ex: Manybot) !'}
+            </span>
+          </div>
+          <div className="text-[11px] leading-relaxed">
+            {isAr
+              ? 'اضغط زر «تفعيل Webhook تليغرام بضغطة واحدة» أسفله لفصله وربطه بمنصتك. وإذا عادت الخدمة الأخرى للرد، اعمل Revoke للتوكين من @BotFather وحدّث TELEGRAM_BOT_TOKEN في Secrets.'
+              : 'Cliquez sur « Activer Webhook Telegram » ci-dessous pour remplacer l’autre service.'}
+          </div>
+          {status.webhookUrl && (
+            <div className="font-mono-tabular text-[10px] opacity-80 truncate" dir="ltr">
+              {status.webhookUrl}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Webhook URL Row */}
       <div className="p-3 rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white/60 dark:bg-white/[0.02] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
         <div className="min-w-0 space-y-0.5">
@@ -374,7 +397,7 @@ export const AdminTelegramBotCard: React.FC<AdminTelegramBotCardProps> = ({
             <span className="font-mono-tabular font-bold" dir="ltr">
               /club
             </span>{' '}
-            — {isAr ? 'يعرض دليل نادي تاكسيار داخل المجموعة (مع ترحيب تلقائي بالجدد).' : 'Guide du club Texiar dans le groupe.'}
+            — {isAr ? 'يعرض دليل Texiar Club داخل المجموعة (مع ترحيب تلقائي بالجدد).' : 'Guide du club Texiar dans le groupe.'}
           </li>
           <li>
             <span className="font-mono-tabular font-bold" dir="ltr">
@@ -439,7 +462,7 @@ export const AdminTelegramBotCard: React.FC<AdminTelegramBotCardProps> = ({
             <ExternalLink className="w-3.5 h-3.5" />
             <span>
               {isAr
-                ? `نادي تاكسيار (${status.clubTitle || 'مربوط'})`
+                ? `Texiar Club (${status.clubTitle || 'مربوط'})`
                 : `Club (${status.clubTitle || 'lié'})`}
             </span>
           </a>

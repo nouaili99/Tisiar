@@ -2,7 +2,7 @@ import { Language } from '../types/marketplace';
 
 export const translations = {
   ar: {
-    brandName: 'تيكسيار (Texiar)',
+    brandName: 'Texiar',
     brandLatin: 'Texiar',
     nav: {
       buyer: 'طلب قطعة',
@@ -344,8 +344,8 @@ export const translations = {
       validationError: 'يرجى إدخال اسم الورشة، رقم هاتف صحيح من 8 أرقام، وخدمة واحدة على الأقل.',
     },
     footer: {
-      tagline: 'تيكسيار (Texiar) — المنصة الذكية لقطع غيار السيارات والورشات في كافة الولايات الـ 24.',
-      copyright: '© 2026 تيكسيار (Texiar). جميع الحقوق محفوظة.',
+      tagline: 'Texiar — المنصة الذكية لقطع غيار السيارات والورشات في كافة الولايات الـ 24.',
+      copyright: '© 2026 Texiar. جميع الحقوق محفوظة.',
     },
     protocol: {
       title: 'بروتوكول التنسيق والوساطة الآمنة بين البائع والشاري',
@@ -360,20 +360,20 @@ export const translations = {
       noDeals: 'لا توجد صفقات معلقة حالياً للتنسيق.',
     },
     rulesModal: {
-      title: 'قوانين وشروط النظام الداخلي لمنصة تيكسيار',
+      title: 'قوانين وشروط النظام الداخلي لمنصة Texiar',
       subtitle: 'يرجى قراءة والموافقة على شروط الاستخدام وقواعد التعامل قبل إرسال الطلب أو التسجيل.',
       terms1: '1. دقة البيانات: يلتزم المستخدم بتقديم معلومات صحيحة ودقيقة عن السيارة ورقم الهيكل (VIN).',
       terms2: '2. التعهد بالجدية: عروض الأسعار مقدمة من تجار موثقين، ويجب الالتزام بالاتفاق عند اعتماد العرض.',
       terms3: '3. الضمان والمعاينة: توفر المنصة وساطة لضمان حقوق الشاري والبائع وفق شروط الضمان المعلنة.',
       terms4: '4. الالتزام بالقوانين التونسية المعمول بها في تجارة وتركيب قطع الغيار والفيراي.',
-      agreeCheckbox: 'أوافق على النظام الداخلي وقوانين منصة تيكسيار وأتعهد بالالتزام بها.',
+      agreeCheckbox: 'أوافق على النظام الداخلي وقوانين منصة Texiar وأتعهد بالالتزام بها.',
       mustAgreeAlert: 'يجب الموافقة على النظام الداخلي للمنصة للمتابعة.',
       aboutBtn: 'تعريف المنصة والقوانين',
     },
   },
   fr: {
-    brandName: 'Texiar (تيكسيار)',
-    brandLatin: 'تيكسيار',
+    brandName: 'Texiar',
+    brandLatin: 'Texiar',
     nav: {
       buyer: 'Demander',
       quotes: 'Devis reçus',
@@ -715,7 +715,7 @@ export const translations = {
     },
     footer: {
       tagline: "Texiar — La place de marché intelligente des pièces auto dans les 24 gouvernorats.",
-      copyright: "© 2026 Texiar (تيكسيار). Tous droits réservés.",
+      copyright: "© 2026 Texiar. Tous droits réservés.",
     },
     protocol: {
       title: 'Protocole de coordination et médiation sécurisée Vendeur-Acheteur',

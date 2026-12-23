@@ -1,5 +1,23 @@
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
 import { getBillingPlanById } from '../config/paymentConfig';
 import { computeEscrowBreakdown } from '../context/SettingsContext';
+import {
+  OperationType,
+  auth,
+  db,
+  handleFirestoreOperationError,
+  isFirebaseConfigured,
+} from '../lib/firebase';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { notifyAdminD17Payment } from './ntfyService';
 
@@ -67,6 +85,9 @@ export interface BillingSnapshot {
 
 const BILLING_STORAGE_KEY = 'qita_tn_billing_d17_v1';
 const BILLING_EVENT = 'qita_tn:billing-updated';
+const PAYMENTS_COLLECTION = 'd17_payments';
+const ESCROW_COLLECTION = 'escrow_orders';
+const SUBS_COLLECTION = 'merchant_subscriptions';
 
 function addDaysIso(baseIso: string | undefined, days: number): string {
   const now = Date.now();
@@ -79,6 +100,170 @@ function makeId(prefix: string): string {
     return `${prefix}-${crypto.randomUUID()}`;
   }
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function sanitizeDocId(raw: string): string {
+  const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 120);
+  return cleaned.length >= 2 ? cleaned : `id-${Date.now()}`;
+}
+
+function safeHttpsReceiptUrl(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (/^https:\/\//i.test(trimmed) && trimmed.length <= 512) {
+    return trimmed;
+  }
+  return undefined;
+}
+
+function canAdminSyncFirestore(): boolean {
+  return Boolean(isFirebaseConfigured && auth.currentUser);
+}
+
+async function syncPaymentCreateToFirestore(payment: D17PaymentRecord): Promise<void> {
+  if (!isFirebaseConfigured) return;
+  const id = sanitizeDocId(payment.id);
+  const merchantId = sanitizeDocId(payment.merchant_id);
+  const receiptUrl = safeHttpsReceiptUrl(payment.receipt_url);
+  const payload: Record<string, unknown> = {
+    id,
+    merchantId,
+    planOrPack: payment.plan_or_pack.slice(0, 64),
+    amountTnd: Math.max(0, Math.min(100000, Number(payment.amount_tnd) || 0)),
+    method: 'd17',
+    referenceNumber: payment.reference_number.trim().slice(0, 80) || 'D17',
+    hasReceipt: Boolean(payment.receipt_url),
+    status: 'pending',
+    createdAtIso: payment.created_at.slice(0, 40),
+    createdAt: serverTimestamp(),
+  };
+  if (payment.merchant_name) payload.merchantName = payment.merchant_name.slice(0, 160);
+  if (receiptUrl) payload.receiptUrl = receiptUrl;
+  try {
+    await setDoc(doc(db, PAYMENTS_COLLECTION, id), payload);
+  } catch (err) {
+    try {
+      handleFirestoreOperationError(err, OperationType.CREATE, `${PAYMENTS_COLLECTION}/${id}`);
+    } catch {
+      // Non-fatal fallback: keep local snapshot intact
+    }
+  }
+}
+
+async function syncPaymentReviewToFirestore(
+  paymentId: string,
+  status: 'approved' | 'rejected',
+  reviewedBy: string,
+  reviewedAtIso: string
+): Promise<void> {
+  if (!canAdminSyncFirestore()) return;
+  const id = sanitizeDocId(paymentId);
+  try {
+    const ref = doc(db, PAYMENTS_COLLECTION, id);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return;
+    await updateDoc(ref, {
+      status,
+      reviewedBy: reviewedBy.slice(0, 160),
+      reviewedAtIso: reviewedAtIso.slice(0, 40),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    try {
+      handleFirestoreOperationError(err, OperationType.UPDATE, `${PAYMENTS_COLLECTION}/${id}`);
+    } catch {
+      // Non-fatal fallback
+    }
+  }
+}
+
+async function syncSubscriptionToFirestore(sub: MerchantSubscriptionRecord): Promise<void> {
+  if (!canAdminSyncFirestore()) return;
+  const merchantId = sanitizeDocId(sub.merchant_id);
+  try {
+    await setDoc(doc(db, SUBS_COLLECTION, merchantId), {
+      merchantId,
+      tier: sub.tier,
+      creditsBalance: Math.max(0, Math.min(100000, Math.floor(sub.credits_balance))),
+      status: sub.status,
+      expiresAtIso: sub.expires_at.slice(0, 40),
+      updatedAtIso: sub.updated_at.slice(0, 40),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    try {
+      handleFirestoreOperationError(err, OperationType.WRITE, `${SUBS_COLLECTION}/${merchantId}`);
+    } catch {
+      // Non-fatal fallback
+    }
+  }
+}
+
+async function syncEscrowCreateToFirestore(order: EscrowOrderRecord): Promise<void> {
+  if (!isFirebaseConfigured) return;
+  const id = sanitizeDocId(order.id);
+  const offerId = sanitizeDocId(order.offer_id);
+  const merchantId = sanitizeDocId(order.merchant_id);
+  const buyerReceiptUrl = safeHttpsReceiptUrl(order.buyer_receipt_url);
+  const partPrice = Math.max(1, Math.min(1000000, Number(order.part_price_tnd) || 1));
+  const platformFee = Math.max(0, Math.min(500000, Number(order.platform_fee_tnd) || 0));
+  const totalPaid = Math.max(partPrice, Math.min(1500000, Number(order.total_paid_tnd) || partPrice));
+  const payload: Record<string, unknown> = {
+    id,
+    offerId,
+    buyerPhone: order.buyer_phone.trim().slice(0, 40) || '00000000',
+    merchantId,
+    partPriceTnd: partPrice,
+    platformFeeTnd: platformFee,
+    totalPaidTnd: totalPaid,
+    hasReceipt: Boolean(order.buyer_receipt_url),
+    status: 'awaiting_payment',
+    createdAtIso: order.created_at.slice(0, 40),
+    updatedAtIso: order.updated_at.slice(0, 40),
+    createdAt: serverTimestamp(),
+  };
+  if (order.request_id) payload.requestId = order.request_id.slice(0, 128);
+  if (order.part_name) payload.partName = order.part_name.slice(0, 200);
+  if (order.reference_code) payload.referenceCode = order.reference_code.slice(0, 64);
+  if (order.buyer_name) payload.buyerName = order.buyer_name.slice(0, 120);
+  if (order.merchant_name) payload.merchantName = order.merchant_name.slice(0, 160);
+  if (order.buyer_d17_ref) payload.buyerD17Ref = order.buyer_d17_ref.slice(0, 80);
+  if (buyerReceiptUrl) payload.buyerReceiptUrl = buyerReceiptUrl;
+
+  try {
+    await setDoc(doc(db, ESCROW_COLLECTION, id), payload);
+  } catch (err) {
+    try {
+      handleFirestoreOperationError(err, OperationType.CREATE, `${ESCROW_COLLECTION}/${id}`);
+    } catch {
+      // Non-fatal fallback
+    }
+  }
+}
+
+async function syncEscrowStatusToFirestore(
+  orderId: string,
+  status: EscrowStatus,
+  updatedAtIso: string
+): Promise<void> {
+  if (!canAdminSyncFirestore()) return;
+  const id = sanitizeDocId(orderId);
+  try {
+    const ref = doc(db, ESCROW_COLLECTION, id);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return;
+    await updateDoc(ref, {
+      status,
+      updatedAtIso: updatedAtIso.slice(0, 40),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    try {
+      handleFirestoreOperationError(err, OperationType.UPDATE, `${ESCROW_COLLECTION}/${id}`);
+    } catch {
+      // Non-fatal fallback
+    }
+  }
 }
 
 function createEmptySnapshot(): BillingSnapshot {
@@ -149,6 +334,117 @@ export function subscribeBilling(listener: (snapshot: BillingSnapshot) => void):
     window.removeEventListener(BILLING_EVENT, handler);
     window.removeEventListener('storage', storageHandler);
   };
+}
+
+export async function loadBillingFromFirestore(): Promise<{
+  ok: boolean;
+  paymentsCount: number;
+  escrowCount: number;
+  subsCount: number;
+}> {
+  if (!canAdminSyncFirestore()) {
+    return { ok: false, paymentsCount: 0, escrowCount: 0, subsCount: 0 };
+  }
+  try {
+    const [paySnap, escrowSnap, subsSnap] = await Promise.all([
+      getDocs(query(collection(db, PAYMENTS_COLLECTION), limit(200))),
+      getDocs(query(collection(db, ESCROW_COLLECTION), limit(200))),
+      getDocs(query(collection(db, SUBS_COLLECTION), limit(300))),
+    ]);
+    const local = readSnapshot();
+
+    const payById = new Map<string, D17PaymentRecord>();
+    for (const p of local.payments) payById.set(p.id, p);
+    paySnap.forEach((docSnap) => {
+      const d = docSnap.data() as Record<string, unknown>;
+      const id = String(d.id || docSnap.id);
+      const localMatch = payById.get(id);
+      payById.set(id, {
+        id,
+        merchant_id: String(d.merchantId || ''),
+        merchant_name: typeof d.merchantName === 'string' ? d.merchantName : localMatch?.merchant_name,
+        plan_or_pack: String(d.planOrPack || 'standard_30d'),
+        amount_tnd: Number(d.amountTnd ?? 0),
+        method: 'd17',
+        reference_number: String(d.referenceNumber || ''),
+        receipt_url: typeof d.receiptUrl === 'string' ? d.receiptUrl : localMatch?.receipt_url,
+        status: (d.status as PaymentStatus) || 'pending',
+        reviewed_by: typeof d.reviewedBy === 'string' ? d.reviewedBy : undefined,
+        reviewed_at: typeof d.reviewedAtIso === 'string' ? d.reviewedAtIso : undefined,
+        created_at: typeof d.createdAtIso === 'string' ? d.createdAtIso : new Date().toISOString(),
+      });
+    });
+
+    const escrowById = new Map<string, EscrowOrderRecord>();
+    for (const o of local.escrowOrders) escrowById.set(o.id, o);
+    escrowSnap.forEach((docSnap) => {
+      const d = docSnap.data() as Record<string, unknown>;
+      const id = String(d.id || docSnap.id);
+      const localMatch = escrowById.get(id);
+      escrowById.set(id, {
+        id,
+        offer_id: String(d.offerId || ''),
+        request_id: typeof d.requestId === 'string' ? d.requestId : undefined,
+        part_name: typeof d.partName === 'string' ? d.partName : undefined,
+        reference_code: typeof d.referenceCode === 'string' ? d.referenceCode : undefined,
+        buyer_phone: String(d.buyerPhone || ''),
+        buyer_name: typeof d.buyerName === 'string' ? d.buyerName : undefined,
+        merchant_id: String(d.merchantId || ''),
+        merchant_name: typeof d.merchantName === 'string' ? d.merchantName : undefined,
+        part_price_tnd: Number(d.partPriceTnd ?? 0),
+        platform_fee_tnd: Number(d.platformFeeTnd ?? 0),
+        total_paid_tnd: Number(d.totalPaidTnd ?? 0),
+        buyer_d17_ref: typeof d.buyerD17Ref === 'string' ? d.buyerD17Ref : undefined,
+        buyer_receipt_url:
+          typeof d.buyerReceiptUrl === 'string' ? d.buyerReceiptUrl : localMatch?.buyer_receipt_url,
+        status: (d.status as EscrowStatus) || 'awaiting_payment',
+        created_at: typeof d.createdAtIso === 'string' ? d.createdAtIso : new Date().toISOString(),
+        updated_at: typeof d.updatedAtIso === 'string' ? d.updatedAtIso : new Date().toISOString(),
+      });
+    });
+
+    const nextSubs: Record<string, MerchantSubscriptionRecord> = { ...local.subscriptions };
+    subsSnap.forEach((docSnap) => {
+      const d = docSnap.data() as Record<string, unknown>;
+      const mId = String(d.merchantId || docSnap.id);
+      nextSubs[mId] = {
+        merchant_id: mId,
+        tier: (d.tier as SubscriptionTier) || 'trial',
+        credits_balance: Math.max(0, Math.floor(Number(d.creditsBalance ?? 0))),
+        status: (d.status as SubscriptionStatus) || 'active',
+        expires_at: typeof d.expiresAtIso === 'string' ? d.expiresAtIso : new Date().toISOString(),
+        updated_at: typeof d.updatedAtIso === 'string' ? d.updatedAtIso : new Date().toISOString(),
+      };
+    });
+
+    const nextPayments = Array.from(payById.values()).sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+    const nextEscrow = Array.from(escrowById.values()).sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+
+    writeSnapshot({
+      ...local,
+      payments: nextPayments,
+      escrowOrders: nextEscrow,
+      subscriptions: nextSubs,
+    });
+
+    return {
+      ok: true,
+      paymentsCount: paySnap.size,
+      escrowCount: escrowSnap.size,
+      subsCount: subsSnap.size,
+    };
+  } catch (err) {
+    try {
+      handleFirestoreOperationError(err, OperationType.LIST, PAYMENTS_COLLECTION);
+    } catch {
+      // Non-fatal fallback
+    }
+    return { ok: false, paymentsCount: 0, escrowCount: 0, subsCount: 0 };
+  }
 }
 
 export function getMerchantSubscription(merchantId: string): MerchantSubscriptionRecord {
@@ -256,6 +552,8 @@ export async function submitD17Payment(input: SubmitD17PaymentInput): Promise<{
     }
   }
 
+  void syncPaymentCreateToFirestore(payment);
+
   const snap = readSnapshot();
   writeSnapshot({
     ...snap,
@@ -325,6 +623,9 @@ export async function approveD17Payment(
     };
   }
 
+  void syncSubscriptionToFirestore(nextSub);
+  void syncPaymentReviewToFirestore(paymentId, 'approved', adminId, nowIso);
+
   writeSnapshot({
     ...snap,
     subscriptions: {
@@ -347,6 +648,7 @@ export function rejectD17Payment(
 ): { ok: boolean } {
   const snap = readSnapshot();
   const nowIso = new Date().toISOString();
+  void syncPaymentReviewToFirestore(paymentId, 'rejected', adminId, nowIso);
   writeSnapshot({
     ...snap,
     payments: snap.payments.map((p) =>
@@ -396,6 +698,8 @@ export function adminUpdateSubscription(
       updated_at: updated.updated_at,
     });
   }
+
+  void syncSubscriptionToFirestore(updated);
 
   writeSnapshot({
     ...snap,
@@ -467,6 +771,8 @@ export async function createEscrowOrder(input: CreateEscrowOrderInput): Promise<
     }
   }
 
+  void syncEscrowCreateToFirestore(order);
+
   const snap = readSnapshot();
   writeSnapshot({
     ...snap,
@@ -503,6 +809,10 @@ export function updateEscrowStatus(
       .from('escrow_orders')
       .update({ status, updated_at: nowIso })
       .eq('id', orderId);
+  }
+
+  if (updatedOrder) {
+    void syncEscrowStatusToFirestore(orderId, status, nowIso);
   }
 
   writeSnapshot({

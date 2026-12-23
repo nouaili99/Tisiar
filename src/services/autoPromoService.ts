@@ -1,3 +1,15 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
 import { CAR_BRANDS, TUNISIA_GOVERNORATES, getBrandById, getGovernorateLabel } from '../data/tunisiaCatalog';
 import { ASSET_IMAGES } from '../data/seedData';
 import {
@@ -6,6 +18,13 @@ import {
   getTelegramUrl,
   getWhatsAppUrl,
 } from '../context/SettingsContext';
+import {
+  OperationType,
+  auth,
+  db,
+  handleFirestoreOperationError,
+  isFirebaseConfigured,
+} from '../lib/firebase';
 import {
   AdCampaign,
   AdPlacement,
@@ -149,6 +168,215 @@ export function subscribeAutoPromo(listener: (snap: AutoPromoSnapshot) => void):
   return () => window.removeEventListener(AUTO_PROMO_EVENT, handler);
 }
 
+const PROMO_QUEUE_COLLECTION = 'auto_promo_queue';
+
+function canAdminSyncFirestore(): boolean {
+  return Boolean(isFirebaseConfigured && auth.currentUser);
+}
+
+function sanitizeDraftId(raw: string): string {
+  const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
+  return cleaned.length >= 2 ? cleaned : `promo_${Date.now()}`;
+}
+
+function buildDraftFirestorePayload(draft: PromoDraftRecord): Record<string, unknown> {
+  return {
+    id: sanitizeDraftId(draft.id),
+    segment: String(draft.segment).slice(0, 64),
+    goal: String(draft.goal).slice(0, 64),
+    governorateId: String(draft.governorateId).slice(0, 40),
+    brandId: String(draft.brandId).slice(0, 40),
+    titleAr: draft.titleAr.slice(0, 240),
+    titleFr: draft.titleFr.slice(0, 240),
+    subtitleAr: draft.subtitleAr.slice(0, 320),
+    subtitleFr: draft.subtitleFr.slice(0, 320),
+    facebookTextAr: draft.facebookTextAr.slice(0, 3000),
+    facebookTextFr: draft.facebookTextFr.slice(0, 3000),
+    whatsappTextAr: draft.whatsappTextAr.slice(0, 2000),
+    whatsappTextFr: draft.whatsappTextFr.slice(0, 2000),
+    telegramTextAr: draft.telegramTextAr.slice(0, 3000),
+    utmCampaign: draft.utmCampaign.slice(0, 120),
+    targetUrl: draft.targetUrl.slice(0, 512),
+    imageUrl: draft.imageUrl.slice(0, 512),
+    suggestedPlacement: draft.suggestedPlacement === 'quotes_banner' ? 'quotes_banner' : 'buyer_banner',
+    targetCount: Math.max(0, Math.min(1000000, Math.floor(Number(draft.targetCount) || 0))),
+    reasonAr: draft.reasonAr.slice(0, 400),
+    reasonFr: draft.reasonFr.slice(0, 400),
+    source: draft.source,
+    status: draft.status,
+    createdAtIso: draft.createdAt.slice(0, 40),
+  };
+}
+
+async function syncAutoPromoRulesToFirestore(
+  rules: AutoPilotRules,
+  lastAutoRunAt: string | null
+): Promise<void> {
+  if (!canAdminSyncFirestore()) return;
+  try {
+    const payload: Record<string, unknown> = {
+      enabled: Boolean(rules.enabled),
+      autoDraftUnansweredRequests: Boolean(rules.autoDraftUnansweredRequests),
+      autoFlagExpiringSubs: Boolean(rules.autoFlagExpiringSubs),
+      autoPrepareDailyPack: Boolean(rules.autoPrepareDailyPack),
+      autoIncludeUtm: Boolean(rules.autoIncludeUtm),
+      defaultPlacement: rules.defaultPlacement === 'quotes_banner' ? 'quotes_banner' : 'buyer_banner',
+      expiryWarningDays: Math.max(1, Math.min(90, Math.floor(Number(rules.expiryWarningDays) || 7))),
+      updatedAt: serverTimestamp(),
+    };
+    if (lastAutoRunAt) payload.lastAutoRunAt = lastAutoRunAt.slice(0, 40);
+    await setDoc(doc(db, 'platform_settings', 'auto_promo'), payload);
+  } catch (err) {
+    try {
+      handleFirestoreOperationError(err, OperationType.WRITE, 'platform_settings/auto_promo');
+    } catch {
+      // Non-fatal fallback
+    }
+  }
+}
+
+async function syncDraftToFirestore(draft: PromoDraftRecord): Promise<void> {
+  if (!canAdminSyncFirestore()) return;
+  const id = sanitizeDraftId(draft.id);
+  const payload = buildDraftFirestorePayload(draft);
+  const ref = doc(db, PROMO_QUEUE_COLLECTION, id);
+  try {
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, {
+        ...payload,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ...payload,
+        createdAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    try {
+      handleFirestoreOperationError(err, OperationType.WRITE, `${PROMO_QUEUE_COLLECTION}/${id}`);
+    } catch {
+      // Non-fatal fallback
+    }
+  }
+}
+
+async function deleteDraftFromFirestore(draftId: string): Promise<void> {
+  if (!canAdminSyncFirestore()) return;
+  const id = sanitizeDraftId(draftId);
+  try {
+    await deleteDoc(doc(db, PROMO_QUEUE_COLLECTION, id));
+  } catch (err) {
+    try {
+      handleFirestoreOperationError(err, OperationType.DELETE, `${PROMO_QUEUE_COLLECTION}/${id}`);
+    } catch {
+      // Non-fatal fallback
+    }
+  }
+}
+
+export async function loadAutoPromoFromFirestore(): Promise<{
+  ok: boolean;
+  queueCount: number;
+}> {
+  if (!canAdminSyncFirestore()) return { ok: false, queueCount: 0 };
+  try {
+    const [settingsSnap, queueSnap] = await Promise.all([
+      getDoc(doc(db, 'platform_settings', 'auto_promo')),
+      getDocs(query(collection(db, PROMO_QUEUE_COLLECTION), limit(60))),
+    ]);
+    const local = getAutoPromoSnapshot();
+    let nextRules = local.rules;
+    let nextLastRun = local.lastAutoRunAt;
+
+    if (settingsSnap.exists()) {
+      const sd = settingsSnap.data() as Record<string, unknown>;
+      nextRules = {
+        enabled: typeof sd.enabled === 'boolean' ? sd.enabled : local.rules.enabled,
+        autoDraftUnansweredRequests:
+          typeof sd.autoDraftUnansweredRequests === 'boolean'
+            ? sd.autoDraftUnansweredRequests
+            : local.rules.autoDraftUnansweredRequests,
+        autoFlagExpiringSubs:
+          typeof sd.autoFlagExpiringSubs === 'boolean'
+            ? sd.autoFlagExpiringSubs
+            : local.rules.autoFlagExpiringSubs,
+        autoPrepareDailyPack:
+          typeof sd.autoPrepareDailyPack === 'boolean'
+            ? sd.autoPrepareDailyPack
+            : local.rules.autoPrepareDailyPack,
+        autoIncludeUtm:
+          typeof sd.autoIncludeUtm === 'boolean'
+            ? sd.autoIncludeUtm
+            : local.rules.autoIncludeUtm,
+        defaultPlacement:
+          sd.defaultPlacement === 'quotes_banner' ? 'quotes_banner' : 'buyer_banner',
+        expiryWarningDays:
+          typeof sd.expiryWarningDays === 'number'
+            ? sd.expiryWarningDays
+            : local.rules.expiryWarningDays,
+      };
+      if (typeof sd.lastAutoRunAt === 'string') {
+        nextLastRun = sd.lastAutoRunAt;
+      }
+    }
+
+    const byId = new Map<string, PromoDraftRecord>();
+    for (const q of local.queue) byId.set(q.id, q);
+    queueSnap.forEach((docSnap) => {
+      const d = docSnap.data() as Record<string, unknown>;
+      const id = String(d.id || docSnap.id);
+      byId.set(id, {
+        id,
+        segment: (d.segment as AudienceSegmentId) || 'ferraille_merchants',
+        goal: (d.goal as PromoGoalId) || 'merchant_trial_60d',
+        governorateId: String(d.governorateId || 'all'),
+        brandId: String(d.brandId || 'all'),
+        titleAr: String(d.titleAr || ''),
+        titleFr: String(d.titleFr || ''),
+        subtitleAr: String(d.subtitleAr || ''),
+        subtitleFr: String(d.subtitleFr || ''),
+        facebookTextAr: String(d.facebookTextAr || ''),
+        facebookTextFr: String(d.facebookTextFr || ''),
+        whatsappTextAr: String(d.whatsappTextAr || ''),
+        whatsappTextFr: String(d.whatsappTextFr || ''),
+        telegramTextAr: String(d.telegramTextAr || ''),
+        utmCampaign: String(d.utmCampaign || 'auto_promo'),
+        targetUrl: String(d.targetUrl || ''),
+        imageUrl: String(d.imageUrl || ''),
+        suggestedPlacement:
+          d.suggestedPlacement === 'quotes_banner' ? 'quotes_banner' : 'buyer_banner',
+        targetCount: Math.max(0, Math.floor(Number(d.targetCount ?? 0))),
+        reasonAr: String(d.reasonAr || ''),
+        reasonFr: String(d.reasonFr || ''),
+        source: (d.source as PromoDraftRecord['source']) || 'auto',
+        status: (d.status as PromoDraftRecord['status']) || 'queued',
+        createdAt:
+          typeof d.createdAtIso === 'string' ? d.createdAtIso : new Date().toISOString(),
+      });
+    });
+
+    const mergedQueue = Array.from(byId.values())
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 30);
+
+    saveAutoPromoSnapshot({
+      rules: nextRules,
+      queue: mergedQueue,
+      lastAutoRunAt: nextLastRun,
+    });
+    return { ok: true, queueCount: queueSnap.size };
+  } catch (err) {
+    try {
+      handleFirestoreOperationError(err, OperationType.LIST, PROMO_QUEUE_COLLECTION);
+    } catch {
+      // Non-fatal fallback
+    }
+    return { ok: false, queueCount: 0 };
+  }
+}
+
 export function updateAutoPilotRules(patch: Partial<AutoPilotRules>): AutoPromoSnapshot {
   const current = getAutoPromoSnapshot();
   const next: AutoPromoSnapshot = {
@@ -156,6 +384,7 @@ export function updateAutoPilotRules(patch: Partial<AutoPilotRules>): AutoPromoS
     rules: { ...current.rules, ...patch },
   };
   saveAutoPromoSnapshot(next);
+  void syncAutoPromoRulesToFirestore(next.rules, next.lastAutoRunAt);
   return next;
 }
 
@@ -164,11 +393,17 @@ export function updatePromoDraftStatus(
   status: PromoDraftRecord['status']
 ): AutoPromoSnapshot {
   const current = getAutoPromoSnapshot();
+  let updatedItem: PromoDraftRecord | null = null;
   const next: AutoPromoSnapshot = {
     ...current,
-    queue: current.queue.map((item) => (item.id === draftId ? { ...item, status } : item)),
+    queue: current.queue.map((item) => {
+      if (item.id !== draftId) return item;
+      updatedItem = { ...item, status };
+      return updatedItem;
+    }),
   };
   saveAutoPromoSnapshot(next);
+  if (updatedItem) void syncDraftToFirestore(updatedItem);
   return next;
 }
 
@@ -179,6 +414,7 @@ export function deletePromoDraft(draftId: string): AutoPromoSnapshot {
     queue: current.queue.filter((item) => item.id !== draftId),
   };
   saveAutoPromoSnapshot(next);
+  void deleteDraftFromFirestore(draftId);
   return next;
 }
 
@@ -189,6 +425,7 @@ export function prependPromoDraft(draft: PromoDraftRecord): AutoPromoSnapshot {
     queue: [draft, ...current.queue].slice(0, 30),
   };
   saveAutoPromoSnapshot(next);
+  void syncDraftToFirestore(draft);
   return next;
 }
 
@@ -346,8 +583,8 @@ export function generateTargetedPromoDraft(params: {
         : `Demandes réelles pour ${brandLabelFr}`;
       titleAr = `🚨 مطلوب قطع غيار الآن في ${govLabelAr}`;
       titleFr = `🚨 Demandes de pièces actives — ${govLabelFr}`;
-      subtitleAr = `أرسل سعرك مباشرة للمشتري عبر قطعة تونس (${brandLabelAr})`;
-      subtitleFr = `Envoyez votre devis direct aux acheteurs sur Qit'a TN`;
+      subtitleAr = `أرسل سعرك مباشرة للمشتري عبر Texiar (${brandLabelAr})`;
+      subtitleFr = `Envoyez votre devis direct aux acheteurs sur Texiar`;
       facebookTextAr = `🚨 أصحاب محلات الفيراي وقطع الغيار في ${govLabelAr}!\nيوجد حالياً طلبات حقيقية تبحث عن قطع ${brandLabelAr}.\n${partLineAr}\n\n✅ التسجيل مجاني لمدة شهرين\n✅ التواصل مباشرة مع المشتري بدون وسطاء\n📲 ادخل قدّم سعرك الآن:\n${fbLink}\nأو تواصل معنا على تليغرام: ${tgHandle}`;
       facebookTextFr = `🚨 Vendeurs & ferrailles à ${govLabelFr} !\nDes acheteurs recherchent actuellement des pièces (${brandLabelFr}).\n${partLineFr}\n\n✅ 2 mois gratuits\n✅ Devis direct sans intermédiaire\n📲 Répondez ici : ${fbLink}\nSupport : ${tgHandle}`;
       whatsappTextAr = `عسلامة خويا 👋 فما طلبات قطع غيار جديدة في ${govLabelAr} (${brandLabelAr}).\n${partLineAr}\nادخل ابعث سعرك للمشتري مباشرة:\n${waLink}`;
@@ -361,10 +598,10 @@ export function generateTargetedPromoDraft(params: {
       titleFr = `⭐ Badge « Vérifié Pro » — ${govLabelFr}`;
       subtitleAr = `أولوية الطلبات العاجلة بـ 90 د.ت/شهر عبر D17 فقط`;
       subtitleFr = `Priorité sur les demandes urgentes — 90 TND/mois via D17`;
-      facebookTextAr = `🚀 ضاعف مبيعات محلك في ${govLabelAr} مع باقة «موثّق Pro» على قطعة تونس!\n\n✨ شارة ذهبية ترفع ثقة الحرفاء\n⚡ أولوية استقبال طلبات ${brandLabelAr}\n💳 الدفع سهل وحصري عبر D17 أو بطاقة e-Dinar\n📲 فعّل حسابك الآن:\n${fbLink}`;
-      facebookTextFr = `🚀 Boostez vos ventes à ${govLabelFr} avec le badge « Vérifié Pro » Qit'a TN !\n\n✨ Badge Or de confiance\n⚡ Priorité sur les demandes ${brandLabelFr}\n💳 Paiement simple via D17 / e-Dinar (90 TND/mois)\n📲 Activer ici : ${fbLink}`;
-      whatsappTextAr = `مرحبا 👋 حبّينا نقترح عليك ترقية حسابك في قطعة تونس لباقة «موثّق Pro» (90 د.ت/شهر عبر D17) باش توصلك طلبات ${brandLabelAr} في ${govLabelAr} قبل غيرك وتطلع الأول في مقارنة الأسعار!\n${waLink}`;
-      whatsappTextFr = `Bonjour ! Passez au badge Vérifié Pro sur Qit'a TN (90 TND/mois via D17) pour recevoir en priorité les demandes ${brandLabelFr} à ${govLabelFr}. ${waLink}`;
+      facebookTextAr = `🚀 ضاعف مبيعات محلك في ${govLabelAr} مع باقة «موثّق Pro» على Texiar!\n\n✨ شارة ذهبية ترفع ثقة الحرفاء\n⚡ أولوية استقبال طلبات ${brandLabelAr}\n💳 الدفع سهل وحصري عبر D17 أو بطاقة e-Dinar\n📲 فعّل حسابك الآن:\n${fbLink}`;
+      facebookTextFr = `🚀 Boostez vos ventes à ${govLabelFr} avec le badge « Vérifié Pro » Texiar !\n\n✨ Badge Or de confiance\n⚡ Priorité sur les demandes ${brandLabelFr}\n💳 Paiement simple via D17 / e-Dinar (90 TND/mois)\n📲 Activer ici : ${fbLink}`;
+      whatsappTextAr = `مرحبا 👋 حبّينا نقترح عليك ترقية حسابك في Texiar لباقة «موثّق Pro» (90 د.ت/شهر عبر D17) باش توصلك طلبات ${brandLabelAr} في ${govLabelAr} قبل غيرك وتطلع الأول في مقارنة الأسعار!\n${waLink}`;
+      whatsappTextFr = `Bonjour ! Passez au badge Vérifié Pro sur Texiar (90 TND/mois via D17) pour recevoir en priorité les demandes ${brandLabelFr} à ${govLabelFr}. ${waLink}`;
       imageUrl = ASSET_IMAGES.hero;
       suggestedPlacement = 'quotes_banner';
       break;
@@ -374,10 +611,10 @@ export function generateTargetedPromoDraft(params: {
       titleFr = `🔧 Invitation garages partenaires — ${govLabelFr}`;
       subtitleAr = `انضم لدليل الميكانيكيين المعتمدين واستقبل عملاء جدد`;
       subtitleFr = `Rejoignez l'annuaire vérifié et recevez plus de clients`;
-      facebookTextAr = `🔧 عندك ورشة ميكانيك أو سكانير في ${govLabelAr}؟\nانضم الآن مجاناً إلى دليل ورشات قطعة تونس (Qit'a TN)!\n\n✅ ظهور بارز لأصحاب السيارات في منطقتك\n✅ مقارنة أسعار القطع لحرفائك في دقائق\n✅ شارة ورشة موثّقة\n📲 سجّل ورشتك الآن:\n${fbLink}`;
-      facebookTextFr = `🔧 Vous gérez un garage ou diagnostic à ${govLabelFr} ?\nRejoignez gratuitement l'annuaire Qit'a TN !\n\n✅ Visibilité locale auprès des conducteurs\n✅ Devis rapides pour vos pièces (${brandLabelFr})\n📲 Inscrivez votre atelier : ${fbLink}`;
-      whatsappTextAr = `عسلامة معلم 👋 عندك ورشة في ${govLabelAr}؟ تقدر تسجّل ورشتك مجاناً في دليل قطعة تونس باش يجوك حرفاء من ولايتك وتلقى قطع الغيار بأحسن سوم:\n${waLink}`;
-      whatsappTextFr = `Bonjour ! Inscrivez gratuitement votre garage à ${govLabelFr} sur Qit'a TN pour gagner en visibilité et comparer les pièces. ${waLink}`;
+      facebookTextAr = `🔧 عندك ورشة ميكانيك أو سكانير في ${govLabelAr}؟\nانضم الآن مجاناً إلى دليل ورشات Texiar!\n\n✅ ظهور بارز لأصحاب السيارات في منطقتك\n✅ مقارنة أسعار القطع لحرفائك في دقائق\n✅ شارة ورشة موثّقة\n📲 سجّل ورشتك الآن:\n${fbLink}`;
+      facebookTextFr = `🔧 Vous gérez un garage ou diagnostic à ${govLabelFr} ?\nRejoignez gratuitement l'annuaire Texiar !\n\n✅ Visibilité locale auprès des conducteurs\n✅ Devis rapides pour vos pièces (${brandLabelFr})\n📲 Inscrivez votre atelier : ${fbLink}`;
+      whatsappTextAr = `عسلامة معلم 👋 عندك ورشة في ${govLabelAr}؟ تقدر تسجّل ورشتك مجاناً في دليل Texiar باش يجوك حرفاء من ولايتك وتلقى قطع الغيار بأحسن سوم:\n${waLink}`;
+      whatsappTextFr = `Bonjour ! Inscrivez gratuitement votre garage à ${govLabelFr} sur Texiar pour gagner en visibilité et comparer les pièces. ${waLink}`;
       imageUrl = ASSET_IMAGES.adMerchantNetwork;
       suggestedPlacement = 'buyer_banner';
       break;
@@ -387,10 +624,10 @@ export function generateTargetedPromoDraft(params: {
       titleFr = `🛡️ Achetez vos pièces en toute sécurité (${govLabelFr})`;
       subtitleAr = `فلوسك محمية لدى المنصة حتى تستلم القطعة وتثبت منها`;
       subtitleFr = `Fonds protégés via Escrow D17 jusqu'à réception validée`;
-      facebookTextAr = `🚗 تلوج على قطعة غيار ${brandLabelAr} في ${govLabelAr} وخايف من النصب أو الغلط؟\nمع قطعة تونس (Qit'a TN):\n\n🔎 ابعث رقم الشاسيه (VIN) واحصل على عدة أسعار من تجار موثقين\n🛡️ خدمة الشراء المضمون (Escrow D17) بعمولة أمان ${feePct}% فقط — فلوسك ما تخرج للتاجر إلا بعد ما تستلم!\n📲 اطلب قطعتك الآن:\n${fbLink}`;
-      facebookTextFr = `🚗 Vous cherchez une pièce ${brandLabelFr} à ${govLabelFr} ?\nSur Qit'a TN :\n\n🔎 Comparez plusieurs devis grâce au numéro de châssis (VIN)\n🛡️ Paiement Escrow D17 sécurisé (frais ${feePct}%) : le vendeur est payé après réception !\n📲 Publiez votre demande : ${fbLink}`;
-      whatsappTextAr = `السلام عليكم 🚗 لو تلوج على قطعة ${brandLabelAr} في ${govLabelAr}، ابعث طلبك على قطعة تونس وقارن الأسعار مع حماية الشراء المضمون (Escrow D17):\n${waLink}`;
-      whatsappTextFr = `Bonjour ! Comparez les devis pour ${brandLabelFr} à ${govLabelFr} avec paiement sécurisé Escrow D17 sur Qit'a TN : ${waLink}`;
+      facebookTextAr = `🚗 تلوج على قطعة غيار ${brandLabelAr} في ${govLabelAr} وخايف من النصب أو الغلط؟\nمع Texiar:\n\n🔎 ابعث رقم الشاسيه (VIN) واحصل على عدة أسعار من تجار موثقين\n🛡️ خدمة الشراء المضمون (Escrow D17) بعمولة أمان ${feePct}% فقط — فلوسك ما تخرج للتاجر إلا بعد ما تستلم!\n📲 اطلب قطعتك الآن:\n${fbLink}`;
+      facebookTextFr = `🚗 Vous cherchez une pièce ${brandLabelFr} à ${govLabelFr} ?\nSur Texiar :\n\n🔎 Comparez plusieurs devis grâce au numéro de châssis (VIN)\n🛡️ Paiement Escrow D17 sécurisé (frais ${feePct}%) : le vendeur est payé après réception !\n📲 Publiez votre demande : ${fbLink}`;
+      whatsappTextAr = `السلام عليكم 🚗 لو تلوج على قطعة ${brandLabelAr} في ${govLabelAr}، ابعث طلبك على Texiar وقارن الأسعار مع حماية الشراء المضمون (Escrow D17):\n${waLink}`;
+      whatsappTextFr = `Bonjour ! Comparez les devis pour ${brandLabelFr} à ${govLabelFr} avec paiement sécurisé Escrow D17 sur Texiar : ${waLink}`;
       imageUrl = ASSET_IMAGES.adVinPrecision;
       suggestedPlacement = 'buyer_banner';
       break;
@@ -402,13 +639,13 @@ export function generateTargetedPromoDraft(params: {
       subtitleAr = `استقبل طلبات ${brandLabelAr} مباشرة من 24 ولاية`;
       subtitleFr = `Recevez des demandes ${brandLabelFr} sur les 24 gouvernorats`;
       facebookTextAr = isFreeLaunch
-        ? `📢 إعلان خاص بأصحاب محلات الفيراي وقطع الغيار في ${govLabelAr}!\n\nمنصة قطعة تونس (Qit'a TN) مفتوحة الآن **مجاناً 100% دون أي معاليم** لاستقبال طلبات حقيقية لقطع ${brandLabelAr} من كل ولايات تونس.\n\n✅ لا معاليم خدمة ولا عمولات\n✅ تواصل مباشر مع الحريف عبر واتساب أو الهاتف\n\n📲 سجّل محلك الآن:\n${fbLink}\n📞 تواصل مباشر: ${tgHandle}`
-        : `📢 إعلان خاص بأصحاب محلات الفيراي وقطع الغيار في ${govLabelAr}!\n\nمنصة قطعة تونس (Qit'a TN) تمنحكم **شهرين كاملين مجاناً (60 يوم)** لاستقبال طلبات حقيقية لقطع ${brandLabelAr} من كل ولايات تونس.\n\n✅ لا عمولة خلال التجربة\n✅ تواصُل مباشر مع الحريف\n✅ دعم بيع مضمون بين الولايات عبر D17\n\n📲 سجّل محلك الآن:\n${fbLink}\n📞 تواصل مباشر: ${tgHandle}`;
+        ? `📢 إعلان خاص بأصحاب محلات الفيراي وقطع الغيار في ${govLabelAr}!\n\nمنصة Texiar مفتوحة الآن **مجاناً 100% دون أي معاليم** لاستقبال طلبات حقيقية لقطع ${brandLabelAr} من كل ولايات تونس.\n\n✅ لا معاليم خدمة ولا عمولات\n✅ تواصل مباشر مع الحريف عبر واتساب أو الهاتف\n\n📲 سجّل محلك الآن:\n${fbLink}\n📞 تواصل مباشر: ${tgHandle}`
+        : `📢 إعلان خاص بأصحاب محلات الفيراي وقطع الغيار في ${govLabelAr}!\n\nمنصة Texiar تمنحكم **شهرين كاملين مجاناً (60 يوم)** لاستقبال طلبات حقيقية لقطع ${brandLabelAr} من كل ولايات تونس.\n\n✅ لا عمولة خلال التجربة\n✅ تواصُل مباشر مع الحريف\n✅ دعم بيع مضمون بين الولايات عبر D17\n\n📲 سجّل محلك الآن:\n${fbLink}\n📞 تواصل مباشر: ${tgHandle}`;
       facebookTextFr = isFreeLaunch
-        ? `📢 Offre lancement vendeurs & ferrailles à ${govLabelFr} !\n\nQit'a TN est **100% gratuit sans aucuns frais de service** pendant la phase de lancement pour recevoir des demandes réelles (${brandLabelFr}).\n\n✅ Aucune commission\n✅ Contact direct acheteur via WhatsApp / Téléphone\n\n📲 Inscription : ${fbLink} | Support : ${tgHandle}`
-        : `📢 Offre spéciale vendeurs & ferrailles à ${govLabelFr} !\n\nRejoignez Qit'a TN et profitez de **2 mois gratuits (60 jours)** pour recevoir des demandes réelles (${brandLabelFr}).\n\n✅ Sans frais durant l'essai\n✅ Contact direct acheteur\n✅ Escrow D17 sécurisé\n\n📲 Inscription : ${fbLink} | Support : ${tgHandle}`;
-      whatsappTextAr = `عسلامة خويا 👋 معاك فريق قطعة تونس (Qit'a TN).\nنحبّوا ندعيوك تسجّل محلك في ${govLabelAr} (مختص في ${brandLabelAr}) مجاناً 100% بدون أي معاليم بش توصلك طلبات حقيقية مباشرة على تليفونك!\nسجّل الآن من هنا:\n${waLink}\nأو راسلنا: ${tgHandle}`;
-      whatsappTextFr = `Bonjour ! Rejoignez Qit'a TN gratuitement (sans frais de service) à ${govLabelFr} pour recevoir des demandes réelles (${brandLabelFr}). Inscription : ${waLink}`;
+        ? `📢 Offre lancement vendeurs & ferrailles à ${govLabelFr} !\n\nTexiar est **100% gratuit sans aucuns frais de service** pendant la phase de lancement pour recevoir des demandes réelles (${brandLabelFr}).\n\n✅ Aucune commission\n✅ Contact direct acheteur via WhatsApp / Téléphone\n\n📲 Inscription : ${fbLink} | Support : ${tgHandle}`
+        : `📢 Offre spéciale vendeurs & ferrailles à ${govLabelFr} !\n\nRejoignez Texiar et profitez de **2 mois gratuits (60 jours)** pour recevoir des demandes réelles (${brandLabelFr}).\n\n✅ Sans frais durant l'essai\n✅ Contact direct acheteur\n✅ Escrow D17 sécurisé\n\n📲 Inscription : ${fbLink} | Support : ${tgHandle}`;
+      whatsappTextAr = `عسلامة خويا 👋 معاك فريق Texiar.\nنحبّوا ندعيوك تسجّل محلك في ${govLabelAr} (مختص في ${brandLabelAr}) مجاناً 100% بدون أي معاليم بش توصلك طلبات حقيقية مباشرة على تليفونك!\nسجّل الآن من هنا:\n${waLink}\nأو راسلنا: ${tgHandle}`;
+      whatsappTextFr = `Bonjour ! Rejoignez Texiar gratuitement (sans frais de service) à ${govLabelFr} pour recevoir des demandes réelles (${brandLabelFr}). Inscription : ${waLink}`;
       imageUrl = ASSET_IMAGES.adMerchantNetwork;
       suggestedPlacement = 'buyer_banner';
       break;
@@ -579,6 +816,10 @@ export function runAutonomousPromoScan(params: {
     lastAutoRunAt: new Date().toISOString(),
   };
   saveAutoPromoSnapshot(next);
+  if (newDrafts.length > 0) {
+    for (const d of newDrafts) void syncDraftToFirestore(d);
+    void syncAutoPromoRulesToFirestore(next.rules, next.lastAutoRunAt);
+  }
   return next;
 }
 
@@ -590,8 +831,8 @@ export async function enhancePromoDraftWithAi(
   const tgHandle = settings.telegram_handle || '@Katounsi';
   const promptText =
     lang === 'ar'
-      ? `اكتب إعلاناً قصيراً ومقنعاً بالدارجة التونسية النظيفة لمنصة قطعة تونس (Qit'a TN). الهدف: ${draft.titleAr}. الرابط: ${draft.targetUrl}. تليغرام: ${tgHandle}. نسبة ضمان Escrow: ${settings.escrow_fee_percent}%. لا تستخدم علامات تنسيق معقدة.`
-      : `Rédige une courte publicité convaincante en français simple (contexte Tunisie) pour Qit'a TN. Objectif : ${draft.titleFr}. Lien : ${draft.targetUrl}. Telegram : ${tgHandle}. Frais Escrow : ${settings.escrow_fee_percent}%.`;
+      ? `اكتب إعلاناً قصيراً ومقنعاً بالدارجة التونسية النظيفة لمنصة Texiar. الهدف: ${draft.titleAr}. الرابط: ${draft.targetUrl}. تليغرام: ${tgHandle}. نسبة ضمان Escrow: ${settings.escrow_fee_percent}%. لا تستخدم علامات تنسيق معقدة.`
+      : `Rédige une courte publicité convaincante en français simple (contexte Tunisie) pour Texiar. Objectif : ${draft.titleFr}. Lien : ${draft.targetUrl}. Telegram : ${tgHandle}. Frais Escrow : ${settings.escrow_fee_percent}%.`;
 
   try {
     const res = await fetch('/api/outreach-ai', {
@@ -600,7 +841,7 @@ export async function enhancePromoDraftWithAi(
       body: JSON.stringify({
         question: promptText,
         systemPrompt:
-          "You are Qit'a TN's growth copywriter. Write concise, trustworthy, high-converting Tunisian auto-parts ad copy with emojis and a clear call to action. Return only the ad text.",
+          "You are Texiar's growth copywriter. Write concise, trustworthy, high-converting Tunisian auto-parts ad copy with emojis and a clear call to action. Return only the ad text.",
       }),
     });
     if (res.ok) {
@@ -678,7 +919,7 @@ export function buildSubscriptionRenewalWhatsAppUrl(
   const shortUrl = getPlatformShortUrl(settings.custom_promo_url);
   const msg =
     daysLeft <= 0
-      ? `عسلامة ${merchant.nameAr} 👋 اشتراكك في منصة قطعة تونس (Qit'a TN) انتهت صلاحيته. باش تواصل استقبال طلبات قطع الغيار دون انقطاع، جدّد باقتك الآن عبر D17${d17Info} (القياسية 50 د.ت / موثّق Pro بـ 90 د.ت).\n🔗 ${shortUrl} | للمساعدة: ${tgHandle}`
-      : `عسلامة ${merchant.nameAr} 👋 تذكير ودي من إدارة قطعة تونس: باقي ${daysLeft} يوم على انتهاء اشتراكك. تقدر تجدّد مبكراً عبر D17${d17Info} باش ما تفوتك حتى طلبية في ولايتك!\n🔗 ${shortUrl} | للمساعدة: ${tgHandle}`;
+      ? `عسلامة ${merchant.nameAr} 👋 اشتراكك في منصة Texiar انتهت صلاحيته. باش تواصل استقبال طلبات قطع الغيار دون انقطاع، جدّد باقتك الآن عبر D17${d17Info} (القياسية 50 د.ت / موثّق Pro بـ 90 د.ت).\n🔗 ${shortUrl} | للمساعدة: ${tgHandle}`
+      : `عسلامة ${merchant.nameAr} 👋 تذكير ودي من إدارة Texiar: باقي ${daysLeft} يوم على انتهاء اشتراكك. تقدر تجدّد مبكراً عبر D17${d17Info} باش ما تفوتك حتى طلبية في ولايتك!\n🔗 ${shortUrl} | للمساعدة: ${tgHandle}`;
   return getWhatsAppUrl(cleanPhone, msg);
 }

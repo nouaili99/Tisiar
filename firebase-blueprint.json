@@ -344,6 +344,193 @@
         "status",
         "createdAt"
       ]
+    },
+    "D17Payment": {
+      "title": "D17Payment",
+      "description": "D17 subscription or lead-credit payment submission reviewed by Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "merchantId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "merchantName": { "type": "string", "maxLength": 160 },
+        "planOrPack": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "amountTnd": { "type": "number" },
+        "method": { "type": "string", "enum": ["d17"] },
+        "referenceNumber": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "receiptUrl": { "type": "string", "maxLength": 512 },
+        "hasReceipt": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "reviewedBy": { "type": "string", "maxLength": 160 },
+        "reviewedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "merchantId",
+        "planOrPack",
+        "amountTnd",
+        "method",
+        "referenceNumber",
+        "hasReceipt",
+        "status",
+        "createdAtIso",
+        "createdAt"
+      ]
+    },
+    "EscrowOrder": {
+      "title": "EscrowOrder",
+      "description": "Safe D17 escrow order containing buyer contact PII accessible only to Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "offerId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "partName": { "type": "string", "maxLength": 200 },
+        "referenceCode": { "type": "string", "maxLength": 64 },
+        "buyerPhone": { "type": "string", "minLength": 6, "maxLength": 40 },
+        "buyerName": { "type": "string", "maxLength": 120 },
+        "merchantId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "merchantName": { "type": "string", "maxLength": 160 },
+        "partPriceTnd": { "type": "number" },
+        "platformFeeTnd": { "type": "number" },
+        "totalPaidTnd": { "type": "number" },
+        "buyerD17Ref": { "type": "string", "maxLength": 80 },
+        "buyerReceiptUrl": { "type": "string", "maxLength": 512 },
+        "hasReceipt": { "type": "boolean" },
+        "status": {
+          "type": "string",
+          "enum": ["awaiting_payment", "funds_held", "shipped", "completed_released", "disputed", "refunded"]
+        },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "offerId",
+        "buyerPhone",
+        "merchantId",
+        "partPriceTnd",
+        "platformFeeTnd",
+        "totalPaidTnd",
+        "hasReceipt",
+        "status",
+        "createdAtIso",
+        "updatedAtIso",
+        "createdAt"
+      ]
+    },
+    "MerchantSubscription": {
+      "title": "MerchantSubscription",
+      "description": "Admin-managed merchant subscription tier, expiry date, and lead credits balance.",
+      "type": "object",
+      "properties": {
+        "merchantId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "tier": { "type": "string", "enum": ["trial", "standard", "pro"] },
+        "creditsBalance": { "type": "integer" },
+        "status": { "type": "string", "enum": ["active", "expired", "suspended"] },
+        "expiresAtIso": { "type": "string", "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "merchantId",
+        "tier",
+        "creditsBalance",
+        "status",
+        "expiresAtIso",
+        "updatedAtIso",
+        "updatedAt"
+      ]
+    },
+    "AutoPromoDraft": {
+      "title": "AutoPromoDraft",
+      "description": "Admin-only queued marketing promo draft synced across devices.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "segment": { "type": "string", "maxLength": 64 },
+        "goal": { "type": "string", "maxLength": 64 },
+        "governorateId": { "type": "string", "maxLength": 40 },
+        "brandId": { "type": "string", "maxLength": 40 },
+        "titleAr": { "type": "string", "maxLength": 240 },
+        "titleFr": { "type": "string", "maxLength": 240 },
+        "subtitleAr": { "type": "string", "maxLength": 320 },
+        "subtitleFr": { "type": "string", "maxLength": 320 },
+        "facebookTextAr": { "type": "string", "maxLength": 3000 },
+        "facebookTextFr": { "type": "string", "maxLength": 3000 },
+        "whatsappTextAr": { "type": "string", "maxLength": 2000 },
+        "whatsappTextFr": { "type": "string", "maxLength": 2000 },
+        "telegramTextAr": { "type": "string", "maxLength": 3000 },
+        "utmCampaign": { "type": "string", "maxLength": 120 },
+        "targetUrl": { "type": "string", "maxLength": 512 },
+        "imageUrl": { "type": "string", "maxLength": 512 },
+        "suggestedPlacement": { "type": "string", "enum": ["buyer_banner", "quotes_banner"] },
+        "targetCount": { "type": "integer" },
+        "reasonAr": { "type": "string", "maxLength": 400 },
+        "reasonFr": { "type": "string", "maxLength": 400 },
+        "source": { "type": "string", "enum": ["auto", "manual", "ai"] },
+        "status": { "type": "string", "enum": ["queued", "published", "dismissed"] },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "segment",
+        "goal",
+        "governorateId",
+        "brandId",
+        "titleAr",
+        "titleFr",
+        "subtitleAr",
+        "subtitleFr",
+        "facebookTextAr",
+        "facebookTextFr",
+        "whatsappTextAr",
+        "whatsappTextFr",
+        "telegramTextAr",
+        "utmCampaign",
+        "targetUrl",
+        "imageUrl",
+        "suggestedPlacement",
+        "targetCount",
+        "reasonAr",
+        "reasonFr",
+        "source",
+        "status",
+        "createdAtIso",
+        "createdAt"
+      ]
+    },
+    "AutoPromoSettings": {
+      "title": "AutoPromoSettings",
+      "description": "Admin-only auto-pilot promo rule toggles.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "autoDraftUnansweredRequests": { "type": "boolean" },
+        "autoFlagExpiringSubs": { "type": "boolean" },
+        "autoPrepareDailyPack": { "type": "boolean" },
+        "autoIncludeUtm": { "type": "boolean" },
+        "defaultPlacement": { "type": "string", "enum": ["buyer_banner", "quotes_banner"] },
+        "expiryWarningDays": { "type": "integer" },
+        "lastAutoRunAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "enabled",
+        "autoDraftUnansweredRequests",
+        "autoFlagExpiringSubs",
+        "autoPrepareDailyPack",
+        "autoIncludeUtm",
+        "defaultPlacement",
+        "expiryWarningDays",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -382,6 +569,22 @@
     "/outreach_prospects/{prospectId}": {
       "schema": { "$ref": "#/entities/OutreachProspect" },
       "description": "Admin-only target audience CRM contacts, notes, follow-up dates, source tracking, and opt-outs."
+    },
+    "/d17_payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/D17Payment" },
+      "description": "D17 payment submissions (public create pending only, admin read/approve/reject)."
+    },
+    "/escrow_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/EscrowOrder" },
+      "description": "Safe D17 escrow orders with buyer phone PII (public create awaiting_payment only, admin read/manage)."
+    },
+    "/merchant_subscriptions/{merchantId}": {
+      "schema": { "$ref": "#/entities/MerchantSubscription" },
+      "description": "Admin-managed merchant subscription tiers, expiry dates, and lead credits."
+    },
+    "/auto_promo_queue/{draftId}": {
+      "schema": { "$ref": "#/entities/AutoPromoDraft" },
+      "description": "Admin-only promo draft queue synced across devices."
     }
   }
 }

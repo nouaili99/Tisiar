@@ -79,14 +79,14 @@ export const AD_COPY_TEMPLATES: AdCopyTemplate[] = [
     labelAr: 'إعلان فيسبوك / إنستغرام لأصحاب السيارات',
     labelFr: 'Annonce Facebook / Instagram — Automobilistes',
     textAr: `🔧 تلوّج على قطعة غيار لسيارتك وخايف لا تطلعش متوافقة ولا غالية؟
-مع منصة **تيكسيار (Texiar)**، ابعث طلبك في 30 ثانية برقم الشاسي (VIN) أو بصورة القطعة، وخلي التجار الموثقين والفيراي في كامل الولايات الـ 24 يبعثولك عروضهم بالدينار التونسي مع الضمان والتوصيل!
+مع منصة **Texiar**، ابعث طلبك في 30 ثانية برقم الشاسي (VIN) أو بصورة القطعة، وخلي التجار الموثقين والفيراي في كامل الولايات الـ 24 يبعثولك عروضهم بالدينار التونسي مع الضمان والتوصيل!
 ✅ بدون تسجيل حساب
 ✅ مقارنة واضحة: جديد أصلي / تجاري / فيراي
 ✅ تواصل مباشر على الواتساب
 👇 اطلب قطعتك توا مجانًا:
 https://is.gd/HWcfFd`,
     textFr: `🔧 Besoin d'une pièce auto sans perdre votre journée au téléphone ?
-Sur **Texiar (تيكسيار)**, décrivez votre pièce avec votre N° de Châssis (VIN) en 30 secondes et recevez des devis vérifiés en TND avec garantie et livraison dans les 24 gouvernorats.
+Sur **Texiar**, décrivez votre pièce avec votre N° de Châssis (VIN) en 30 secondes et recevez des devis vérifiés en TND avec garantie et livraison dans les 24 gouvernorats.
 ✅ Sans inscription obligatoire
 ✅ Neuf Origine (OEM), Adaptable ou Ferraille contrôlée
 ✅ Contact direct WhatsApp & Téléphone
@@ -114,12 +114,12 @@ https://is.gd/HWcfFd`,
     channel: 'whatsapp',
     labelAr: 'رسالة واتساب لاستقطاب التجار والفيراي (الشهرين المجانيين)',
     labelFr: 'Message WhatsApp — Recrutement Vendeurs & Ferrailles',
-    textAr: `السلام عليكم ورحمة الله، مرحبًا بكم مع فريق **تيكسيار (Texiar)** 🇹🇳
+    textAr: `السلام عليكم ورحمة الله، مرحبًا بكم مع فريق **Texiar** 🇹🇳
 نربط أصحاب السيارات والميكانيكيين مباشرة بأفضل تجار قطع الغيار والفيراي في تونس.
 بمناسبة الإطلاق، نمنحكم **اشتراكًا مجانيًا بالكامل لمدة شهرين (0 د.ت)** لاستقبال طلبات القطع حسب علامات السيارات التي تتخصصون فيها وارسال عروضكم خلال ثوانٍ.
 🔗 رابط المنصة: https://is.gd/HWcfFd
 هل نفعّل حسابكم اليوم لتصلكم أولى الطلبات؟`,
-    textFr: `Bonjour, ici l'équipe **Texiar (تيكسيار)** 🇹🇳
+    textFr: `Bonjour, ici l'équipe **Texiar** 🇹🇳
 Nous connectons directement les garages certifiés et particuliers aux distributeurs de pièces et ferrailles vérifiés en Tunisie.
 Pour notre lancement, profitez de **2 mois 100% gratuits (0 TND)** pour recevoir des demandes ciblées par marque et répondre en 10 secondes.
 🔗 Lien plateforme : https://is.gd/HWcfFd
@@ -130,13 +130,13 @@ Souhaitez-vous activer votre fiche Vendeur Vérifié dès aujourd'hui ?`,
     channel: 'whatsapp',
     labelAr: 'رسالة واتساب لاستقطاب الميكانيكيين والورشات المعتمدة',
     labelFr: 'Message WhatsApp — Partenariat Mécaniciens & Garages',
-    textAr: `السلام عليكم شاف الورشة، معكم فريق **تيكسيار (Texiar)** 🔧🇹🇳
+    textAr: `السلام عليكم شاف الورشة، معكم فريق **Texiar** 🔧🇹🇳
 أنشأنا **مساحة خاصة بالميكانيكيين والورشات** في تونس لربطكم مباشرة بشبكة تجار قطع الغيار والفيراي ولجلب زبائن جدد يحتاجون للتركيب والتشخيص الإلكتروني (سكانار) في ولايتكم.
 ✅ اطلب القطعة لورشتك بالـ VIN وقارن الأسعار في دقائق بدون إضاعة وقت في المكالمات
 ✅ سجّل ورشتك مجانًا (0 د.ت) لتظهر لأصحاب السيارات الباحثين عن ميكانيكي موثوق لتركيب قطعهم
 🔗 رابط المنصة: https://is.gd/HWcfFd
 هل تحبون أن نفعّل بطاقة ورشتكم في الدليل اليوم؟`,
-    textFr: `Bonjour Chef d'atelier, ici l'équipe **Texiar (تيكسيار)** 🔧🇹🇳
+    textFr: `Bonjour Chef d'atelier, ici l'équipe **Texiar** 🔧🇹🇳
 Nous avons ouvert un **Espace Mécaniciens & Garages** pour vous faire gagner du temps sur la recherche de pièces (par VIN en 30 sec) et vous apporter de nouveaux automobilistes pour le montage et le diagnostic dans votre gouvernorat.
 ✅ Inscription 100% gratuite dans notre annuaire vérifié
 ✅ Commandes de pièces directes pour votre atelier avec retrait ou livraison convenue

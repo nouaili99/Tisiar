@@ -80,7 +80,7 @@ export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> =
     const res = await saveSettings({
       admin_d17_phone: d17Phone.trim(),
       admin_edinar_card: edinarCard.trim(),
-      admin_account_name: accountName.trim() || "Qit'a TN - Admin",
+      admin_account_name: accountName.trim() || "Texiar - Admin",
       escrow_fee_percent: parsedFee,
       whatsapp_number: cleanedWa,
       telegram_handle: telegramHandle.trim()
@@ -290,7 +290,7 @@ export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> =
                 type="text"
                 value={accountName}
                 onChange={(e) => setAccountName(e.target.value)}
-                placeholder="Qit'a TN - Admin"
+                placeholder="Texiar - Admin"
                 className="w-full h-10 px-3 text-sm rounded-xl border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#1E1E20] focus:outline-none focus:ring-2 focus:ring-[#0067C0]"
               />
             </div>
@@ -346,8 +346,8 @@ export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> =
                     href={getWhatsAppUrl(
                       previewWa,
                       lang === 'ar'
-                        ? "اختبار قناة واتساب الرسمية لمنصة قطعة تونس (Qit'a TN) — الربط يعمل بنجاح!"
-                        : "Test WhatsApp officiel Qit'a TN — la connexion fonctionne !"
+                        ? "اختبار قناة واتساب الرسمية لمنصة Texiar — الربط يعمل بنجاح!"
+                        : "Test WhatsApp officiel Texiar — la connexion fonctionne !"
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -421,7 +421,7 @@ export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> =
                   <Send className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#38BDF8]" />
                   <span>
                     {lang === 'ar'
-                      ? 'رابط مجموعة «نادي تاكسيار» على تليغرام (يُضاف تلقائياً لمنشورات فيسبوك)'
+                      ? 'رابط مجموعة «Texiar Club» على تليغرام (يُضاف تلقائياً لمنشورات فيسبوك)'
                       : 'Lien du groupe Telegram Club Texiar (inclus dans les posts FB)'}
                   </span>
                 </label>

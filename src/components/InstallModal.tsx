@@ -147,7 +147,7 @@ export const InstallModal: React.FC<InstallModalProps> = ({
                 id="pwa-install-title"
                 className="text-base sm:text-lg font-bold text-[#1B1B1B] dark:text-[#F5F5F5] truncate"
               >
-                {lang === 'ar' ? 'تثبيت تطبيق تيكسيار (Texiar)' : 'Installer l’application Texiar'}
+                {lang === 'ar' ? 'تثبيت تطبيق Texiar' : 'Installer l’application Texiar'}
               </h2>
               <p className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3] mt-0.5 truncate">
                 {lang === 'ar'

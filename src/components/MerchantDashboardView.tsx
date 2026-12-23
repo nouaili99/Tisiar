@@ -43,7 +43,8 @@ import {
 } from '../types/marketplace';
 import { PartImage } from './BrandMark';
 import { MerchantBillingTab } from './MerchantBillingTab';
-import { getTelegramUrl, getWhatsAppUrl, useAppSettings } from '../context/SettingsContext';
+import { getSafeTelegramGroupUrl, getWhatsAppUrl, useAppSettings } from '../context/SettingsContext';
+import { TELEGRAM_GROUP_URL } from '../config/appConfig';
 
 interface MerchantDashboardViewProps {
   lang: Language;
@@ -186,7 +187,7 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
 
     const targetReqId = drawerRequest.id;
     const shareText = [
-      'عرض سعر جديد من تاجر — قطعة تونس (Qit\'a TN)',
+      'عرض سعر جديد من تاجر — Texiar',
       `المتجر: ${activeMerchant.nameAr}`,
       `القطعة: ${drawerRequest.partName}`,
       `السعر المقترح: ${numericPrice} د.ت`,
@@ -457,13 +458,15 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
               <span>{lang === 'ar' ? 'إرسال للحريف واتساب' : 'WhatsApp client'}</span>
             </a>
             <a
-              href={getTelegramUrl(liveSettings.telegram_handle, quoteToast.shareText)}
+              href={
+                getSafeTelegramGroupUrl(liveSettings.telegram_group_url) || TELEGRAM_GROUP_URL
+              }
               target="_blank"
               rel="noopener noreferrer"
               className="btn-crystal-soft !min-h-[36px] h-9 !px-3.5 !rounded-lg text-xs inline-flex items-center gap-1.5"
             >
               <Send className="w-3.5 h-3.5 shrink-0" />
-              <span dir="ltr">{liveSettings.telegram_handle}</span>
+              <span>{lang === 'ar' ? 'Texiar Club' : 'Club Texiar'}</span>
             </a>
             <button
               type="button"
@@ -669,8 +672,8 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
                         href={getWhatsAppUrl(
                           req.buyerPhone,
                           lang === 'ar'
-                            ? `السلام عليكم، بخصوص طلبك على قطعة تونس (${req.referenceCode}): ${req.partName}`
-                            : `Bonjour, concernant votre demande Qit'a TN (${req.referenceCode}) : ${req.partName}`
+                            ? `السلام عليكم، بخصوص طلبك على Texiar (${req.referenceCode}): ${req.partName}`
+                            : `Bonjour, concernant votre demande Texiar (${req.referenceCode}) : ${req.partName}`
                         )}
                         target="_blank"
                         rel="noopener noreferrer"

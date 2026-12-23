@@ -19,7 +19,8 @@ import {
   User,
   Wrench,
 } from 'lucide-react';
-import { getTelegramUrl, useAppSettings } from '../context/SettingsContext';
+import { getSafeTelegramGroupUrl, useAppSettings } from '../context/SettingsContext';
+import { TELEGRAM_GROUP_URL } from '../config/appConfig';
 import {
   BRAND_SAMPLE_VINS,
   CAR_BRANDS,
@@ -462,7 +463,7 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
                 </button>
                 {(() => {
                   const summary = [
-                    "طلب قطعة غيار جديد — قطعة تونس (Qit'a TN)",
+                    "طلب قطعة غيار جديد — Texiar",
                     `المرجع: ${submittedRequest.referenceCode}`,
                     `الماركة: ${getBrandById(submittedRequest.brandId)?.name ?? submittedRequest.brandId}`,
                     `الموديل: ${submittedRequest.model}`,
@@ -487,7 +488,10 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
                         </span>
                       </a>
                       <a
-                        href={getTelegramUrl(liveSettings.telegram_handle, summary)}
+                        href={
+                          getSafeTelegramGroupUrl(liveSettings.telegram_group_url) ||
+                          TELEGRAM_GROUP_URL
+                        }
                         target="_blank"
                         rel="noopener noreferrer"
                         className="btn-crystal-active h-11 px-5 max-w-full justify-center text-sm inline-flex items-center gap-2 rounded-xl"
@@ -495,8 +499,8 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
                         <Send className="w-4 h-4 shrink-0" />
                         <span className="truncate">
                           {lang === 'ar'
-                            ? `أرسل الطلب للإدارة على تليغرام ${liveSettings.telegram_handle}`
-                            : `Contacter l'admin sur Telegram ${liveSettings.telegram_handle}`}
+                            ? 'انضم لTexiar Club على تليغرام'
+                            : 'Rejoindre le Club Texiar (Telegram)'}
                         </span>
                       </a>
                     </>

@@ -35,8 +35,8 @@ export const PWAInstallControl: React.FC<PWAInstallControlProps> = ({ lang, onOp
       type="button"
       onClick={handleClick}
       className="btn-crystal-soft h-9 w-9 xl:w-auto xl:px-3 text-xs whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
-      title={lang === 'ar' ? 'تثبيت تطبيق تيكسيار' : 'Installer l’application Texiar'}
-      aria-label={lang === 'ar' ? 'تثبيت تطبيق تيكسيار' : 'Installer l’application Texiar'}
+      title={lang === 'ar' ? 'تثبيت تطبيق Texiar' : 'Installer l’application Texiar'}
+      aria-label={lang === 'ar' ? 'تثبيت تطبيق Texiar' : 'Installer l’application Texiar'}
     >
       <Download className="w-4 h-4 shrink-0" />
       <span className="hidden xl:inline">

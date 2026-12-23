@@ -249,6 +249,28 @@ service cloud.firestore {
       && data.updatedAt is timestamp;
     }
 
+    function isValidAutoPromoSettings(data) {
+      return data.keys().hasAll([
+        'enabled', 'autoDraftUnansweredRequests', 'autoFlagExpiringSubs',
+        'autoPrepareDailyPack', 'autoIncludeUtm', 'defaultPlacement',
+        'expiryWarningDays', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'enabled', 'autoDraftUnansweredRequests', 'autoFlagExpiringSubs',
+        'autoPrepareDailyPack', 'autoIncludeUtm', 'defaultPlacement',
+        'expiryWarningDays', 'lastAutoRunAt', 'updatedAt'
+      ])
+      && data.enabled is bool
+      && data.autoDraftUnansweredRequests is bool
+      && data.autoFlagExpiringSubs is bool
+      && data.autoPrepareDailyPack is bool
+      && data.autoIncludeUtm is bool
+      && data.defaultPlacement in ['buyer_banner', 'quotes_banner']
+      && data.expiryWarningDays is int && data.expiryWarningDays >= 1 && data.expiryWarningDays <= 90
+      && (!('lastAutoRunAt' in data) || (data.lastAutoRunAt is string && data.lastAutoRunAt.size() <= 40))
+      && data.updatedAt is timestamp;
+    }
+
     function isValidOutreachProspect(data) {
       return data.keys().hasAll([
         'id', 'name', 'shopName', 'phone', 'governorate', 'specialtyBrands',
@@ -272,6 +294,131 @@ service cloud.firestore {
       && (!('nextFollowUpDate' in data) || (data.nextFollowUpDate is string && data.nextFollowUpDate.size() <= 20))
       && (!('lastContactedAt' in data) || (data.lastContactedAt is string && data.lastContactedAt.size() <= 40))
       && (!('createdAtIso' in data) || (data.createdAtIso is string && data.createdAtIso.size() <= 40))
+      && data.createdAt is timestamp
+      && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidD17Payment(data) {
+      return data.keys().hasAll([
+        'id', 'merchantId', 'planOrPack', 'amountTnd', 'method',
+        'referenceNumber', 'hasReceipt', 'status', 'createdAtIso', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'merchantId', 'merchantName', 'planOrPack', 'amountTnd', 'method',
+        'referenceNumber', 'receiptUrl', 'hasReceipt', 'status',
+        'reviewedBy', 'reviewedAtIso', 'createdAtIso', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.merchantId)
+      && (!('merchantName' in data) || (data.merchantName is string && data.merchantName.size() <= 160))
+      && data.planOrPack is string && data.planOrPack.size() >= 2 && data.planOrPack.size() <= 64
+      && data.amountTnd is number && data.amountTnd >= 0 && data.amountTnd <= 100000
+      && data.method == 'd17'
+      && data.referenceNumber is string && data.referenceNumber.size() >= 2 && data.referenceNumber.size() <= 80
+      && (!('receiptUrl' in data) || (data.receiptUrl is string && data.receiptUrl.size() <= 512 && data.receiptUrl.matches('^https://.*')))
+      && data.hasReceipt is bool
+      && data.status in ['pending', 'approved', 'rejected']
+      && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 160))
+      && (!('reviewedAtIso' in data) || (data.reviewedAtIso is string && data.reviewedAtIso.size() <= 40))
+      && data.createdAtIso is string && data.createdAtIso.size() <= 40
+      && data.createdAt is timestamp
+      && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidEscrowOrder(data) {
+      return data.keys().hasAll([
+        'id', 'offerId', 'buyerPhone', 'merchantId', 'partPriceTnd',
+        'platformFeeTnd', 'totalPaidTnd', 'hasReceipt', 'status',
+        'createdAtIso', 'updatedAtIso', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'offerId', 'requestId', 'partName', 'referenceCode',
+        'buyerPhone', 'buyerName', 'merchantId', 'merchantName',
+        'partPriceTnd', 'platformFeeTnd', 'totalPaidTnd',
+        'buyerD17Ref', 'buyerReceiptUrl', 'hasReceipt', 'status',
+        'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.offerId)
+      && (!('requestId' in data) || (data.requestId is string && data.requestId.size() <= 128))
+      && (!('partName' in data) || (data.partName is string && data.partName.size() <= 200))
+      && (!('referenceCode' in data) || (data.referenceCode is string && data.referenceCode.size() <= 64))
+      && data.buyerPhone is string && data.buyerPhone.size() >= 6 && data.buyerPhone.size() <= 40
+      && (!('buyerName' in data) || (data.buyerName is string && data.buyerName.size() <= 120))
+      && isValidId(data.merchantId)
+      && (!('merchantName' in data) || (data.merchantName is string && data.merchantName.size() <= 160))
+      && data.partPriceTnd is number && data.partPriceTnd >= 1 && data.partPriceTnd <= 1000000
+      && data.platformFeeTnd is number && data.platformFeeTnd >= 0 && data.platformFeeTnd <= 500000
+      && data.totalPaidTnd is number && data.totalPaidTnd >= data.partPriceTnd && data.totalPaidTnd <= 1500000
+      && (!('buyerD17Ref' in data) || (data.buyerD17Ref is string && data.buyerD17Ref.size() <= 80))
+      && (!('buyerReceiptUrl' in data) || (data.buyerReceiptUrl is string && data.buyerReceiptUrl.size() <= 512 && data.buyerReceiptUrl.matches('^https://.*')))
+      && data.hasReceipt is bool
+      && data.status in ['awaiting_payment', 'funds_held', 'shipped', 'completed_released', 'disputed', 'refunded']
+      && data.createdAtIso is string && data.createdAtIso.size() <= 40
+      && data.updatedAtIso is string && data.updatedAtIso.size() <= 40
+      && data.createdAt is timestamp
+      && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidMerchantSubscription(data) {
+      return data.keys().hasAll([
+        'merchantId', 'tier', 'creditsBalance', 'status',
+        'expiresAtIso', 'updatedAtIso', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'merchantId', 'tier', 'creditsBalance', 'status',
+        'expiresAtIso', 'updatedAtIso', 'updatedAt'
+      ])
+      && isValidId(data.merchantId)
+      && data.tier in ['trial', 'standard', 'pro']
+      && data.creditsBalance is int && data.creditsBalance >= 0 && data.creditsBalance <= 100000
+      && data.status in ['active', 'expired', 'suspended']
+      && data.expiresAtIso is string && data.expiresAtIso.size() <= 40
+      && data.updatedAtIso is string && data.updatedAtIso.size() <= 40
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAutoPromoDraft(data) {
+      return data.keys().hasAll([
+        'id', 'segment', 'goal', 'governorateId', 'brandId',
+        'titleAr', 'titleFr', 'subtitleAr', 'subtitleFr',
+        'facebookTextAr', 'facebookTextFr', 'whatsappTextAr', 'whatsappTextFr',
+        'telegramTextAr', 'utmCampaign', 'targetUrl', 'imageUrl',
+        'suggestedPlacement', 'targetCount', 'reasonAr', 'reasonFr',
+        'source', 'status', 'createdAtIso', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'segment', 'goal', 'governorateId', 'brandId',
+        'titleAr', 'titleFr', 'subtitleAr', 'subtitleFr',
+        'facebookTextAr', 'facebookTextFr', 'whatsappTextAr', 'whatsappTextFr',
+        'telegramTextAr', 'utmCampaign', 'targetUrl', 'imageUrl',
+        'suggestedPlacement', 'targetCount', 'reasonAr', 'reasonFr',
+        'source', 'status', 'createdAtIso', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.segment is string && data.segment.size() <= 64
+      && data.goal is string && data.goal.size() <= 64
+      && data.governorateId is string && data.governorateId.size() <= 40
+      && data.brandId is string && data.brandId.size() <= 40
+      && data.titleAr is string && data.titleAr.size() <= 240
+      && data.titleFr is string && data.titleFr.size() <= 240
+      && data.subtitleAr is string && data.subtitleAr.size() <= 320
+      && data.subtitleFr is string && data.subtitleFr.size() <= 320
+      && data.facebookTextAr is string && data.facebookTextAr.size() <= 3000
+      && data.facebookTextFr is string && data.facebookTextFr.size() <= 3000
+      && data.whatsappTextAr is string && data.whatsappTextAr.size() <= 2000
+      && data.whatsappTextFr is string && data.whatsappTextFr.size() <= 2000
+      && data.telegramTextAr is string && data.telegramTextAr.size() <= 3000
+      && data.utmCampaign is string && data.utmCampaign.size() <= 120
+      && data.targetUrl is string && data.targetUrl.size() <= 512
+      && data.imageUrl is string && data.imageUrl.size() <= 512
+      && data.suggestedPlacement in ['buyer_banner', 'quotes_banner']
+      && data.targetCount is int && data.targetCount >= 0 && data.targetCount <= 1000000
+      && data.reasonAr is string && data.reasonAr.size() <= 400
+      && data.reasonFr is string && data.reasonFr.size() <= 400
+      && data.source in ['auto', 'manual', 'ai']
+      && data.status in ['queued', 'published', 'dismissed']
+      && data.createdAtIso is string && data.createdAtIso.size() <= 40
       && data.createdAt is timestamp
       && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
@@ -348,7 +495,7 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'acceptedQuoteId', 'updatedAt'])
             && 'acceptedQuoteId' in incoming()
             && isValidId(incoming().acceptedQuoteId)
-            && exists(/databases/$(database)/documents/part_quotes/$(incoming().acceptedQuoteId))
+            && get(/databases/$(database)/documents/part_quotes/$(incoming().acceptedQuoteId)).data.requestId == requestId
           )
         );
       allow delete: if isAdmin();
@@ -372,7 +519,7 @@ service cloud.firestore {
         && isValidPartQuote(incoming())
         && incoming().id == quoteId
         && incoming().createdAt == request.time
-        && exists(/databases/$(database)/documents/part_requests/$(incoming().requestId))
+        && get(/databases/$(database)/documents/part_requests/$(incoming().requestId)).data.status == 'open'
         && exists(/databases/$(database)/documents/merchants/$(incoming().merchantId));
       allow update, delete: if isAdmin();
     }
@@ -403,14 +550,15 @@ service cloud.firestore {
     match /platform_settings/{settingId} {
       allow get: if settingId == 'branding'
         || settingId == 'notifications'
-        || (settingId == 'monetization' && isAdmin());
+        || ((settingId == 'monetization' || settingId == 'auto_promo') && isAdmin());
       allow list: if false;
       allow create, update: if isAdmin()
         && incoming().updatedAt == request.time
         && (
           (settingId == 'monetization' && isValidMonetizationSettings(incoming())) ||
           (settingId == 'branding' && isValidBrandingSettings(incoming())) ||
-          (settingId == 'notifications' && isValidNotificationSettings(incoming()))
+          (settingId == 'notifications' && isValidNotificationSettings(incoming())) ||
+          (settingId == 'auto_promo' && isValidAutoPromoSettings(incoming()))
         );
       allow delete: if false;
     }
@@ -430,6 +578,70 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(prospectId) && isAdmin();
+    }
+
+    match /d17_payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(paymentId)
+        && isValidD17Payment(incoming())
+        && incoming().id == paymentId
+        && incoming().status == 'pending'
+        && !('reviewedBy' in incoming())
+        && !('reviewedAtIso' in incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(paymentId)
+        && isValidD17Payment(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(paymentId) && isAdmin();
+    }
+
+    match /escrow_orders/{orderId} {
+      allow get: if isValidId(orderId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId)
+        && isValidEscrowOrder(incoming())
+        && incoming().id == orderId
+        && incoming().status == 'awaiting_payment'
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(orderId)
+        && isValidEscrowOrder(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    match /merchant_subscriptions/{merchantId} {
+      allow get: if isValidId(merchantId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && isValidId(merchantId)
+        && isValidMerchantSubscription(incoming())
+        && incoming().merchantId == merchantId
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(merchantId) && isAdmin();
+    }
+
+    match /auto_promo_queue/{draftId} {
+      allow get: if isValidId(draftId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(draftId)
+        && isValidAutoPromoDraft(incoming())
+        && incoming().id == draftId
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(draftId)
+        && isValidAutoPromoDraft(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(draftId) && isAdmin();
     }
   }
 }

@@ -193,7 +193,7 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
     const shortUrl = getPlatformShortUrl(liveSettings.custom_promo_url);
     const msg =
       lang === 'ar'
-        ? `السلام عليكم ${name}، تواصلت معكم عبر منصة تيكسيار (Texiar) بخصوص خدمة ميكانيك / تركيب قطعة غيار: ${shortUrl}`
+        ? `السلام عليكم ${name}، تواصلت معكم عبر منصة Texiar بخصوص خدمة ميكانيك / تركيب قطعة غيار: ${shortUrl}`
         : `Bonjour ${name}, je vous contacte via Texiar (${shortUrl}) concernant un diagnostic ou le montage d'une pièce.`;
     return `https://wa.me/${cleanWa}?text=${encodeURIComponent(msg)}`;
   };
@@ -254,7 +254,7 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
                 <a
                   href={getWhatsAppUrl(
                     liveSettings.whatsapp_number,
-                    `مرحباً فريق قطعة تونس، قمت بتسجيل ورشة ميكانيك جديدة على المنصة وأرغب في تأكيد التوثيق: ${getPlatformShortUrl(liveSettings.custom_promo_url)}`
+                    `مرحباً فريق Texiar، قمت بتسجيل ورشة ميكانيك جديدة على المنصة وأرغب في تأكيد التوثيق: ${getPlatformShortUrl(liveSettings.custom_promo_url)}`
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -266,7 +266,7 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
                 <a
                   href={getTelegramUrl(
                     liveSettings.telegram_handle,
-                    `مرحباً فريق قطعة تونس (${liveSettings.telegram_handle})، قمت بتسجيل ورشة ميكانيك جديدة على المنصة وأرغب في تأكيد التوثيق: ${getPlatformShortUrl(liveSettings.custom_promo_url)}`
+                    `مرحباً فريق Texiar (${liveSettings.telegram_handle})، قمت بتسجيل ورشة ميكانيك جديدة على المنصة وأرغب في تأكيد التوثيق: ${getPlatformShortUrl(liveSettings.custom_promo_url)}`
                   )}
                   target="_blank"
                   rel="noopener noreferrer"

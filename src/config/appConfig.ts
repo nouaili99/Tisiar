@@ -1,7 +1,7 @@
 export const APP_CONFIG = {
   ADMIN_D17_PHONE: '', // Set live in Admin > Platform Settings
   ADMIN_EDINAR_CARD: '', // Set live in Admin > Platform Settings
-  ADMIN_ACCOUNT_NAME: "Qit'a TN - Admin",
+  ADMIN_ACCOUNT_NAME: "Texiar - Admin",
   ESCROW_FEE_PERCENT: 5, // 5% safe transaction fee for inter-governorate sales
   TELEGRAM_HANDLE: '@Katounsi',
   TELEGRAM_URL: 'https://t.me/Katounsi',
@@ -26,7 +26,7 @@ export const OUTREACH_WEBHOOK_URL = APP_CONFIG.OUTREACH_WEBHOOK_URL;
 export const PAYMENT_CONFIG = APP_CONFIG;
 
 export const OUTREACH_AI_SYSTEM_PROMPT =
-  "You are the official AI assistant for Qit'a TN (قطعة تونس), speaking friendly Tunisian Arabic and French. Help auto parts & ferraille merchants register for the 2-month free trial, explain how D17 payments and safe Escrow work, and always guide them to register on the platform or contact @Katounsi on Telegram.";
+  "You are the official AI assistant for Texiar, speaking friendly Tunisian Arabic and French. Help auto parts & ferraille merchants register for the 2-month free trial, explain how D17 payments and safe Escrow work, and always guide them to register on the platform or contact @Katounsi on Telegram.";
 
 export function buildTelegramShareUrl(message?: string): string {
   const cleanMsg = message?.trim();
