@@ -187,6 +187,12 @@ export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> =
         </div>
       </section>
 
+      <AdminTelegramBotCard
+        lang={lang}
+        adminToken={adminToken}
+        telegramHandle={telegramHandle || settings.telegram_handle}
+      />
+
       {saveToast && (
         <div
           role="status"
@@ -582,7 +588,6 @@ export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> =
       </div>
 
       <AdminBiometricCard lang={lang} adminToken={adminToken} />
-      <AdminTelegramBotCard lang={lang} adminToken={adminToken} />
       <AdminMetaKitCard lang={lang} adminToken={adminToken} />
     </form>
   );

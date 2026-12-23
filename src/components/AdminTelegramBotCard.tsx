@@ -1,14 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
+  ExternalLink,
   Link2,
   Loader2,
   RefreshCw,
   Send,
   ShieldCheck,
   Unlink,
-  AlertTriangle,
 } from 'lucide-react';
+import { getTelegramUrl } from '../context/SettingsContext';
 import { Language } from '../types/marketplace';
 
 interface TelegramBotStatus {
@@ -30,15 +34,18 @@ interface TelegramBotStatus {
 interface AdminTelegramBotCardProps {
   lang: Language;
   adminToken?: string | null;
+  telegramHandle?: string;
 }
 
 export const AdminTelegramBotCard: React.FC<AdminTelegramBotCardProps> = ({
   lang,
   adminToken = null,
+  telegramHandle = '@Katounsi',
 }) => {
   const [status, setStatus] = useState<TelegramBotStatus | null>(null);
   const [loading, setLoading] = useState(false);
   const [action, setAction] = useState<'setup' | 'remove' | 'test' | null>(null);
+  const [copiedUrl, setCopiedUrl] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   const loadStatus = useCallback(async () => {
@@ -62,6 +69,17 @@ export const AdminTelegramBotCard: React.FC<AdminTelegramBotCardProps> = ({
   useEffect(() => {
     void loadStatus();
   }, [loadStatus]);
+
+  const handleCopyWebhookUrl = async () => {
+    const url = status?.targetWebhookUrl || 'https://qit-a-tn.ai.studio/api/telegram/webhook';
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedUrl(true);
+      window.setTimeout(() => setCopiedUrl(false), 2000);
+    } catch {
+      // Fallback ignored
+    }
+  };
 
   const handleSetupWebhook = async () => {
     if (!adminToken) return;
@@ -164,6 +182,10 @@ export const AdminTelegramBotCard: React.FC<AdminTelegramBotCardProps> = ({
   };
 
   const isAr = lang === 'ar';
+  const cleanBotUser = status?.botUsername ? status.botUsername.replace(/^@+/, '') : '';
+  const botDirectUrl = cleanBotUser ? `https://t.me/${cleanBotUser}` : '';
+  const displayWebhookUrl =
+    status?.targetWebhookUrl || 'https://qit-a-tn.ai.studio/api/telegram/webhook';
 
   return (
     <div className="fluent-card rounded-2xl p-5 sm:p-6 space-y-4">
@@ -173,19 +195,19 @@ export const AdminTelegramBotCard: React.FC<AdminTelegramBotCardProps> = ({
             <Send className="w-4 h-4 shrink-0" />
             <span>
               {isAr
-                ? 'بوت تليغرام الآلي — مباشرةً على منصتك بدون Vercel'
-                : 'Bot Telegram automatique — hébergé ici sans Vercel'}
+                ? 'إعدادات تليغرام وبوت الإدارة الآلي — بدون Vercel'
+                : 'Paramètres Telegram & Bot Admin — sans Vercel'}
             </span>
           </div>
           <h3 className="text-base font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
             {isAr
-              ? 'ربط Webhook تليغرام بضغطة واحدة وحماية مشفّرة'
-              : 'Connexion Webhook Telegram en 1 clic'}
+              ? 'ملخص إعدادات تليغرام وربط Webhook بضغطة واحدة'
+              : 'Résumé des paramètres Telegram & Webhook en 1 clic'}
           </h3>
           <p className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3]">
             {isAr
-              ? 'يستقبل رسائل وأوامر تليغرام (/report و /id) مباشرةً على خادم قطعتك بتوقيع أمان تلقائي — لا تحتاج Vercel ولا إعدادات خارجية معقدة.'
-              : 'Reçoit les messages et commandes (/report, /id) directement sur ce serveur avec signature sécurisée automatique — aucun besoin de Vercel.'}
+              ? 'كل إعدادات بوت تليغرام وحسابك والـ Webhook الآمن ظاهرة هنا مباشرةً (مع حماية كاملة للأسرار).'
+              : 'Tous les paramètres du bot Telegram, du compte admin et du Webhook sécurisé sont centralisés ici.'}
           </p>
         </div>
 
@@ -204,22 +226,51 @@ export const AdminTelegramBotCard: React.FC<AdminTelegramBotCardProps> = ({
         </button>
       </div>
 
-      {/* Status indicators */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+      {/* Complete Telegram Settings Overview */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
         <div className="p-3 rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white/70 dark:bg-white/[0.02] space-y-1">
           <div className="text-[#5C5C5C] dark:text-[#A3A3A3]">
-            {isAr ? 'توكين البوت' : 'Jeton du bot'}
+            {isAr ? 'حساب المالك المباشر' : 'Compte Admin direct'}
+          </div>
+          <a
+            href={getTelegramUrl(telegramHandle)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-bold inline-flex items-center gap-1.5 text-[#0284C7] dark:text-[#7DD3FC] hover:underline"
+            dir="ltr"
+          >
+            <span>{telegramHandle}</span>
+            <ExternalLink className="w-3 h-3 shrink-0" />
+          </a>
+        </div>
+
+        <div className="p-3 rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white/70 dark:bg-white/[0.02] space-y-1">
+          <div className="text-[#5C5C5C] dark:text-[#A3A3A3]">
+            {isAr ? 'توكين البوت (TELEGRAM_BOT_TOKEN)' : 'Jeton (TELEGRAM_BOT_TOKEN)'}
           </div>
           <div className="font-bold flex items-center gap-1.5 text-[#1B1B1B] dark:text-[#F5F5F5]">
             {status?.tokenConfigured ? (
               <>
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#0F7B0F] dark:text-[#6CCB5F]" />
-                <span>{status.botUsername || (isAr ? 'مضبوط' : 'Configuré')}</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#0F7B0F] dark:text-[#6CCB5F] shrink-0" />
+                {botDirectUrl ? (
+                  <a
+                    href={botDirectUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[#0284C7] dark:text-[#7DD3FC] hover:underline truncate"
+                    dir="ltr"
+                  >
+                    <span>{status.botUsername}</span>
+                    <ExternalLink className="w-3 h-3 shrink-0" />
+                  </a>
+                ) : (
+                  <span>{isAr ? 'مضبوط' : 'Configuré'}</span>
+                )}
               </>
             ) : (
               <>
-                <AlertTriangle className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24]" />
-                <span>{isAr ? 'ناقص (TELEGRAM_BOT_TOKEN)' : 'Manquant'}</span>
+                <AlertTriangle className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24] shrink-0" />
+                <span>{isAr ? 'ناقص' : 'Manquant'}</span>
               </>
             )}
           </div>
@@ -227,18 +278,18 @@ export const AdminTelegramBotCard: React.FC<AdminTelegramBotCardProps> = ({
 
         <div className="p-3 rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white/70 dark:bg-white/[0.02] space-y-1">
           <div className="text-[#5C5C5C] dark:text-[#A3A3A3]">
-            {isAr ? 'رقم محادثة المالك' : 'ID du propriétaire'}
+            {isAr ? 'رقم المحادثة (TELEGRAM_CHAT_ID)' : 'ID (TELEGRAM_CHAT_ID)'}
           </div>
           <div className="font-bold flex items-center gap-1.5 text-[#1B1B1B] dark:text-[#F5F5F5]">
             {status?.chatIdConfigured ? (
               <>
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#0F7B0F] dark:text-[#6CCB5F]" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#0F7B0F] dark:text-[#6CCB5F] shrink-0" />
                 <span>{isAr ? 'مضبوط' : 'Configuré'}</span>
               </>
             ) : (
               <>
-                <AlertTriangle className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24]" />
-                <span>{isAr ? 'ناقص (TELEGRAM_CHAT_ID)' : 'Manquant'}</span>
+                <AlertTriangle className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24] shrink-0" />
+                <span>{isAr ? 'ناقص' : 'Manquant'}</span>
               </>
             )}
           </div>
@@ -251,12 +302,12 @@ export const AdminTelegramBotCard: React.FC<AdminTelegramBotCardProps> = ({
           <div className="font-bold flex items-center gap-1.5 text-[#1B1B1B] dark:text-[#F5F5F5]">
             {status?.webhookMatches ? (
               <>
-                <ShieldCheck className="w-3.5 h-3.5 text-[#0F7B0F] dark:text-[#6CCB5F]" />
+                <ShieldCheck className="w-3.5 h-3.5 text-[#0F7B0F] dark:text-[#6CCB5F] shrink-0" />
                 <span>{isAr ? 'متصل ومحمّي' : 'Connecté & sécurisé'}</span>
               </>
             ) : (
               <>
-                <Unlink className="w-3.5 h-3.5 text-[#5C5C5C] dark:text-[#A3A3A3]" />
+                <Unlink className="w-3.5 h-3.5 text-[#5C5C5C] dark:text-[#A3A3A3] shrink-0" />
                 <span>{isAr ? 'غير مربوط بعد' : 'Non relié'}</span>
               </>
             )}
@@ -264,28 +315,66 @@ export const AdminTelegramBotCard: React.FC<AdminTelegramBotCardProps> = ({
         </div>
       </div>
 
-      {/* 3 Simple Steps */}
+      {/* Webhook URL Row */}
+      <div className="p-3 rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white/60 dark:bg-white/[0.02] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+        <div className="min-w-0 space-y-0.5">
+          <div className="text-[11px] font-semibold text-[#5C5C5C] dark:text-[#A3A3A3]">
+            {isAr
+              ? 'رابط Webhook الآمن على منصتك (يُضبط تلقائياً بدون Vercel):'
+              : 'URL Webhook sécurisée (configurée automatiquement sans Vercel) :'}
+          </div>
+          <div
+            className="font-mono-tabular text-[11px] text-[#1B1B1B] dark:text-[#E5E5E5] truncate"
+            dir="ltr"
+          >
+            {displayWebhookUrl}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => void handleCopyWebhookUrl()}
+          className="btn-secondary !min-h-[30px] h-8 px-2.5 text-[11px] self-start sm:self-center shrink-0"
+        >
+          {copiedUrl ? (
+            <Check className="w-3.5 h-3.5 text-[#0F7B0F] dark:text-[#6CCB5F]" />
+          ) : (
+            <Copy className="w-3.5 h-3.5" />
+          )}
+          <span>{copiedUrl ? (isAr ? 'تم النسخ' : 'Copié') : isAr ? 'نسخ الرابط' : 'Copier'}</span>
+        </button>
+      </div>
+
+      {/* Available Bot Commands */}
       <div className="p-3.5 rounded-xl bg-[#0284C7]/[0.06] dark:bg-[#38BDF8]/[0.07] border border-[#0284C7]/20 text-xs space-y-1.5 text-[#1B1B1B] dark:text-[#E5E5E5]">
         <div className="font-bold text-[#0284C7] dark:text-[#38BDF8]">
-          {isAr ? 'ماذا تفعل في تليغرام الآن؟ (3 خطوات سريعة)' : 'Que faire dans Telegram ? (3 étapes)'}
+          {isAr ? 'أوامر البوت بعد التفعيل' : 'Commandes du bot après activation'}
         </div>
-        <ol className="list-decimal list-inside space-y-1 text-[11px] leading-relaxed text-[#3B3B3B] dark:text-[#D4D4D4]">
+        <ul className="space-y-1 text-[11px] leading-relaxed text-[#3B3B3B] dark:text-[#D4D4D4]">
           <li>
-            {isAr
-              ? 'افتح @BotFather وأرسل /newbot لتأخذ التوكين ثم أضفه في Secrets باسم TELEGRAM_BOT_TOKEN.'
-              : 'Ouvrez @BotFather, envoyez /newbot et ajoutez le jeton dans TELEGRAM_BOT_TOKEN.'}
+            <span className="font-mono-tabular font-bold" dir="ltr">
+              /start
+            </span>{' '}
+            — {isAr ? 'رسالة الترحيب وتفعيل وصول التنبيهات لحسابك.' : 'Message de bienvenue et activation.'}
           </li>
           <li>
-            {isAr
-              ? 'افتح @userinfobot ليعطيك رقمك ثم أضفه باسم TELEGRAM_CHAT_ID (ولا تنس الضغط على Start في بوتك).'
-              : 'Ouvrez @userinfobot pour récupérer votre ID et ajoutez-le dans TELEGRAM_CHAT_ID (appuyez sur Start dans votre bot).'}
+            <span className="font-mono-tabular font-bold" dir="ltr">
+              /report
+            </span>{' '}
+            — {isAr ? 'يرسل لك فوراً تقرير ذكاء اصطناعي بحالة المنصة (للمالك فقط).' : 'Rapport IA en direct (admin uniquement).'}
           </li>
           <li>
-            {isAr
-              ? 'انشر التطبيق (Publish) ثم اضغط زر «تفعيل Webhook تليغرام» أسفله — وانتهى الأمر!'
-              : 'Publiez l’application puis cliquez sur « Activer Webhook Telegram » ci-dessous.'}
+            <span className="font-mono-tabular font-bold" dir="ltr">
+              /id
+            </span>{' '}
+            — {isAr ? 'يعرض رقم محادثتك (TELEGRAM_CHAT_ID).' : 'Affiche votre TELEGRAM_CHAT_ID.'}
           </li>
-        </ol>
+          <li>
+            <span className="font-mono-tabular font-bold" dir="ltr">
+              /help
+            </span>{' '}
+            — {isAr ? 'يعرض قائمة الأوامر السريعة.' : 'Affiche les commandes disponibles.'}
+          </li>
+        </ul>
       </div>
 
       {/* 1-click actions */}
@@ -326,6 +415,18 @@ export const AdminTelegramBotCard: React.FC<AdminTelegramBotCardProps> = ({
           <span>{isAr ? 'إرسال رسالة اختبار' : 'Envoyer un test'}</span>
         </button>
 
+        {botDirectUrl && (
+          <a
+            href={botDirectUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-secondary h-10 px-3.5 text-xs inline-flex items-center gap-1.5"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            <span>{isAr ? `فتح البوت (${status?.botUsername})` : `Ouvrir ${status?.botUsername}`}</span>
+          </a>
+        )}
+
         {status?.webhookActive && (
           <button
             type="button"
@@ -342,6 +443,13 @@ export const AdminTelegramBotCard: React.FC<AdminTelegramBotCardProps> = ({
           </button>
         )}
       </div>
+
+      {status?.error && (
+        <div className="p-2.5 rounded-lg bg-[#C42B1C]/10 border border-[#C42B1C]/25 text-[11px] text-[#C42B1C] dark:text-[#FF99A4]">
+          {isAr ? 'خطأ اتصال بتليغرام: ' : 'Erreur Telegram : '}
+          <span dir="ltr">{status.error}</span>
+        </div>
+      )}
 
       {status?.lastErrorMessage && (
         <div className="p-2.5 rounded-lg bg-[#B45309]/10 border border-[#B45309]/25 text-[11px] text-[#B45309] dark:text-[#FBBF24]">
