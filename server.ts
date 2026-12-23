@@ -2234,10 +2234,11 @@ async function startServer() {
       return false;
     }
   }
+  const DEFAULT_TELEGRAM_GROUP_URL = 'https://t.me/+tjbEBx6UM_4zZmU0';
   function getEffectiveTelegramClubUrl(): string {
     const fromEnv = isSafeTelegramClubLink(readEnvSmart('TELEGRAM_GROUP_URL', 'TG_GROUP_URL'));
     if (fromEnv) return fromEnv;
-    return readSavedTelegramClub()?.clubUrl || '';
+    return readSavedTelegramClub()?.clubUrl || DEFAULT_TELEGRAM_GROUP_URL;
   }
 
   app.get('/api/telegram/club-link', (_req, res) => {
@@ -2246,7 +2247,7 @@ async function startServer() {
     res.json({
       ok: true,
       clubUrl: clubUrl || undefined,
-      clubTitle: saved?.clubTitle || undefined,
+      clubTitle: saved?.clubTitle || 'نادي تاكسيار',
     });
   });
 

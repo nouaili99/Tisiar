@@ -5,6 +5,7 @@ export const APP_CONFIG = {
   ESCROW_FEE_PERCENT: 5, // 5% safe transaction fee for inter-governorate sales
   TELEGRAM_HANDLE: '@Katounsi',
   TELEGRAM_URL: 'https://t.me/Katounsi',
+  TELEGRAM_GROUP_URL: 'https://t.me/+tjbEBx6UM_4zZmU0',
   NTFY_SERVER_URL: 'https://ntfy.sh',
   NTFY_TOPIC: 'qita-tn-d17-alerts', // Customize to a private topic in Admin > Platform Settings
   OUTREACH_WEBHOOK_URL: '', // ready for Make / Zapier / n8n / WhatsApp API
@@ -16,6 +17,7 @@ export const ADMIN_ACCOUNT_NAME = APP_CONFIG.ADMIN_ACCOUNT_NAME;
 export const ESCROW_FEE_PERCENT = APP_CONFIG.ESCROW_FEE_PERCENT;
 export const TELEGRAM_HANDLE = APP_CONFIG.TELEGRAM_HANDLE;
 export const TELEGRAM_URL = APP_CONFIG.TELEGRAM_URL;
+export const TELEGRAM_GROUP_URL = APP_CONFIG.TELEGRAM_GROUP_URL;
 export const NTFY_SERVER_URL = APP_CONFIG.NTFY_SERVER_URL;
 export const NTFY_TOPIC = APP_CONFIG.NTFY_TOPIC;
 export const OUTREACH_WEBHOOK_URL = APP_CONFIG.OUTREACH_WEBHOOK_URL;

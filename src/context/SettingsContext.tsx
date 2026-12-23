@@ -25,7 +25,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   escrow_fee_percent: 5,
   whatsapp_number: '21623647512',
   telegram_handle: '@Katounsi',
-  telegram_group_url: '',
+  telegram_group_url: 'https://t.me/+tjbEBx6UM_4zZmU0',
   facebook_page_url: '',
   messenger_username: '',
   ntfy_topic: 'qita-tn-d17-alerts',
@@ -165,9 +165,10 @@ function normalizeSettings(raw?: Partial<AppSettings> | null): AppSettings {
           ? raw.telegram_handle.trim()
           : `@${raw.telegram_handle.trim()}`
         : DEFAULT_APP_SETTINGS.telegram_handle,
-    telegram_group_url: getSafeTelegramGroupUrl(
-      typeof raw?.telegram_group_url === 'string' ? raw.telegram_group_url : ''
-    ),
+    telegram_group_url:
+      getSafeTelegramGroupUrl(
+        typeof raw?.telegram_group_url === 'string' ? raw.telegram_group_url : ''
+      ) || DEFAULT_APP_SETTINGS.telegram_group_url,
     facebook_page_url:
       typeof raw?.facebook_page_url === 'string' ? raw.facebook_page_url.trim() : '',
     messenger_username:
