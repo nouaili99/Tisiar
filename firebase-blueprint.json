@@ -531,6 +531,52 @@
         "expiryWarningDays",
         "updatedAt"
       ]
+    },
+    "DiagnosticPolicySettings": {
+      "title": "DiagnosticPolicySettings",
+      "description": "Publicly readable AI fault diagnostic launch/pricing policy managed by Admin.",
+      "type": "object",
+      "properties": {
+        "paidModeEnabled": { "type": "boolean" },
+        "pricePerDiagnosisTnd": { "type": "number" },
+        "freeLaunchDays": { "type": "integer" },
+        "freeWelcomeQuota": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "paidModeEnabled",
+        "pricePerDiagnosisTnd",
+        "freeLaunchDays",
+        "freeWelcomeQuota",
+        "updatedAt"
+      ]
+    },
+    "DiagnosticPass": {
+      "title": "DiagnosticPass",
+      "description": "Admin-issued D17 prepaid AI diagnostic pass code (1 TND per diagnosis credit).",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "totalCredits": { "type": "integer" },
+        "remainingCredits": { "type": "integer" },
+        "amountTnd": { "type": "number" },
+        "buyerPhone": { "type": "string", "maxLength": 40 },
+        "buyerName": { "type": "string", "maxLength": 120 },
+        "sourcePaymentId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["active", "exhausted", "revoked"] },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "code",
+        "totalCredits",
+        "remainingCredits",
+        "amountTnd",
+        "status",
+        "createdAtIso",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -585,6 +631,10 @@
     "/auto_promo_queue/{draftId}": {
       "schema": { "$ref": "#/entities/AutoPromoDraft" },
       "description": "Admin-only promo draft queue synced across devices."
+    },
+    "/diagnostic_passes/{passId}": {
+      "schema": { "$ref": "#/entities/DiagnosticPass" },
+      "description": "Admin-issued prepaid AI diagnostic pass codes (1 TND per diagnosis credit) with optional buyer phone."
     }
   }
 }

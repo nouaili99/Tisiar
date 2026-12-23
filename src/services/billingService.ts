@@ -88,6 +88,29 @@ const BILLING_EVENT = 'qita_tn:billing-updated';
 const PAYMENTS_COLLECTION = 'd17_payments';
 const ESCROW_COLLECTION = 'escrow_orders';
 const SUBS_COLLECTION = 'merchant_subscriptions';
+const DIAG_PASSES_COLLECTION = 'diagnostic_passes';
+const SETTINGS_COLLECTION = 'platform_settings';
+
+export interface DiagnosticPolicy {
+  paidModeEnabled: boolean;
+  pricePerDiagnosisTnd: number;
+  freeLaunchDays: number;
+  freeWelcomeQuota: number;
+  updatedAt?: string;
+}
+
+export interface DiagnosticPass {
+  code: string;
+  totalCredits: number;
+  remainingCredits: number;
+  amountTnd: number;
+  buyerPhone?: string;
+  buyerName?: string;
+  sourcePaymentId?: string;
+  status: 'active' | 'exhausted' | 'revoked';
+  createdAtIso: string;
+  updatedAtIso?: string;
+}
 
 function addDaysIso(baseIso: string | undefined, days: number): string {
   const now = Date.now();
@@ -509,7 +532,7 @@ export function unlockBuyerPhoneWithCredit(
 export interface SubmitD17PaymentInput {
   merchantId: string;
   merchantName: string;
-  planOrPack: 'standard_30d' | 'pro_30d' | 'credits_20';
+  planOrPack: 'standard_30d' | 'pro_30d' | 'credits_20' | 'diag_1' | 'diag_5' | 'diag_10';
   referenceNumber: string;
   receiptUrl?: string;
 }
@@ -524,7 +547,7 @@ export async function submitD17Payment(input: SubmitD17PaymentInput): Promise<{
 
   const payment: D17PaymentRecord = {
     id: makeId('pay'),
-    merchant_id: input.merchantId,
+    merchant_id: sanitizeDocId(input.merchantId),
     merchant_name: input.merchantName,
     plan_or_pack: input.planOrPack,
     amount_tnd: amountTnd,
@@ -539,7 +562,7 @@ export async function submitD17Payment(input: SubmitD17PaymentInput): Promise<{
   if (isSupabaseConfigured && supabase) {
     try {
       await supabase.from('payments').insert({
-        merchant_id: input.merchantId,
+        merchant_id: payment.merchant_id,
         plan_or_pack: input.planOrPack,
         amount_tnd: amountTnd,
         method: 'd17',
@@ -561,8 +584,10 @@ export async function submitD17Payment(input: SubmitD17PaymentInput): Promise<{
   });
 
   // Trigger instant ntfy alert (never throws or blocks saving)
+  const isCreditLike =
+    input.planOrPack === 'credits_20' || input.planOrPack.startsWith('diag_');
   const alertRes = await notifyAdminD17Payment({
-    type: input.planOrPack === 'credits_20' ? 'credits' : 'subscription',
+    type: isCreditLike ? 'credits' : 'subscription',
     merchantOrBuyerName: input.merchantName,
     amountTnd,
     referenceNumber: payment.reference_number,
@@ -595,6 +620,20 @@ export async function approveD17Payment(
   }
 
   const nowIso = new Date().toISOString();
+
+  if (target.plan_or_pack.startsWith('diag_')) {
+    void syncPaymentReviewToFirestore(paymentId, 'approved', adminId, nowIso);
+    writeSnapshot({
+      ...snap,
+      payments: snap.payments.map((p) =>
+        p.id === paymentId
+          ? { ...p, status: 'approved', reviewed_by: adminId, reviewed_at: nowIso }
+          : p
+      ),
+    });
+    return { ok: true };
+  }
+
   const existingSub = getMerchantSubscription(target.merchant_id);
 
   let nextSub: MerchantSubscriptionRecord;
@@ -825,4 +864,262 @@ export function updateEscrowStatus(
 
 export function getEscrowOrderForOffer(offerId: string): EscrowOrderRecord | undefined {
   return readSnapshot().escrowOrders.find((o) => o.offer_id === offerId);
+}
+
+async function syncDiagnosticPassToFirestore(pass: DiagnosticPass): Promise<void> {
+  if (!canAdminSyncFirestore()) return;
+  const code = sanitizeDocId(pass.code);
+  try {
+    const ref = doc(db, DIAG_PASSES_COLLECTION, code);
+    const snap = await getDoc(ref);
+    const totalCredits = Math.max(1, Math.min(1000, Math.floor(Number(pass.totalCredits) || 1)));
+    const remainingCredits = Math.max(
+      0,
+      Math.min(totalCredits, Math.floor(Number(pass.remainingCredits) ?? totalCredits))
+    );
+    const payload: Record<string, unknown> = {
+      code,
+      totalCredits,
+      remainingCredits,
+      amountTnd: Math.max(0, Math.min(10000, Number(pass.amountTnd) || 0)),
+      status: pass.status,
+      createdAtIso: (pass.createdAtIso || new Date().toISOString()).slice(0, 40),
+    };
+    if (pass.buyerPhone) payload.buyerPhone = pass.buyerPhone.slice(0, 40);
+    if (pass.buyerName) payload.buyerName = pass.buyerName.slice(0, 120);
+    if (pass.sourcePaymentId) payload.sourcePaymentId = pass.sourcePaymentId.slice(0, 128);
+
+    if (snap.exists()) {
+      await updateDoc(ref, {
+        ...payload,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ...payload,
+        createdAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    try {
+      handleFirestoreOperationError(err, OperationType.WRITE, `${DIAG_PASSES_COLLECTION}/${code}`);
+    } catch {
+      // Non-fatal fallback
+    }
+  }
+}
+
+export async function saveDiagnosticPolicy(
+  policy: DiagnosticPolicy,
+  adminToken?: string | null
+): Promise<{ ok: boolean; policy?: DiagnosticPolicy; error?: string }> {
+  const normalized: DiagnosticPolicy = {
+    paidModeEnabled: Boolean(policy.paidModeEnabled),
+    pricePerDiagnosisTnd: Math.max(0.5, Math.min(100, Number(policy.pricePerDiagnosisTnd) || 1)),
+    freeLaunchDays: Math.max(0, Math.min(365, Math.floor(Number(policy.freeLaunchDays) || 60))),
+    freeWelcomeQuota: Math.max(0, Math.min(10, Math.floor(Number(policy.freeWelcomeQuota) || 1))),
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (canAdminSyncFirestore()) {
+    try {
+      await setDoc(doc(db, SETTINGS_COLLECTION, 'diagnostic_policy'), {
+        paidModeEnabled: normalized.paidModeEnabled,
+        pricePerDiagnosisTnd: normalized.pricePerDiagnosisTnd,
+        freeLaunchDays: normalized.freeLaunchDays,
+        freeWelcomeQuota: normalized.freeWelcomeQuota,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      try {
+        handleFirestoreOperationError(
+          err,
+          OperationType.WRITE,
+          `${SETTINGS_COLLECTION}/diagnostic_policy`
+        );
+      } catch {
+        // Ignore Firestore fallback error
+      }
+    }
+  }
+
+  if (adminToken) {
+    try {
+      const resp = await fetch('/api/admin/diagnostic-policy', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify(normalized),
+      });
+      const data = await resp.json();
+      if (resp.ok && data?.ok && data?.policy) {
+        return { ok: true, policy: data.policy as DiagnosticPolicy };
+      }
+      return { ok: false, error: data?.error || 'POLICY_SAVE_FAILED' };
+    } catch {
+      return { ok: false, error: 'NETWORK_ERROR' };
+    }
+  }
+
+  return { ok: true, policy: normalized };
+}
+
+export async function loadAndSyncDiagnosticPasses(adminToken?: string | null): Promise<{
+  ok: boolean;
+  policy?: DiagnosticPolicy;
+  passes: DiagnosticPass[];
+}> {
+  let serverPolicy: DiagnosticPolicy | undefined;
+  let serverPasses: DiagnosticPass[] = [];
+
+  if (adminToken) {
+    try {
+      const resp = await fetch('/api/admin/diagnostic-passes', {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      const data = await resp.json();
+      if (resp.ok && data?.ok) {
+        serverPolicy = data.policy as DiagnosticPolicy;
+        serverPasses = Array.isArray(data.passes) ? (data.passes as DiagnosticPass[]) : [];
+      }
+    } catch {
+      // Fallback to Firestore
+    }
+  }
+
+  const merged = new Map<string, DiagnosticPass>();
+  for (const p of serverPasses) {
+    merged.set(p.code, p);
+  }
+
+  if (canAdminSyncFirestore()) {
+    try {
+      const snap = await getDocs(query(collection(db, DIAG_PASSES_COLLECTION), limit(200)));
+      snap.forEach((docSnap) => {
+        const d = docSnap.data() as Record<string, unknown>;
+        const code = String(d.code || docSnap.id).toUpperCase();
+        const fsPass: DiagnosticPass = {
+          code,
+          totalCredits: Math.max(1, Math.floor(Number(d.totalCredits ?? 1))),
+          remainingCredits: Math.max(0, Math.floor(Number(d.remainingCredits ?? 0))),
+          amountTnd: Number(d.amountTnd ?? 0),
+          buyerPhone: typeof d.buyerPhone === 'string' ? d.buyerPhone : undefined,
+          buyerName: typeof d.buyerName === 'string' ? d.buyerName : undefined,
+          sourcePaymentId: typeof d.sourcePaymentId === 'string' ? d.sourcePaymentId : undefined,
+          status:
+            d.status === 'revoked'
+              ? 'revoked'
+              : Number(d.remainingCredits ?? 0) === 0
+                ? 'exhausted'
+                : 'active',
+          createdAtIso:
+            typeof d.createdAtIso === 'string' ? d.createdAtIso : new Date().toISOString(),
+        };
+        if (!merged.has(code)) {
+          merged.set(code, fsPass);
+        }
+      });
+    } catch {
+      // Ignore Firestore list error if unauthorized
+    }
+  }
+
+  const allPasses = Array.from(merged.values()).sort((a, b) =>
+    b.createdAtIso.localeCompare(a.createdAtIso)
+  );
+
+  if (adminToken && allPasses.length > serverPasses.length) {
+    try {
+      await fetch('/api/admin/diagnostic-passes', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ action: 'sync', passes: allPasses }),
+      });
+    } catch {
+      // Ignore sync error
+    }
+  }
+
+  return { ok: true, policy: serverPolicy, passes: allPasses };
+}
+
+export async function issueDiagnosticPass(
+  input: {
+    credits: number;
+    amountTnd: number;
+    buyerPhone?: string;
+    buyerName?: string;
+    sourcePaymentId?: string;
+  },
+  adminToken?: string | null
+): Promise<{ ok: boolean; pass?: DiagnosticPass; passes?: DiagnosticPass[]; error?: string }> {
+  if (!adminToken) {
+    return { ok: false, error: 'ADMIN_TOKEN_REQUIRED' };
+  }
+  try {
+    const resp = await fetch('/api/admin/diagnostic-passes', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({
+        action: 'create',
+        credits: input.credits,
+        amountTnd: input.amountTnd,
+        buyerPhone: input.buyerPhone,
+        buyerName: input.buyerName,
+        sourcePaymentId: input.sourcePaymentId,
+      }),
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data?.ok || !data?.pass) {
+      return { ok: false, error: data?.error || 'PASS_CREATE_FAILED' };
+    }
+    const created = data.pass as DiagnosticPass;
+    void syncDiagnosticPassToFirestore(created);
+    return {
+      ok: true,
+      pass: created,
+      passes: Array.isArray(data.passes) ? (data.passes as DiagnosticPass[]) : undefined,
+    };
+  } catch {
+    return { ok: false, error: 'NETWORK_ERROR' };
+  }
+}
+
+export async function revokeDiagnosticPass(
+  code: string,
+  adminToken?: string | null
+): Promise<{ ok: boolean; passes?: DiagnosticPass[]; error?: string }> {
+  if (!adminToken) {
+    return { ok: false, error: 'ADMIN_TOKEN_REQUIRED' };
+  }
+  try {
+    const resp = await fetch('/api/admin/diagnostic-passes', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({ action: 'revoke', code }),
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data?.ok) {
+      return { ok: false, error: data?.error || 'PASS_REVOKE_FAILED' };
+    }
+    const passes = Array.isArray(data.passes) ? (data.passes as DiagnosticPass[]) : [];
+    const target = passes.find((p) => p.code === code);
+    if (target) {
+      void syncDiagnosticPassToFirestore(target);
+    }
+    return { ok: true, passes };
+  } catch {
+    return { ok: false, error: 'NETWORK_ERROR' };
+  }
 }

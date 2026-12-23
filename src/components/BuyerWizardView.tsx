@@ -42,17 +42,20 @@ import {
   FuelType,
   Governorate,
   Language,
+  MechanicWorkshop,
   Merchant,
   PartRequest,
   PreferredCondition,
 } from '../types/marketplace';
 import { CarBrandGlyph, PartImage } from './BrandMark';
 import { SponsoredAdSlot } from './SponsoredAdSlot';
+import { AutoExpertChallengeSection } from './AutoExpertChallengeSection';
 
 interface BuyerWizardViewProps {
   lang: Language;
   t: TranslationBundle;
   merchants: Merchant[];
+  mechanics?: MechanicWorkshop[];
   verifiedMerchantCount: number;
   avgResponseMinutes: number;
   wizardRef: React.RefObject<HTMLDivElement | null>;
@@ -66,12 +69,14 @@ interface BuyerWizardViewProps {
   onTrackAdClick: (campaignId: string) => void;
   onCreateRequest: (input: CreateRequestInput) => PartRequest;
   onNavigateToQuotes: (requestId?: string) => void;
+  onOpenMechanicsSpace?: () => void;
 }
 
 export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
   lang,
   t,
   merchants,
+  mechanics = [],
   verifiedMerchantCount,
   avgResponseMinutes,
   wizardRef,
@@ -80,6 +85,7 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
   onTrackAdClick,
   onCreateRequest,
   onNavigateToQuotes,
+  onOpenMechanicsSpace,
 }) => {
   const { settings: liveSettings } = useAppSettings();
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -1084,6 +1090,24 @@ export const BuyerWizardView: React.FC<BuyerWizardViewProps> = ({
           </div>
         </aside>
       </section>
+
+      {/* Interactive Multimodal Car Fault & Part Diagnostic Assistant + Founder Card */}
+      <AutoExpertChallengeSection
+        lang={lang}
+        merchants={merchants}
+        mechanics={mechanics}
+        activeGovernorateId={governorateId}
+        onPrefillPartRequest={(prefillPart, prefillGovId, photoDataUrl) => {
+          setSubmittedRequest(null);
+          setPartName(prefillPart);
+          if (photoDataUrl) setPhotoUrl(photoDataUrl);
+          setGovernorateId(prefillGovId);
+          setSelectedRegion(getRegionForGovernorate(prefillGovId).id);
+          setStep(2);
+          scrollToWizard();
+        }}
+        onOpenMechanicsSpace={onOpenMechanicsSpace}
+      />
 
       {/* 4. Interactive National Verified Network & 24-Governorate Explorer */}
       <section className="fluent-card rounded-xl p-6 sm:p-8 space-y-6">

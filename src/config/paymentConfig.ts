@@ -12,6 +12,7 @@ export {
   OUTREACH_WEBHOOK_URL,
   OUTREACH_AI_SYSTEM_PROMPT,
   BILLING_PLANS,
+  DIAGNOSTIC_PASS_PACKS,
   getBillingPlanById,
   calculateEscrowBreakdown,
   buildTelegramShareUrl,

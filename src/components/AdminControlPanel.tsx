@@ -2425,6 +2425,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
           lang={lang}
           merchants={merchants}
           adminEmail={adminEmail}
+          adminToken={adminToken}
         />
       )}
 

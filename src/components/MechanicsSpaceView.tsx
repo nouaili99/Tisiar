@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Award,
   Check,
   CheckCircle2,
   Copy,
@@ -18,6 +19,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
+import { FounderCardModal } from './FounderCardModal';
 import { getTelegramUrl, getWhatsAppUrl, useAppSettings } from '../context/SettingsContext';
 import { getPlatformShortUrl } from '../services/shortLinkService';
 import {
@@ -32,6 +34,7 @@ import {
   Language,
   MechanicServiceType,
   MechanicWorkshop,
+  Merchant,
 } from '../types/marketplace';
 
 const ALL_MECHANIC_SERVICES: MechanicServiceType[] = [
@@ -49,6 +52,7 @@ interface MechanicsSpaceViewProps {
   lang: Language;
   t: TranslationBundle;
   mechanics: MechanicWorkshop[];
+  merchants?: Merchant[];
   onRegisterMechanic: (input: CreateMechanicInput) => void;
   onOrderPartAsMechanic: (workshop?: MechanicWorkshop) => void;
 }
@@ -57,6 +61,7 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
   lang,
   t,
   mechanics,
+  merchants = [],
   onRegisterMechanic,
   onOrderPartAsMechanic,
 }) => {
@@ -70,6 +75,11 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
 
   const [showRegisterModal, setShowRegisterModal] = useState(false);
   const [submissionSuccess, setSubmissionSuccess] = useState(false);
+  const [founderCardOpen, setFounderCardOpen] = useState(false);
+  const [lastRegisteredPartner, setLastRegisteredPartner] = useState<{
+    name: string;
+    govId: string;
+  } | null>(null);
   const [contactWorkshop, setContactWorkshop] = useState<MechanicWorkshop | null>(null);
   const [copiedPhone, setCopiedPhone] = useState(false);
 
@@ -163,6 +173,10 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
       verificationStatus: 'pending',
     });
 
+    setLastRegisteredPartner({
+      name: workshopNameAr.trim() || workshopNameFr.trim(),
+      govId: regGovId,
+    });
     setWorkshopNameAr('');
     setWorkshopNameFr('');
     setRegDistrict('');
@@ -215,6 +229,15 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => setFounderCardOpen(true)}
+            className="h-11 px-4 inline-flex items-center gap-2 rounded-lg text-sm font-semibold border border-[#D4DBE4] dark:border-white/[0.12] bg-white/75 dark:bg-white/[0.04] text-[#1B1B1B] dark:text-[#F5F5F5] hover:bg-white dark:hover:bg-white/[0.08] transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Award className="w-4 h-4 text-[#C59B27]" />
+            <span>{lang === 'ar' ? 'بطاقة الشريك المؤسس' : 'Carte Fondateur'}</span>
+          </button>
+
           <button
             type="button"
             onClick={() => onOrderPartAsMechanic()}
@@ -279,6 +302,18 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
                       : `Telegram ${liveSettings.telegram_handle}`}
                   </span>
                 </a>
+                <button
+                  type="button"
+                  onClick={() => setFounderCardOpen(true)}
+                  className="h-8 px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 bg-[#0067C0] hover:bg-[#0056A3] text-white cursor-pointer"
+                >
+                  <Award className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {lang === 'ar'
+                      ? 'تنزيل بطاقة «شريك مؤسس» لورشتك'
+                      : 'Télécharger votre Carte Fondateur'}
+                  </span>
+                </button>
               </div>
             </div>
           </div>
@@ -808,6 +843,17 @@ export const MechanicsSpaceView: React.FC<MechanicsSpaceViewProps> = ({
           </div>
         </div>
       )}
+
+      <FounderCardModal
+        open={founderCardOpen}
+        onClose={() => setFounderCardOpen(false)}
+        lang={lang}
+        merchants={merchants}
+        mechanics={mechanics}
+        initialName={lastRegisteredPartner?.name || ''}
+        initialGovernorateId={lastRegisteredPartner?.govId || (govFilter !== 'all' ? govFilter : 'tunis')}
+        initialRole="mechanic"
+      />
     </div>
   );
 };

@@ -1,6 +1,6 @@
 {
   "name": "Qit'a TN — قطعة تونس",
   "description": "Tunisian luxury bilingual car spare parts marketplace connecting vehicle owners and certified mechanics with verified dealers and reputable scrapyards across all 24 governorates.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

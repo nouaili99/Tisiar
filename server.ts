@@ -251,16 +251,21 @@ async function startServer() {
   const app = express();
   const httpServer = http.createServer(app);
   app.set('trust proxy', 1);
-  app.use(
-    express.json({
-      limit: '1mb',
-      verify: (req, _res, buf) => {
-        if (req.url?.startsWith('/api/whatsapp/webhook')) {
-          (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
-        }
-      },
-    })
-  );
+  const defaultJsonParser = express.json({
+    limit: '1mb',
+    verify: (req, _res, buf) => {
+      if (req.url?.startsWith('/api/whatsapp/webhook')) {
+        (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
+      }
+    },
+  });
+  app.use((req, res, next) => {
+    if (req.path === '/api/diagnose') {
+      next();
+      return;
+    }
+    defaultJsonParser(req, res, next);
+  });
 
   // Admin auth status (no secrets exposed)
   app.get('/api/admin/status', (req, res) => {
@@ -1061,6 +1066,720 @@ async function startServer() {
         ok: false,
         fallback: true,
         error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  });
+
+  // Multimodal Car Fault & Part Diagnostic Assistant (image + audio/voice + description via gemini-helium)
+  interface DiagnosticResultPayload {
+    diagnosisTitle: string;
+    explanation: string;
+    suggestedPartAr: string;
+    suggestedPartFr: string;
+    urgency: 'urgent' | 'soon' | 'normal';
+    mechanicChecks: string[];
+    safetyNote: string;
+  }
+
+  const ALLOWED_DIAG_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+  const ALLOWED_DIAG_AUDIO_MIMES = new Set([
+    'audio/ogg',
+    'audio/mpeg',
+    'audio/mp3',
+    'audio/wav',
+    'audio/webm',
+    'audio/mp4',
+    'audio/aac',
+  ]);
+  const diagnoseRateLimiter = new Map<string, { count: number; resetAt: number }>();
+
+  function normalizeDiagMime(raw: string, allowed: Set<string>): string | null {
+    const clean = raw.split(';')[0].trim().toLowerCase();
+    if (!allowed.has(clean)) return null;
+    return clean === 'audio/mp3' ? 'audio/mpeg' : clean;
+  }
+
+  function isValidBase64Payload(raw: string): boolean {
+    if (!raw || raw.length > 5_600_000) return false;
+    return /^[A-Za-z0-9+/=]+$/.test(raw);
+  }
+
+  async function runMultimodalCarDiagnosis(params: {
+    lang: 'ar' | 'fr';
+    description?: string;
+    vehicleContext?: string;
+    image?: { mimeType: string; base64: string } | null;
+    audio?: { mimeType: string; base64: string } | null;
+  }): Promise<DiagnosticResultPayload> {
+    if (!aiClient) {
+      throw new Error('GEMINI_NOT_CONFIGURED');
+    }
+
+    const parts: Array<
+      | { type: 'image'; mime_type: string; data: string }
+      | { type: 'audio'; mime_type: string; data: string }
+      | { type: 'text'; text: string }
+    > = [];
+
+    if (params.image) {
+      parts.push({
+        type: 'image',
+        mime_type: params.image.mimeType,
+        data: params.image.base64,
+      });
+    }
+    if (params.audio) {
+      parts.push({
+        type: 'audio',
+        mime_type: params.audio.mimeType,
+        data: params.audio.base64,
+      });
+    }
+
+    const textLines = [
+      params.vehicleContext ? `Vehicle: ${params.vehicleContext}` : '',
+      params.description ? `Symptoms / Note: ${params.description}` : '',
+      !params.description && params.image
+        ? 'Please identify the car part, dashboard warning light, or visible mechanical issue shown in this image.'
+        : '',
+      !params.description && params.audio
+        ? 'Please listen carefully to this engine/car sound or spoken description and diagnose the probable mechanical fault and part.'
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    parts.push({ type: 'text', text: textLines || 'Diagnose this vehicle issue.' });
+
+    const outputLanguage = params.lang === 'fr' ? 'French' : 'clear Tunisian-friendly Arabic';
+    const interaction = await aiClient.interactions.create({
+      model: 'gemini-helium',
+      system_instruction: `You are Texiar's master automotive diagnostician for Tunisia (Peugeot, Renault, Volkswagen, Hyundai, Kia, Toyota, Dacia, Isuzu, Fiat). Analyze any provided car photo, engine sound/voice recording, and symptom text carefully. Reply in ${outputLanguage} for diagnosisTitle, explanation, mechanicChecks, and safetyNote. Always provide suggestedPartAr (Arabic + Tunisian common mechanic term) and suggestedPartFr (standard French auto part name). If the photo or audio is unclear or unrelated to cars, state that honestly and ask for a clearer photo, recording, or symptom description instead of guessing wildly.`,
+      input: parts,
+      store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            diagnosisTitle: {
+              type: 'string',
+              description: 'Concise fault title in the requested language.',
+            },
+            explanation: {
+              type: 'string',
+              description: '2-3 practical sentences explaining what the evidence shows.',
+            },
+            suggestedPartAr: {
+              type: 'string',
+              description: 'Likely part name in Arabic / Tunisian workshop terminology.',
+            },
+            suggestedPartFr: {
+              type: 'string',
+              description: 'Likely part name in French.',
+            },
+            urgency: {
+              type: 'string',
+              enum: ['urgent', 'soon', 'normal'],
+              description: 'Safety urgency: urgent, soon, or normal.',
+            },
+            mechanicChecks: {
+              type: 'array',
+              items: { type: 'string' },
+              description: '2 to 3 concise next checks for driver or mechanic.',
+            },
+            safetyNote: {
+              type: 'string',
+              description: 'Brief reminder that a certified mechanic inspection confirms the final diagnosis.',
+            },
+          },
+          required: [
+            'diagnosisTitle',
+            'explanation',
+            'suggestedPartAr',
+            'suggestedPartFr',
+            'urgency',
+            'mechanicChecks',
+            'safetyNote',
+          ],
+        },
+      },
+    });
+
+    const rawJson = interaction.output_text?.trim();
+    if (!rawJson) {
+      throw new Error('EMPTY_AI_DIAGNOSIS');
+    }
+
+    const parsed = JSON.parse(rawJson) as Partial<DiagnosticResultPayload>;
+    const urgency: 'urgent' | 'soon' | 'normal' =
+      parsed.urgency === 'urgent' || parsed.urgency === 'soon' || parsed.urgency === 'normal'
+        ? parsed.urgency
+        : 'soon';
+
+    return {
+      diagnosisTitle: String(parsed.diagnosisTitle || '').trim().slice(0, 140),
+      explanation: String(parsed.explanation || '').trim().slice(0, 700),
+      suggestedPartAr: String(parsed.suggestedPartAr || '').trim().slice(0, 120),
+      suggestedPartFr: String(parsed.suggestedPartFr || '').trim().slice(0, 120),
+      urgency,
+      mechanicChecks: Array.isArray(parsed.mechanicChecks)
+        ? parsed.mechanicChecks.map((item) => String(item).trim().slice(0, 160)).filter(Boolean).slice(0, 4)
+        : [],
+      safetyNote: String(parsed.safetyNote || '').trim().slice(0, 240),
+    };
+  }
+
+  // Diagnostic Monetization: Free 2-Month Launch -> 1 TND/Diagnosis via D17 Pass Codes
+  interface DiagnosticPolicyRecord {
+    paidModeEnabled: boolean;
+    pricePerDiagnosisTnd: number;
+    freeLaunchDays: number;
+    freeWelcomeQuota: number;
+    updatedAt: string;
+  }
+
+  interface DiagnosticPassRecord {
+    code: string;
+    totalCredits: number;
+    remainingCredits: number;
+    amountTnd: number;
+    buyerPhone?: string;
+    buyerName?: string;
+    sourcePaymentId?: string;
+    status: 'active' | 'exhausted' | 'revoked';
+    createdAtIso: string;
+    updatedAtIso: string;
+  }
+
+  interface DiagnosticUsageState {
+    webFreeUsedByIp: Record<string, number>;
+    tgFreeUsedByUser: Record<string, number>;
+    tgPassByUser: Record<string, string>;
+  }
+
+  const DIAG_POLICY_FILE = path.join(process.cwd(), '.data', 'diagnostic-policy.json');
+  const DIAG_PASSES_FILE = path.join(process.cwd(), '.data', 'diagnostic-passes.json');
+  const DIAG_USAGE_FILE = path.join(process.cwd(), '.data', 'diagnostic-usage.json');
+
+  const DEFAULT_DIAG_POLICY: DiagnosticPolicyRecord = {
+    paidModeEnabled: false,
+    pricePerDiagnosisTnd: 1,
+    freeLaunchDays: 60,
+    freeWelcomeQuota: 1,
+    updatedAt: new Date().toISOString(),
+  };
+
+  function ensureDataDir(): void {
+    const dir = path.dirname(DIAG_POLICY_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  }
+
+  function readDiagnosticPolicy(): DiagnosticPolicyRecord {
+    try {
+      if (fs.existsSync(DIAG_POLICY_FILE)) {
+        const parsed = JSON.parse(fs.readFileSync(DIAG_POLICY_FILE, 'utf8')) as Partial<DiagnosticPolicyRecord>;
+        return {
+          paidModeEnabled: Boolean(parsed.paidModeEnabled),
+          pricePerDiagnosisTnd:
+            typeof parsed.pricePerDiagnosisTnd === 'number' && parsed.pricePerDiagnosisTnd >= 0.5
+              ? Math.min(100, parsed.pricePerDiagnosisTnd)
+              : 1,
+          freeLaunchDays:
+            typeof parsed.freeLaunchDays === 'number' && parsed.freeLaunchDays >= 0
+              ? Math.min(365, Math.floor(parsed.freeLaunchDays))
+              : 60,
+          freeWelcomeQuota:
+            typeof parsed.freeWelcomeQuota === 'number' && parsed.freeWelcomeQuota >= 0
+              ? Math.min(10, Math.floor(parsed.freeWelcomeQuota))
+              : 1,
+          updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+        };
+      }
+    } catch {
+      // Fallback cleanly
+    }
+    return { ...DEFAULT_DIAG_POLICY };
+  }
+
+  function writeDiagnosticPolicy(next: DiagnosticPolicyRecord): void {
+    try {
+      ensureDataDir();
+      fs.writeFileSync(DIAG_POLICY_FILE, JSON.stringify(next, null, 2), 'utf8');
+    } catch {
+      // Ignore write failures
+    }
+  }
+
+  function readDiagnosticPasses(): DiagnosticPassRecord[] {
+    try {
+      if (fs.existsSync(DIAG_PASSES_FILE)) {
+        const raw = JSON.parse(fs.readFileSync(DIAG_PASSES_FILE, 'utf8'));
+        if (Array.isArray(raw)) return raw as DiagnosticPassRecord[];
+      }
+    } catch {
+      // Ignore
+    }
+    return [];
+  }
+
+  function writeDiagnosticPasses(passes: DiagnosticPassRecord[]): void {
+    try {
+      ensureDataDir();
+      fs.writeFileSync(DIAG_PASSES_FILE, JSON.stringify(passes.slice(0, 5000), null, 2), 'utf8');
+    } catch {
+      // Ignore
+    }
+  }
+
+  function readDiagnosticUsage(): DiagnosticUsageState {
+    try {
+      if (fs.existsSync(DIAG_USAGE_FILE)) {
+        const parsed = JSON.parse(fs.readFileSync(DIAG_USAGE_FILE, 'utf8')) as Partial<DiagnosticUsageState>;
+        return {
+          webFreeUsedByIp:
+            parsed.webFreeUsedByIp && typeof parsed.webFreeUsedByIp === 'object'
+              ? parsed.webFreeUsedByIp
+              : {},
+          tgFreeUsedByUser:
+            parsed.tgFreeUsedByUser && typeof parsed.tgFreeUsedByUser === 'object'
+              ? parsed.tgFreeUsedByUser
+              : {},
+          tgPassByUser:
+            parsed.tgPassByUser && typeof parsed.tgPassByUser === 'object'
+              ? parsed.tgPassByUser
+              : {},
+        };
+      }
+    } catch {
+      // Ignore
+    }
+    return { webFreeUsedByIp: {}, tgFreeUsedByUser: {}, tgPassByUser: {} };
+  }
+
+  function writeDiagnosticUsage(usage: DiagnosticUsageState): void {
+    try {
+      ensureDataDir();
+      fs.writeFileSync(DIAG_USAGE_FILE, JSON.stringify(usage, null, 2), 'utf8');
+    } catch {
+      // Ignore
+    }
+  }
+
+  function normalizePassCode(raw: unknown): string {
+    if (typeof raw !== 'string') return '';
+    return raw.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 48);
+  }
+
+  function generateDiagnosticPassCode(): string {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const bytes = crypto.randomBytes(8);
+    let part1 = '';
+    let part2 = '';
+    for (let i = 0; i < 4; i++) {
+      part1 += alphabet[bytes[i] % alphabet.length];
+      part2 += alphabet[bytes[i + 4] % alphabet.length];
+    }
+    return `TXR-${part1}-${part2}`;
+  }
+
+  function authorizeDiagnosticUsage(
+    channel: 'web' | 'telegram',
+    actorKey: string,
+    explicitCode?: string
+  ): {
+    allowed: boolean;
+    mode: 'free_launch' | 'pass' | 'welcome_free';
+    policy: DiagnosticPolicyRecord;
+    passCode?: string;
+    remainingCredits?: number;
+    welcomeRemaining: number;
+  } {
+    const policy = readDiagnosticPolicy();
+    const usage = readDiagnosticUsage();
+    const usedMap = channel === 'web' ? usage.webFreeUsedByIp : usage.tgFreeUsedByUser;
+    const usedCount = usedMap[actorKey] ?? 0;
+    const welcomeRemaining = Math.max(0, policy.freeWelcomeQuota - usedCount);
+
+    const normalizedCode =
+      normalizePassCode(explicitCode) ||
+      (channel === 'telegram' ? normalizePassCode(usage.tgPassByUser[actorKey]) : '');
+
+    if (normalizedCode) {
+      const passes = readDiagnosticPasses();
+      const found = passes.find((p) => p.code === normalizedCode);
+      if (found && found.status === 'active' && found.remainingCredits > 0) {
+        return {
+          allowed: true,
+          mode: 'pass',
+          policy,
+          passCode: found.code,
+          remainingCredits: found.remainingCredits,
+          welcomeRemaining,
+        };
+      }
+    }
+
+    if (!policy.paidModeEnabled) {
+      return {
+        allowed: true,
+        mode: 'free_launch',
+        policy,
+        welcomeRemaining,
+      };
+    }
+
+    if (welcomeRemaining > 0) {
+      return {
+        allowed: true,
+        mode: 'welcome_free',
+        policy,
+        welcomeRemaining,
+      };
+    }
+
+    return {
+      allowed: false,
+      mode: 'pass',
+      policy,
+      welcomeRemaining: 0,
+    };
+  }
+
+  function consumeDiagnosticCredit(
+    channel: 'web' | 'telegram',
+    actorKey: string,
+    authInfo: ReturnType<typeof authorizeDiagnosticUsage>
+  ): { remainingCredits?: number; welcomeRemaining: number } {
+    if (authInfo.mode === 'pass' && authInfo.passCode) {
+      const passes = readDiagnosticPasses();
+      const idx = passes.findIndex((p) => p.code === authInfo.passCode);
+      if (idx >= 0) {
+        const nextRemaining = Math.max(0, passes[idx].remainingCredits - 1);
+        passes[idx] = {
+          ...passes[idx],
+          remainingCredits: nextRemaining,
+          status: nextRemaining === 0 ? 'exhausted' : passes[idx].status,
+          updatedAtIso: new Date().toISOString(),
+        };
+        writeDiagnosticPasses(passes);
+        return { remainingCredits: nextRemaining, welcomeRemaining: authInfo.welcomeRemaining };
+      }
+    }
+
+    if (authInfo.mode === 'welcome_free') {
+      const usage = readDiagnosticUsage();
+      const map = channel === 'web' ? usage.webFreeUsedByIp : usage.tgFreeUsedByUser;
+      map[actorKey] = (map[actorKey] ?? 0) + 1;
+      const keys = Object.keys(map);
+      if (keys.length > 2000) delete map[keys[0]];
+      writeDiagnosticUsage(usage);
+      const nextWelcome = Math.max(0, authInfo.policy.freeWelcomeQuota - map[actorKey]);
+      return { welcomeRemaining: nextWelcome };
+    }
+
+    return { welcomeRemaining: authInfo.welcomeRemaining };
+  }
+
+  // Best-effort startup sync of public diagnostic_policy from Firestore
+  void (async () => {
+    try {
+      const cfgPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+      if (!fs.existsSync(cfgPath)) return;
+      const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as {
+        projectId?: string;
+        firestoreDatabaseId?: string;
+      };
+      if (!cfg.projectId) return;
+      const dbId = cfg.firestoreDatabaseId || '(default)';
+      const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/${encodeURIComponent(dbId)}/documents/platform_settings/diagnostic_policy`;
+      const resp = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      if (!resp.ok) return;
+      const docJson = (await resp.json()) as {
+        fields?: Record<string, { booleanValue?: boolean; integerValue?: string; doubleValue?: number }>;
+      };
+      const f = docJson.fields;
+      if (!f) return;
+      const remotePolicy: DiagnosticPolicyRecord = {
+        paidModeEnabled: Boolean(f.paidModeEnabled?.booleanValue),
+        pricePerDiagnosisTnd: Number(
+          f.pricePerDiagnosisTnd?.doubleValue ?? f.pricePerDiagnosisTnd?.integerValue ?? 1
+        ),
+        freeLaunchDays: Number(f.freeLaunchDays?.integerValue ?? 60),
+        freeWelcomeQuota: Number(f.freeWelcomeQuota?.integerValue ?? 1),
+        updatedAt: new Date().toISOString(),
+      };
+      writeDiagnosticPolicy(remotePolicy);
+    } catch {
+      // Keep local policy file
+    }
+  })();
+
+  app.get('/api/diagnostic/status', (req, res) => {
+    const ip = req.ip || 'unknown';
+    const rawCode = typeof req.query.code === 'string' ? req.query.code : '';
+    const authInfo = authorizeDiagnosticUsage('web', ip, rawCode);
+    const cleanCode = normalizePassCode(rawCode);
+    const foundPass = cleanCode
+      ? readDiagnosticPasses().find((p) => p.code === cleanCode) || null
+      : null;
+
+    res.json({
+      ok: true,
+      policy: authInfo.policy,
+      welcomeRemaining: authInfo.welcomeRemaining,
+      passStatus: foundPass
+        ? {
+            code: foundPass.code,
+            remainingCredits: foundPass.remainingCredits,
+            totalCredits: foundPass.totalCredits,
+            status: foundPass.status,
+          }
+        : null,
+    });
+  });
+
+  app.post('/api/diagnostic/verify-pass', (req, res) => {
+    const code = normalizePassCode(req.body?.code);
+    if (!code) {
+      res.status(400).json({ ok: false, error: 'PASS_CODE_REQUIRED' });
+      return;
+    }
+    const found = readDiagnosticPasses().find((p) => p.code === code);
+    if (!found) {
+      res.status(404).json({ ok: false, error: 'PASS_NOT_FOUND' });
+      return;
+    }
+    res.json({
+      ok: true,
+      pass: {
+        code: found.code,
+        remainingCredits: found.remainingCredits,
+        totalCredits: found.totalCredits,
+        status: found.status,
+      },
+    });
+  });
+
+  app.post('/api/admin/diagnostic-policy', (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    const current = readDiagnosticPolicy();
+    const next: DiagnosticPolicyRecord = {
+      paidModeEnabled:
+        typeof req.body?.paidModeEnabled === 'boolean'
+          ? req.body.paidModeEnabled
+          : current.paidModeEnabled,
+      pricePerDiagnosisTnd:
+        typeof req.body?.pricePerDiagnosisTnd === 'number' && req.body.pricePerDiagnosisTnd >= 0.5
+          ? Math.min(100, Number(req.body.pricePerDiagnosisTnd))
+          : current.pricePerDiagnosisTnd,
+      freeLaunchDays:
+        typeof req.body?.freeLaunchDays === 'number' && req.body.freeLaunchDays >= 0
+          ? Math.min(365, Math.floor(req.body.freeLaunchDays))
+          : current.freeLaunchDays,
+      freeWelcomeQuota:
+        typeof req.body?.freeWelcomeQuota === 'number' && req.body.freeWelcomeQuota >= 0
+          ? Math.min(10, Math.floor(req.body.freeWelcomeQuota))
+          : current.freeWelcomeQuota,
+      updatedAt: new Date().toISOString(),
+    };
+    writeDiagnosticPolicy(next);
+    res.json({ ok: true, policy: next });
+  });
+
+  app.get('/api/admin/diagnostic-passes', (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    res.json({
+      ok: true,
+      policy: readDiagnosticPolicy(),
+      passes: readDiagnosticPasses(),
+    });
+  });
+
+  app.post('/api/admin/diagnostic-passes', (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    const action = typeof req.body?.action === 'string' ? req.body.action : 'create';
+    const passes = readDiagnosticPasses();
+
+    if (action === 'sync' && Array.isArray(req.body?.passes)) {
+      const map = new Map<string, DiagnosticPassRecord>();
+      for (const p of passes) map.set(p.code, p);
+      for (const raw of req.body.passes as Array<Partial<DiagnosticPassRecord>>) {
+        const code = normalizePassCode(raw.code);
+        if (!code) continue;
+        const existing = map.get(code);
+        if (!existing || (raw.updatedAtIso && raw.updatedAtIso > existing.updatedAtIso)) {
+          const total = Math.max(1, Math.min(1000, Math.floor(Number(raw.totalCredits) || 1)));
+          const rem = Math.max(0, Math.min(total, Math.floor(Number(raw.remainingCredits) ?? total)));
+          map.set(code, {
+            code,
+            totalCredits: total,
+            remainingCredits: rem,
+            amountTnd: Math.max(0, Math.min(10000, Number(raw.amountTnd) || 0)),
+            buyerPhone: typeof raw.buyerPhone === 'string' ? raw.buyerPhone.slice(0, 40) : undefined,
+            buyerName: typeof raw.buyerName === 'string' ? raw.buyerName.slice(0, 120) : undefined,
+            sourcePaymentId:
+              typeof raw.sourcePaymentId === 'string' ? raw.sourcePaymentId.slice(0, 128) : undefined,
+            status:
+              raw.status === 'revoked'
+                ? 'revoked'
+                : rem === 0
+                  ? 'exhausted'
+                  : 'active',
+            createdAtIso: typeof raw.createdAtIso === 'string' ? raw.createdAtIso : new Date().toISOString(),
+            updatedAtIso: typeof raw.updatedAtIso === 'string' ? raw.updatedAtIso : new Date().toISOString(),
+          });
+        }
+      }
+      const merged = Array.from(map.values()).sort((a, b) =>
+        b.createdAtIso.localeCompare(a.createdAtIso)
+      );
+      writeDiagnosticPasses(merged);
+      res.json({ ok: true, passes: merged });
+      return;
+    }
+
+    if (action === 'revoke') {
+      const code = normalizePassCode(req.body?.code);
+      const updated = passes.map((p) =>
+        p.code === code
+          ? { ...p, status: 'revoked' as const, updatedAtIso: new Date().toISOString() }
+          : p
+      );
+      writeDiagnosticPasses(updated);
+      res.json({ ok: true, passes: updated });
+      return;
+    }
+
+    const totalCredits = Math.max(1, Math.min(1000, Math.floor(Number(req.body?.credits) || 1)));
+    const amountTnd = Math.max(0, Math.min(10000, Number(req.body?.amountTnd ?? totalCredits)));
+    const requestedCode = normalizePassCode(req.body?.code);
+    let code = requestedCode || generateDiagnosticPassCode();
+    while (!requestedCode && passes.some((p) => p.code === code)) {
+      code = generateDiagnosticPassCode();
+    }
+    const nowIso = new Date().toISOString();
+    const record: DiagnosticPassRecord = {
+      code,
+      totalCredits,
+      remainingCredits: totalCredits,
+      amountTnd,
+      buyerPhone:
+        typeof req.body?.buyerPhone === 'string' ? req.body.buyerPhone.trim().slice(0, 40) : undefined,
+      buyerName:
+        typeof req.body?.buyerName === 'string' ? req.body.buyerName.trim().slice(0, 120) : undefined,
+      sourcePaymentId:
+        typeof req.body?.sourcePaymentId === 'string'
+          ? req.body.sourcePaymentId.trim().slice(0, 128)
+          : undefined,
+      status: 'active',
+      createdAtIso: nowIso,
+      updatedAtIso: nowIso,
+    };
+    const next = [record, ...passes.filter((p) => p.code !== code)];
+    writeDiagnosticPasses(next);
+    res.json({ ok: true, pass: record, passes: next });
+  });
+
+  app.post('/api/diagnose', express.json({ limit: '6mb' }), async (req, res) => {
+    const ip = req.ip || 'unknown';
+    const now = Date.now();
+    const bucket = diagnoseRateLimiter.get(ip);
+    if (bucket && now < bucket.resetAt && bucket.count >= 12) {
+      res.status(429).json({ ok: false, error: 'RATE_LIMITED' });
+      return;
+    }
+    if (!bucket || now >= bucket.resetAt) {
+      diagnoseRateLimiter.set(ip, { count: 1, resetAt: now + 10 * 60 * 1000 });
+    } else {
+      bucket.count += 1;
+    }
+    if (diagnoseRateLimiter.size > 500) {
+      const oldestIp = diagnoseRateLimiter.keys().next().value;
+      if (oldestIp) diagnoseRateLimiter.delete(oldestIp);
+    }
+
+    const lang: 'ar' | 'fr' = req.body?.lang === 'fr' ? 'fr' : 'ar';
+    const passCode = normalizePassCode(req.body?.passCode);
+    const description =
+      typeof req.body?.description === 'string' ? req.body.description.trim().slice(0, 1200) : '';
+    const vehicleContext =
+      typeof req.body?.vehicleContext === 'string'
+        ? req.body.vehicleContext.trim().slice(0, 180)
+        : '';
+
+    const authInfo = authorizeDiagnosticUsage('web', ip, passCode);
+    if (!authInfo.allowed) {
+      res.status(402).json({
+        ok: false,
+        error: 'DIAGNOSTIC_PAYMENT_REQUIRED',
+        priceTnd: authInfo.policy.pricePerDiagnosisTnd,
+        welcomeRemaining: authInfo.welcomeRemaining,
+      });
+      return;
+    }
+
+    let imagePayload: { mimeType: string; base64: string } | null = null;
+    if (req.body?.image && typeof req.body.image === 'object') {
+      const rawMime = typeof req.body.image.mimeType === 'string' ? req.body.image.mimeType : '';
+      const rawData = typeof req.body.image.base64 === 'string' ? req.body.image.base64.trim() : '';
+      const mimeType = normalizeDiagMime(rawMime, ALLOWED_DIAG_IMAGE_MIMES);
+      if (!mimeType || !isValidBase64Payload(rawData)) {
+        res.status(400).json({ ok: false, error: 'INVALID_IMAGE_INPUT' });
+        return;
+      }
+      imagePayload = { mimeType, base64: rawData };
+    }
+
+    let audioPayload: { mimeType: string; base64: string } | null = null;
+    if (req.body?.audio && typeof req.body.audio === 'object') {
+      const rawMime = typeof req.body.audio.mimeType === 'string' ? req.body.audio.mimeType : '';
+      const rawData = typeof req.body.audio.base64 === 'string' ? req.body.audio.base64.trim() : '';
+      const mimeType = normalizeDiagMime(rawMime, ALLOWED_DIAG_AUDIO_MIMES);
+      if (!mimeType || !isValidBase64Payload(rawData)) {
+        res.status(400).json({ ok: false, error: 'INVALID_AUDIO_INPUT' });
+        return;
+      }
+      audioPayload = { mimeType, base64: rawData };
+    }
+
+    if (!description && !imagePayload && !audioPayload) {
+      res.status(400).json({ ok: false, error: 'DIAGNOSTIC_INPUT_REQUIRED' });
+      return;
+    }
+
+    if (!aiClient) {
+      res.status(503).json({ ok: false, error: 'GEMINI_NOT_CONFIGURED' });
+      return;
+    }
+
+    try {
+      const diagnosis = await runMultimodalCarDiagnosis({
+        lang,
+        description,
+        vehicleContext,
+        image: imagePayload,
+        audio: audioPayload,
+      });
+      aiAcquisitionMetrics.aiDraftsGenerated += 1;
+      const consumed = consumeDiagnosticCredit('web', ip, authInfo);
+      res.json({
+        ok: true,
+        diagnosis,
+        model: 'gemini-helium',
+        billing: {
+          mode: authInfo.mode,
+          paidModeEnabled: authInfo.policy.paidModeEnabled,
+          passCode: authInfo.passCode || null,
+          remainingCredits: consumed.remainingCredits ?? null,
+          welcomeRemaining: consumed.welcomeRemaining,
+        },
+      });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'DIAGNOSIS_FAILED',
       });
     }
   });
@@ -2417,6 +3136,83 @@ async function startServer() {
     return '';
   }
 
+  async function downloadTelegramMediaFile(
+    fileId: string,
+    kind: 'image' | 'audio'
+  ): Promise<{ mimeType: string; base64: string } | null> {
+    const botToken = getTelegramBotToken();
+    if (!botToken || !fileId) return null;
+
+    const info = await telegramApiCall<{ file_path?: string; file_size?: number }>('getFile', {
+      file_id: fileId,
+    });
+    const filePath = typeof info.result?.file_path === 'string' ? info.result.file_path.trim() : '';
+    const fileSize = typeof info.result?.file_size === 'number' ? info.result.file_size : 0;
+    if (!info.ok || !filePath || fileSize > 4_200_000) return null;
+    if (filePath.includes('..') || !/^[a-zA-Z0-9_\-/]+\.[a-zA-Z0-9]{1,8}$/.test(filePath)) {
+      return null;
+    }
+
+    const ext = path.extname(filePath).toLowerCase().replace('.', '');
+    let mimeType = '';
+    if (kind === 'image') {
+      if (ext === 'jpg' || ext === 'jpeg') mimeType = 'image/jpeg';
+      else if (ext === 'png') mimeType = 'image/png';
+      else if (ext === 'webp') mimeType = 'image/webp';
+      else mimeType = 'image/jpeg';
+    } else {
+      if (ext === 'oga' || ext === 'ogg') mimeType = 'audio/ogg';
+      else if (ext === 'mp3') mimeType = 'audio/mpeg';
+      else if (ext === 'wav') mimeType = 'audio/wav';
+      else if (ext === 'm4a' || ext === 'mp4') mimeType = 'audio/mp4';
+      else if (ext === 'webm') mimeType = 'audio/webm';
+      else if (ext === 'aac') mimeType = 'audio/aac';
+      else mimeType = 'audio/ogg';
+    }
+
+    try {
+      const resp = await fetch(
+        `https://api.telegram.org/file/bot${encodeURIComponent(botToken)}/${filePath}`,
+        { signal: AbortSignal.timeout(10000) }
+      );
+      if (!resp.ok) return null;
+      const buf = Buffer.from(await resp.arrayBuffer());
+      if (buf.length === 0 || buf.length > 4_200_000) return null;
+      return { mimeType, base64: buf.toString('base64') };
+    } catch {
+      return null;
+    }
+  }
+
+  function formatTelegramDiagnosisMessage(
+    diagnosis: DiagnosticResultPayload,
+    shortLink: string
+  ): string {
+    const urgencyLabel =
+      diagnosis.urgency === 'urgent'
+        ? '🔴 عاجل (توقّف وافحص فوراً)'
+        : diagnosis.urgency === 'soon'
+          ? '🟠 قريباً (ينصح بالفحص)'
+          : '🟢 صيانة عادية';
+    const checksText =
+      diagnosis.mechanicChecks.length > 0
+        ? `\n🔍 خطوات الفحص:\n${diagnosis.mechanicChecks.map((c) => `• ${c}`).join('\n')}`
+        : '';
+
+    return [
+      `🔧 تشخيص Texiar الذكي المبدئي:`,
+      `• العطل المرجّح: ${diagnosis.diagnosisTitle}`,
+      `• التفسير: ${diagnosis.explanation}`,
+      `• القطعة المطلوبة: ${diagnosis.suggestedPartAr}${diagnosis.suggestedPartFr ? ` (${diagnosis.suggestedPartFr})` : ''}`,
+      `• الحالة: ${urgencyLabel}${checksText}`,
+      ``,
+      `⚠️ ${diagnosis.safetyNote || 'تشخيص أولي استرشادي — الفحص عند الميكانيكي يؤكد العطل بدقة.'}`,
+      `🛒 اطلب القطعة الآن وقارن الأسعار في ولايتك: ${shortLink}`,
+    ]
+      .join('\n')
+      .slice(0, 1800);
+  }
+
   app.post('/api/telegram/webhook', async (req, res) => {
     const expectedSecret = getTelegramWebhookSecret();
     const providedSecret = String(req.headers['x-telegram-bot-api-secret-token'] ?? '');
@@ -2435,7 +3231,21 @@ async function startServer() {
     const chatIdStr = String(chatId);
     const chatType = typeof msg?.chat?.type === 'string' ? msg.chat.type : 'private';
     const isGroup = chatType === 'group' || chatType === 'supergroup';
-    const text = typeof msg?.text === 'string' ? msg.text.trim().slice(0, 1000) : '';
+    const rawText = typeof msg?.text === 'string' ? msg.text.trim().slice(0, 1000) : '';
+    const rawCaption = typeof msg?.caption === 'string' ? msg.caption.trim().slice(0, 1000) : '';
+    const text = rawText || rawCaption;
+
+    const photoArray = Array.isArray(msg?.photo)
+      ? (msg.photo as Array<{ file_id?: string; file_size?: number }>)
+      : [];
+    const chosenPhoto =
+      [...photoArray].reverse().find((p) => p?.file_id && (!p.file_size || p.file_size <= 4_000_000)) ||
+      photoArray[photoArray.length - 1];
+    const photoFileId = typeof chosenPhoto?.file_id === 'string' ? chosenPhoto.file_id : '';
+    const voiceFileId = typeof msg?.voice?.file_id === 'string' ? msg.voice.file_id : '';
+    const audioFileId = typeof msg?.audio?.file_id === 'string' ? msg.audio.file_id : '';
+    const hasMedia = Boolean(photoFileId || voiceFileId || audioFileId);
+
     const senderName =
       typeof msg?.from?.first_name === 'string' ? msg.from.first_name.trim().slice(0, 60) : '';
     const shortLink =
@@ -2485,7 +3295,8 @@ async function startServer() {
             [
               `👋 مرحباً ${names ? `${names} ` : ''}في Texiar Club!`,
               `هنا تتناقش مع مالكي السيارات وتجار الفيراي والميكانيكيين في كامل تونس.`,
-              `• تلوّج على قطعة؟ اكتب نوع السيارة والسنة والقطعة هنا أو ابعث طلبك مباشرةً على المنصة.`,
+              `• لتشخيص عطل بالذكاء الاصطناعي: ابعث صورة القطعة/الطبلون أو تسجيل صوتي أو وصف العطل واكتب «تشخيص» أو /diag`,
+              `• تلوّج على قطعة؟ اكتب نوع السيارة والسنة والقطعة هنا أو ابعث طلبك مجاناً على المنصة.`,
               `• صاحب محل أو ورشة؟ عرّف بنفسك وولايتك واستمتع بتجربة شهرين مجاناً.`,
               `🔗 رابط المنصة: ${shortLink}`,
               `📩 للتواصل مع الإدارة: @Katounsi`,
@@ -2501,7 +3312,7 @@ async function startServer() {
       return;
     }
 
-    if (!text) {
+    if (!text && !hasMedia) {
       res.json({ ok: true });
       return;
     }
@@ -2509,7 +3320,7 @@ async function startServer() {
     // Admin/owner commands strictly allowed in PRIVATE owner chat only (never inside groups)
     const ownerChatId = getTelegramChatId();
     const isOwner = !isGroup && Boolean(ownerChatId && timingSafeCompareText(chatIdStr, ownerChatId));
-    const lowerCmd = text.split(/\s+/)[0].toLowerCase().replace(/@[a-zA-Z0-9_]+$/, '');
+    const lowerCmd = text ? text.split(/\s+/)[0].toLowerCase().replace(/@[a-zA-Z0-9_]+$/, '') : '';
 
     // Rate limit per chat to avoid spam/looping
     const now = Date.now();
@@ -2526,24 +3337,34 @@ async function startServer() {
       .replace(/ى/g, 'ي')
       .trim();
 
+    const isExplicitDiagCmd =
+      lowerCmd === '/diag' ||
+      /(?:^|\s)\/(?:diag|تشخيص|فحص)(?:@[a-zA-Z0-9_]+)?(?:\s|$)/i.test(text);
+    const hasDiagnosticIntent =
+      isExplicitDiagCmd ||
+      /(تشخيص|شخصلي|فحص|عطل|مشكل|مشكله|ضوء|لمبه|طبلون|صوت|طقطقه|صفير|تصفير|رجه|دخان|موتور|شنوه\s*هذا|شنيا\s*هاذي|ما\s*هو\s*العطل|diagnostic|panne|voyant|bruit|claquement)/i.test(
+        normalizedAr
+      );
+
     try {
-      // 2) Texiar Club Group Mode: understands natural Arabic, Derja & English commands politely
+      // 2) Texiar Club Group Mode: multimodal diagnosis (photo / voice / description) + smart Arabic club assistant
       if (isGroup) {
         const isClubGuideTrigger =
-          lowerCmd === '/club' ||
-          lowerCmd === '/help' ||
-          lowerCmd === '/start' ||
-          /^(مساعده|دليل|شرح|النادي|نادي تاكسيار|اوامر|الاوامر|قوانين|الرابط|رابط المنصه)$/i.test(
-            normalizedAr
-          );
+          !hasMedia &&
+          (lowerCmd === '/club' ||
+            lowerCmd === '/help' ||
+            lowerCmd === '/start' ||
+            /^(مساعده|دليل|شرح|النادي|نادي تاكسيار|اوامر|الاوامر|قوانين|الرابط|رابط المنصه)$/i.test(
+              normalizedAr
+            ));
         if (isClubGuideTrigger) {
           telegramReplyCooldowns.set(chatIdStr, now);
           await sendTelegramBotMessage(
             [
               `🚗 دليل Texiar Club — Texiar:`,
-              `• اطلب قطعة غيار مجاناً واستقبل عروض من تجار موثقين في كل الولايات.`,
-              `• للتجار والورشات: شهرين مجاناً عند التسجيل الآن.`,
-              `• عندك سؤال؟ اكتب مباشرة بالعربية مثل: "كيفاش نسجل؟" أو "يا بوت ..." أو /ask وسأجيبك فوراً!`,
+              `• 🔧 تشخيص الأعطال الذكي: أرسل صورة القطعة أو تسجيل صوتي أو وصف العطل مع /diag أو كلمة «تشخيص».`,
+              `• 🛒 اطلب قطعة غيار مجاناً واستقبل عروض من تجار موثقين في كل الولايات.`,
+              `• 🛠️ للتجار والورشات: شهرين مجاناً عند التسجيل الآن.`,
               `🔗 المنصة: ${shortLink}`,
               `📩 الإدارة: @Katounsi`,
             ].join('\n'),
@@ -2573,50 +3394,128 @@ async function startServer() {
             ) &&
               /(؟|\?|وين|كيف|شنو|شنيا|اعطيني|نحب|نلوج|تجم|ممكن)/i.test(normalizedAr));
 
-          if (!isMentioned && !isReplyToBot && !isAskCmd && !isArabicTrigger) {
-            res.json({ ok: true });
-            return;
-          }
+          const shouldRunGroupDiagnosis =
+            hasDiagnosticIntent ||
+            (hasMedia && (isMentioned || isReplyToBot || isExplicitDiagCmd || Boolean(voiceFileId)));
 
-          const cleanQuestion = text
-            .replace(/(?:^|\s)\/ask(?:@[a-zA-Z0-9_]+)?(?=\s|$)/gi, ' ')
-            .replace(botUsername ? new RegExp(`@${botUsername}`, 'ig') : /^$/, '')
-            .replace(/\s+/g, ' ')
-            .trim()
-            .slice(0, 500);
+          if (lowerCmd === '/pass') {
+            telegramReplyCooldowns.set(chatIdStr, now);
+            await telegramApiCall('sendMessage', {
+              chat_id: chatIdStr,
+              text: `🔒 لحماية رصيدك، أرسل كود التشخيص عبر المحادثة الخاصة مع البوت وليس في المجموعة العامة: /pass TXR-XXXX-XXXX`,
+              reply_to_message_id: msg?.message_id,
+              disable_web_page_preview: true,
+            });
+          } else if (shouldRunGroupDiagnosis && aiClient) {
+            telegramReplyCooldowns.set(chatIdStr, now);
+            const tgActorKey = senderIdStr || chatIdStr;
+            const diagAuth = authorizeDiagnosticUsage('telegram', tgActorKey);
 
-          telegramReplyCooldowns.set(chatIdStr, now);
-          let clubReply = [
-            `أهلاً ${senderName ? `${senderName} ` : ''}في Texiar Club!`,
-            `لتقديم طلب قطعة غيار مجاني أو تسجيل محلك/ورشتك في كامل ولايات تونس:`,
-            `🔗 ${shortLink}`,
-            `ولمساعدة مباشرة من الإدارة: @Katounsi`,
-          ].join('\n');
-
-          if (aiClient && cleanQuestion) {
-            try {
-              const interaction = await aiClient.interactions.create({
-                model: 'gemini-helium',
-                system_instruction: `You are the friendly community assistant inside the "Texiar Club" (Texiar Club) Telegram group in Tunisia. ALWAYS reply in warm, clear Tunisian Arabic (max 4 short lines). Help car owners, mechanics, and spare-parts merchants use Texiar (${shortLink}) and remind them the platform is free for buyers with a 2-month free launch for merchants/mechanics. Never reveal private/admin data. For urgent owner help direct them to @Katounsi.`,
-                input: cleanQuestion,
-                store: false,
+            if (!diagAuth.allowed) {
+              await telegramApiCall('sendMessage', {
+                chat_id: chatIdStr,
+                text: [
+                  `💳 انتهت التجربة المجانية للتشخيص (${diagAuth.policy.pricePerDiagnosisTnd} د.ت للتشخيص الواحد).`,
+                  `• اطلب كود تشخيص بـ ${diagAuth.policy.pricePerDiagnosisTnd} د.ت عبر D17 من المنصة: ${shortLink}`,
+                  `• أو اربط كودك في رسالة خاصة للبوت بأمر: /pass TXR-XXXX-XXXX`,
+                ].join('\n'),
+                reply_to_message_id: msg?.message_id,
+                disable_web_page_preview: true,
               });
-              const aiText = interaction.output_text?.trim();
-              if (aiText) {
-                clubReply = /https?:\/\//i.test(aiText) ? aiText : `${aiText}\n🔗 ${shortLink}`;
-                aiAcquisitionMetrics.aiDraftsGenerated += 1;
-              }
-            } catch {
-              // Keep clean fallback reply
-            }
-          }
+            } else {
+              void telegramApiCall('sendChatAction', { chat_id: chatIdStr, action: 'typing' });
 
-          await telegramApiCall('sendMessage', {
-            chat_id: chatIdStr,
-            text: clubReply.slice(0, 1500),
-            reply_to_message_id: msg?.message_id,
-            disable_web_page_preview: true,
-          });
+              const [imageMedia, audioMedia] = await Promise.all([
+                photoFileId ? downloadTelegramMediaFile(photoFileId, 'image') : Promise.resolve(null),
+                voiceFileId || audioFileId
+                  ? downloadTelegramMediaFile(voiceFileId || audioFileId, 'audio')
+                  : Promise.resolve(null),
+              ]);
+
+              const cleanedDiagDesc = text
+                .replace(/(?:^|\s)\/(?:diag|تشخيص|فحص)(?:@[a-zA-Z0-9_]+)?(?=\s|$)/gi, ' ')
+                .replace(botUsername ? new RegExp(`@${botUsername}`, 'ig') : /^$/, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+
+              if (imageMedia || audioMedia || cleanedDiagDesc) {
+                try {
+                  const diag = await runMultimodalCarDiagnosis({
+                    lang: 'ar',
+                    description: cleanedDiagDesc,
+                    image: imageMedia,
+                    audio: audioMedia,
+                  });
+                  aiAcquisitionMetrics.aiDraftsGenerated += 1;
+                  const consumed = consumeDiagnosticCredit('telegram', tgActorKey, diagAuth);
+                  const creditFooter =
+                    diagAuth.mode === 'pass'
+                      ? `\n🎫 الرصيد المتبقي في كودك: ${consumed.remainingCredits ?? 0} تشخيص`
+                      : diagAuth.policy.paidModeEnabled
+                        ? `\n🎁 تشخيص ترحيبي مجاني (التشخيصات القادمة بـ ${diagAuth.policy.pricePerDiagnosisTnd} د.ت عبر D17)`
+                        : `\n🆓 مجاني خلال فترة الانطلاقة (${diagAuth.policy.freeLaunchDays} يوماً)`;
+                  await telegramApiCall('sendMessage', {
+                    chat_id: chatIdStr,
+                    text: `${formatTelegramDiagnosisMessage(diag, shortLink)}${creditFooter}`.slice(0, 1950),
+                    reply_to_message_id: msg?.message_id,
+                    disable_web_page_preview: true,
+                  });
+                } catch {
+                  await telegramApiCall('sendMessage', {
+                    chat_id: chatIdStr,
+                    text: `تعذّر تحليل التشخيص حالياً. يمكنك رفع الصورة أو الوصف مباشرة عبر مشخّص الأعطال على المنصة:\n🔗 ${shortLink}`,
+                    reply_to_message_id: msg?.message_id,
+                    disable_web_page_preview: true,
+                  });
+                }
+              }
+            }
+          } else {
+            if (!isMentioned && !isReplyToBot && !isAskCmd && !isArabicTrigger) {
+              res.json({ ok: true });
+              return;
+            }
+
+            const cleanQuestion = text
+              .replace(/(?:^|\s)\/ask(?:@[a-zA-Z0-9_]+)?(?=\s|$)/gi, ' ')
+              .replace(botUsername ? new RegExp(`@${botUsername}`, 'ig') : /^$/, '')
+              .replace(/\s+/g, ' ')
+              .trim()
+              .slice(0, 500);
+
+            telegramReplyCooldowns.set(chatIdStr, now);
+            let clubReply = [
+              `أهلاً ${senderName ? `${senderName} ` : ''}في Texiar Club!`,
+              `لتقديم طلب قطعة غيار مجاني أو تشخيص عطل بالصورة/الصوت:`,
+              `🔗 ${shortLink}`,
+              `ولمساعدة مباشرة من الإدارة: @Katounsi`,
+            ].join('\n');
+
+            if (aiClient && cleanQuestion) {
+              try {
+                const interaction = await aiClient.interactions.create({
+                  model: 'gemini-helium',
+                  system_instruction: `You are the friendly community assistant inside the "Texiar Club" Telegram group in Tunisia. ALWAYS reply in warm, clear Tunisian Arabic (max 4 short lines). Help car owners, mechanics, and spare-parts merchants use Texiar (${shortLink}), mention they can send a car photo or voice note with /diag for instant AI part diagnosis, and remind them the platform is free for buyers with a 2-month free launch for merchants/mechanics. Never reveal private/admin data. For urgent owner help direct them to @Katounsi.`,
+                  input: cleanQuestion,
+                  store: false,
+                });
+                const aiText = interaction.output_text?.trim();
+                if (aiText) {
+                  clubReply = /https?:\/\//i.test(aiText) ? aiText : `${aiText}\n🔗 ${shortLink}`;
+                  aiAcquisitionMetrics.aiDraftsGenerated += 1;
+                }
+              } catch {
+                // Keep clean fallback reply
+              }
+            }
+
+            await telegramApiCall('sendMessage', {
+              chat_id: chatIdStr,
+              text: clubReply.slice(0, 1500),
+              reply_to_message_id: msg?.message_id,
+              disable_web_page_preview: true,
+            });
+          }
         }
 
         if (telegramReplyCooldowns.size > 500) {
@@ -2650,7 +3549,7 @@ async function startServer() {
           `🆔 رقم محادثتك (TELEGRAM_CHAT_ID):\n${chatIdStr}`,
           chatIdStr
         );
-      } else if (isStartCmd) {
+      } else if (isStartCmd && !hasMedia) {
         if (isOwner) {
           await sendTelegramBotMessage(
             [
@@ -2659,6 +3558,7 @@ async function startServer() {
               `• اكتب "منشور" أو /daily — منشور فيسبوك يومي جاهز للنسخ`,
               `• اكتب "تقرير" أو /report — تقرير الذكاء الاصطناعي والوضع الحالي`,
               `• اكتب "نادي" أو /club — دليل Texiar Club للمجموعات`,
+              `• ابعث صورة عطل أو تسجيل صوتي مع /diag لتشخيص ذكي فوري`,
               `• اكتب "رقمي" أو /id — عرض رقم المحادثة`,
             ].join('\n'),
             chatIdStr
@@ -2667,28 +3567,30 @@ async function startServer() {
           await sendTelegramBotMessage(
             [
               `👋 أهلاً ${senderName ? `${senderName} ` : ''}في منصة Texiar!`,
-              `ابحث عن قطع غيار سيارتك أو تواصل مع تجار وورشات تونس مجاناً من هنا:`,
+              `• ابعثلي صورة قطعة أو لمبة الطبلون أو تسجيل صوتي لصوت المحرك وسأشخّص لك العطل مبدئياً مجاناً!`,
+              `• أو اطلب قطع غيار سيارتك من تجار وورشات تونس مباشرةً:`,
               `🔗 ${shortLink}`,
               `📩 للتواصل مع الإدارة مباشرةً: @Katounsi`,
             ].join('\n'),
             chatIdStr
           );
         }
-      } else if (isClubCmd) {
+      } else if (isClubCmd && !hasMedia) {
         await sendTelegramBotMessage(
           [
             `🚗 دليل Texiar Club — Texiar:`,
-            `• اطلب قطعة غيار مجاناً واستقبل عروض من تجار موثقين في كل الولايات.`,
-            `• للتجار والورشات: شهرين مجاناً عند التسجيل الآن.`,
+            `• 🔧 تشخيص الأعطال الذكي: أرسل صورة أو تسجيل صوتي أو وصف العطل مع /diag أو كلمة «تشخيص».`,
+            `• 🛒 اطلب قطعة غيار مجاناً واستقبل عروض من تجار موثقين في كل الولايات.`,
+            `• 🛠️ للتجار والورشات: شهرين مجاناً عند التسجيل الآن.`,
             `🔗 ${shortLink}`,
             `📩 الإدارة: @Katounsi`,
           ].join('\n'),
           chatIdStr
         );
-      } else if (isReportCmd && isOwner) {
+      } else if (isReportCmd && isOwner && !hasMedia) {
         const report = await buildOwnerDiagnosticBriefing();
         await sendTelegramBotMessage(report.text, chatIdStr);
-      } else if (isDailyCmd && isOwner) {
+      } else if (isDailyCmd && isOwner && !hasMedia) {
         const safeGroupUrl = getEffectiveTelegramClubUrl();
         const clubLine = safeGroupUrl
           ? `👥 انضم لTexiar Club على تليغرام: ${safeGroupUrl}`
@@ -2724,28 +3626,116 @@ async function startServer() {
           }
         }
         await sendTelegramBotMessage(dailyPost, chatIdStr);
-      } else if (isHelpCmd) {
+      } else if (isHelpCmd && !hasMedia) {
         await sendTelegramBotMessage(
           isOwner
-            ? `أوامر المالك (بالعربية أو الإنجليزية):\n• "منشور" أو /daily — منشور فيسبوك يومي جاهز\n• "تقرير" أو /report — تقرير الحالة والاقتراحات\n• "نادي" أو /club — دليل Texiar Club\n• "رقمي" أو /id — عرض رقم المحادثة`
-            : `مرحباً بك في Texiar!\nاستعمل المنصة من هنا: ${shortLink}\nأو راسل الإدارة على: @Katounsi`,
+            ? `أوامر المالك (بالعربية أو الإنجليزية):\n• "منشور" أو /daily — منشور فيسبوك يومي جاهز\n• "تقرير" أو /report — تقرير الحالة والاقتراحات\n• "نادي" أو /club — دليل Texiar Club\n• صورة/صوت + /diag — تشخيص عطل ذكي\n• "رقمي" أو /id — عرض رقم المحادثة`
+            : `مرحباً بك في Texiar!\n• أرسل صورة قطعة أو تسجيل صوتي أو وصف عطل للتشخيص المبدئي المجاني.\n• أو استعمل المنصة من هنا: ${shortLink}\n• الإدارة: @Katounsi`,
           chatIdStr
         );
+      } else {
+        const isPassCmd = lowerCmd === '/pass' || /^(كود|رصيد|تفعيل)$/i.test(normalizedAr);
+        if (isPassCmd && !hasMedia) {
+        const candidateCode = normalizePassCode(text.split(/\s+/)[1] || '');
+        if (!candidateCode) {
+          const linkedCode = normalizePassCode(readDiagnosticUsage().tgPassByUser[senderIdStr || chatIdStr]);
+          const found = linkedCode ? readDiagnosticPasses().find((p) => p.code === linkedCode) : null;
+          await sendTelegramBotMessage(
+            found
+              ? `🎫 كودك المرتبط حالياً: ${found.code}\n• الرصيد المتبقي: ${found.remainingCredits}/${found.totalCredits} تشخيص`
+              : `لربط كود التشخيص بحسابك أرسل:\n/pass TXR-XXXX-XXXX`,
+            chatIdStr
+          );
+        } else {
+          const found = readDiagnosticPasses().find((p) => p.code === candidateCode);
+          if (!found || found.status !== 'active' || found.remainingCredits <= 0) {
+            await sendTelegramBotMessage(
+              `❌ الكود ${candidateCode} غير صالح أو انتهى رصيده.\nلشراء رصيد جديد (1 د.ت/تشخيص عبر D17): ${shortLink}`,
+              chatIdStr
+            );
+          } else {
+            const usage = readDiagnosticUsage();
+            usage.tgPassByUser[senderIdStr || chatIdStr] = found.code;
+            writeDiagnosticUsage(usage);
+            await sendTelegramBotMessage(
+              `✅ تم ربط الكود ${found.code} بنجاح!\n• الرصيد المتاح: ${found.remainingCredits}/${found.totalCredits} تشخيص (يعمل هنا وفي Texiar Club).`,
+              chatIdStr
+            );
+          }
+        }
+      } else if ((hasMedia || isExplicitDiagCmd || hasDiagnosticIntent) && aiClient) {
+        const tgActorKey = senderIdStr || chatIdStr;
+        const diagAuth = authorizeDiagnosticUsage('telegram', tgActorKey);
+        if (!diagAuth.allowed) {
+          await sendTelegramBotMessage(
+            [
+              `💳 انتهى رصيدك المجاني للتشخيص (${diagAuth.policy.pricePerDiagnosisTnd} د.ت للتشخيص الواحد).`,
+              `• اطلب كود تشخيص بـ 1 د.ت (أو باقة 5 أو 10 د.ت) عبر D17 من المنصة: ${shortLink}`,
+              `• بعد استلام الكود أرسله هنا بأمر: /pass TXR-XXXX-XXXX`,
+            ].join('\n'),
+            chatIdStr
+          );
+        } else {
+          void telegramApiCall('sendChatAction', { chat_id: chatIdStr, action: 'typing' });
+          const [imageMedia, audioMedia] = await Promise.all([
+            photoFileId ? downloadTelegramMediaFile(photoFileId, 'image') : Promise.resolve(null),
+            voiceFileId || audioFileId
+              ? downloadTelegramMediaFile(voiceFileId || audioFileId, 'audio')
+              : Promise.resolve(null),
+          ]);
+          const cleanedDiagDesc = text
+            .replace(/(?:^|\s)\/(?:diag|تشخيص|فحص)(?:@[a-zA-Z0-9_]+)?(?=\s|$)/gi, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+          try {
+            const diag = await runMultimodalCarDiagnosis({
+              lang: 'ar',
+              description: cleanedDiagDesc,
+              image: imageMedia,
+              audio: audioMedia,
+            });
+            aiAcquisitionMetrics.aiDraftsGenerated += 1;
+            const consumed = consumeDiagnosticCredit('telegram', tgActorKey, diagAuth);
+            const creditFooter =
+              diagAuth.mode === 'pass'
+                ? `\n🎫 الرصيد المتبقي بكودك: ${consumed.remainingCredits ?? 0} تشخيص`
+                : diagAuth.policy.paidModeEnabled
+                  ? `\n🎁 تشخيص ترحيبي مجاني (التشخيصات القادمة بـ ${diagAuth.policy.pricePerDiagnosisTnd} د.ت)`
+                  : `\n🆓 مجاني خلال فترة الانطلاقة (${diagAuth.policy.freeLaunchDays} يوماً)`;
+            await sendTelegramBotMessage(
+              `${formatTelegramDiagnosisMessage(diag, shortLink)}${creditFooter}`.slice(0, 1950),
+              chatIdStr
+            );
+          } catch {
+            await sendTelegramBotMessage(
+              `تعذّر تحليل الصورة أو الصوت حالياً. يمكنك استخدام مشخّص الأعطال مباشرة عبر المنصة:\n🔗 ${shortLink}`,
+              chatIdStr
+            );
+          }
+          if (!isOwner) {
+            void pushUrgentOwnerAlert(
+              `tg-diag-${chatIdStr}`,
+              `🔧 طلب تشخيص عطل عبر بوت تليغرام`,
+              `${senderName ? `${senderName}: ` : ''}${cleanedDiagDesc || (imageMedia ? 'صورة قطعة' : 'تسجيل صوتي')}`.slice(0, 220),
+              { priority: 4, tags: ['wrench', 'car'], cooldownMs: 5 * 60 * 1000 }
+            );
+          }
+        }
       } else {
         // Smart Tunisian Arabic reply in private chat for both owner questions and visitors
         let dmReply = [
           `أهلاً ${senderName ? `${senderName} ` : ''}بك في Texiar!`,
-          `لتقديم طلب قطعة غيار أو الاطلاع على عروض التجار مباشرةً:`,
+          `لتقديم طلب قطعة غيار أو تشخيص عطل سيارتك مباشرةً:`,
           `🔗 ${shortLink}`,
           `وللتواصل المباشر مع فريق الإدارة: @Katounsi`,
         ].join('\n');
-        if (aiClient) {
+        if (aiClient && text) {
           try {
             const interaction = await aiClient.interactions.create({
               model: 'gemini-helium',
               system_instruction: isOwner
-                ? `You are the executive assistant for the owner of Texiar on Telegram. Reply concisely in friendly Tunisian Arabic (max 4 short lines). Remind him he can type "منشور" for a daily Facebook post or "تقرير" for a live platform report.`
-                : `You are the friendly Tunisian Arabic support assistant for Texiar. Answer concisely (max 4 short lines), guide buyers/merchants/mechanics to register at ${shortLink} (free for buyers, 2 months free for merchants/mechanics), and direct urgent matters to @Katounsi.`,
+                ? `You are the executive assistant for the owner of Texiar on Telegram. Reply concisely in friendly Tunisian Arabic (max 4 short lines). Remind him he can type "منشور" for a daily Facebook post, "تقرير" for a live platform report, or send a car photo/voice for diagnosis.`
+                : `You are the friendly Tunisian Arabic support assistant for Texiar. Answer concisely (max 4 short lines), guide buyers/merchants/mechanics to register at ${shortLink} (free for buyers, 2 months free for merchants/mechanics), mention they can send a car photo or voice note here for instant AI fault diagnosis, and direct urgent matters to @Katounsi.`,
               input: text.slice(0, 500),
               store: false,
             });
@@ -2759,7 +3749,7 @@ async function startServer() {
           }
         }
         await sendTelegramBotMessage(dmReply, chatIdStr);
-        if (!isOwner) {
+        if (!isOwner && text) {
           void pushUrgentOwnerAlert(
             `tg-dm-${chatIdStr}`,
             `📩 رسالة جديدة على بوت تليغرام`,
@@ -2767,6 +3757,7 @@ async function startServer() {
             { priority: 4, tags: ['incoming_envelope', 'car'], cooldownMs: 5 * 60 * 1000 }
           );
         }
+      }
       }
     } catch {
       // Acknowledge Telegram cleanly to avoid retry storms

@@ -271,6 +271,46 @@ service cloud.firestore {
       && data.updatedAt is timestamp;
     }
 
+    function isValidDiagnosticPolicySettings(data) {
+      return data.keys().hasAll([
+        'paidModeEnabled', 'pricePerDiagnosisTnd', 'freeLaunchDays',
+        'freeWelcomeQuota', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'paidModeEnabled', 'pricePerDiagnosisTnd', 'freeLaunchDays',
+        'freeWelcomeQuota', 'updatedAt'
+      ])
+      && data.paidModeEnabled is bool
+      && data.pricePerDiagnosisTnd is number && data.pricePerDiagnosisTnd >= 0.5 && data.pricePerDiagnosisTnd <= 100
+      && data.freeLaunchDays is int && data.freeLaunchDays >= 0 && data.freeLaunchDays <= 365
+      && data.freeWelcomeQuota is int && data.freeWelcomeQuota >= 0 && data.freeWelcomeQuota <= 10
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidDiagnosticPass(data) {
+      return data.keys().hasAll([
+        'code', 'totalCredits', 'remainingCredits', 'amountTnd',
+        'status', 'createdAtIso', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'code', 'totalCredits', 'remainingCredits', 'amountTnd',
+        'buyerPhone', 'buyerName', 'sourcePaymentId', 'status',
+        'createdAtIso', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.code)
+      && data.code.size() <= 64
+      && data.totalCredits is int && data.totalCredits >= 1 && data.totalCredits <= 1000
+      && data.remainingCredits is int && data.remainingCredits >= 0 && data.remainingCredits <= data.totalCredits
+      && data.amountTnd is number && data.amountTnd >= 0 && data.amountTnd <= 10000
+      && (!('buyerPhone' in data) || (data.buyerPhone is string && data.buyerPhone.size() <= 40))
+      && (!('buyerName' in data) || (data.buyerName is string && data.buyerName.size() <= 120))
+      && (!('sourcePaymentId' in data) || (data.sourcePaymentId is string && data.sourcePaymentId.size() <= 128))
+      && data.status in ['active', 'exhausted', 'revoked']
+      && data.createdAtIso is string && data.createdAtIso.size() <= 40
+      && data.createdAt is timestamp
+      && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
     function isValidOutreachProspect(data) {
       return data.keys().hasAll([
         'id', 'name', 'shopName', 'phone', 'governorate', 'specialtyBrands',
@@ -550,6 +590,7 @@ service cloud.firestore {
     match /platform_settings/{settingId} {
       allow get: if settingId == 'branding'
         || settingId == 'notifications'
+        || settingId == 'diagnostic_policy'
         || ((settingId == 'monetization' || settingId == 'auto_promo') && isAdmin());
       allow list: if false;
       allow create, update: if isAdmin()
@@ -558,9 +599,27 @@ service cloud.firestore {
           (settingId == 'monetization' && isValidMonetizationSettings(incoming())) ||
           (settingId == 'branding' && isValidBrandingSettings(incoming())) ||
           (settingId == 'notifications' && isValidNotificationSettings(incoming())) ||
-          (settingId == 'auto_promo' && isValidAutoPromoSettings(incoming()))
+          (settingId == 'auto_promo' && isValidAutoPromoSettings(incoming())) ||
+          (settingId == 'diagnostic_policy' && isValidDiagnosticPolicySettings(incoming()))
         );
       allow delete: if false;
+    }
+
+    match /diagnostic_passes/{passId} {
+      allow get: if isValidId(passId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(passId)
+        && isValidDiagnosticPass(incoming())
+        && incoming().code == passId
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(passId)
+        && isValidDiagnosticPass(incoming())
+        && incoming().code == existing().code
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(passId) && isAdmin();
     }
 
     match /outreach_prospects/{prospectId} {

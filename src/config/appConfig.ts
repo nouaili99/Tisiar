@@ -34,11 +34,18 @@ export function buildTelegramShareUrl(message?: string): string {
   return `${TELEGRAM_URL}?text=${encodeURIComponent(cleanMsg)}`;
 }
 
-export type BillingPlanId = 'trial_30d' | 'standard_30d' | 'pro_30d' | 'credits_20';
+export type BillingPlanId =
+  | 'trial_30d'
+  | 'standard_30d'
+  | 'pro_30d'
+  | 'credits_20'
+  | 'diag_1'
+  | 'diag_5'
+  | 'diag_10';
 
 export interface BillingPlanSpec {
   id: BillingPlanId;
-  paymentType: 'subscription' | 'credits';
+  paymentType: 'subscription' | 'credits' | 'diagnostic';
   amountTnd: number;
   durationDays: number;
   creditsAdded: number;
@@ -143,8 +150,54 @@ export const BILLING_PLANS: BillingPlanSpec[] = [
   },
 ];
 
+export const DIAGNOSTIC_PASS_PACKS: BillingPlanSpec[] = [
+  {
+    id: 'diag_1',
+    paymentType: 'diagnostic',
+    amountTnd: 1,
+    durationDays: 0,
+    creditsAdded: 1,
+    labelAr: 'كود تشخيص واحد (1 د.ت)',
+    labelFr: '1 Diagnostic IA (1 TND)',
+    summaryAr: '1 د.ت عبر D17 = كود تشخيص صالح للموقع وبوت Texiar Club',
+    summaryFr: '1 TND via D17 = 1 diagnostic Web + Bot Texiar Club',
+    featuresAr: ['تشخيص بالصورة والصوت والوصف', 'صالح في الموقع وتليغرام'],
+    featuresFr: ['Photo, audio & description', 'Valable sur le site et Telegram'],
+  },
+  {
+    id: 'diag_5',
+    paymentType: 'diagnostic',
+    amountTnd: 5,
+    durationDays: 0,
+    creditsAdded: 5,
+    labelAr: 'باقة 5 تشخيصات (5 د.ت)',
+    labelFr: 'Pack 5 Diagnostics (5 TND)',
+    summaryAr: '5 د.ت عبر D17 = 5 تشخيصات بدون تاريخ انتهاء',
+    summaryFr: '5 TND via D17 = 5 diagnostics sans expiration',
+    featuresAr: ['5 تشخيصات ذكية كاملة', 'صالح على الويب وتليغرام'],
+    featuresFr: ['5 diagnostics IA complets', 'Web + Bot Texiar Club'],
+    recommended: true,
+  },
+  {
+    id: 'diag_10',
+    paymentType: 'diagnostic',
+    amountTnd: 10,
+    durationDays: 0,
+    creditsAdded: 10,
+    labelAr: 'باقة 10 تشخيصات للمحترفين (10 د.ت)',
+    labelFr: 'Pack 10 Diagnostics Pro (10 TND)',
+    summaryAr: '10 د.ت عبر D17 = 10 تشخيصات للميكانيكي والسائق',
+    summaryFr: '10 TND via D17 = 10 diagnostics pour garages & conducteurs',
+    featuresAr: ['10 تشخيصات ذكية', 'توصيل فوري للكود'],
+    featuresFr: ['10 diagnostics IA', 'Code utilisable immédiatement'],
+  },
+];
+
 export function getBillingPlanById(planId: string): BillingPlanSpec | undefined {
-  return BILLING_PLANS.find((p) => p.id === planId);
+  return (
+    BILLING_PLANS.find((p) => p.id === planId) ||
+    DIAGNOSTIC_PASS_PACKS.find((p) => p.id === planId)
+  );
 }
 
 export function calculateEscrowBreakdown(partPriceTnd: number): {

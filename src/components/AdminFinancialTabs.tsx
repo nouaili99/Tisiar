@@ -3,27 +3,37 @@ import {
   Bell,
   CheckCircle2,
   Coins,
+  Copy,
   Eye,
+  KeyRound,
   Lock,
+  MessageCircle,
   Plus,
   Search,
   ShieldCheck,
   ShieldOff,
+  Sparkles,
   Truck,
   X,
   XCircle,
 } from 'lucide-react';
-import { getBillingPlanById } from '../config/paymentConfig';
+import { DIAGNOSTIC_PASS_PACKS, getBillingPlanById } from '../config/paymentConfig';
 import { useAppSettings } from '../context/SettingsContext';
 import {
   BillingSnapshot,
+  DiagnosticPass,
+  DiagnosticPolicy,
   EscrowOrderRecord,
   SubscriptionTier,
   adminUpdateSubscription,
   approveD17Payment,
   getBillingSnapshot,
   getMerchantSubscription,
+  issueDiagnosticPass,
+  loadAndSyncDiagnosticPasses,
   rejectD17Payment,
+  revokeDiagnosticPass,
+  saveDiagnosticPolicy,
   subscribeBilling,
   updateEscrowStatus,
 } from '../services/billingService';
@@ -36,12 +46,14 @@ interface AdminSubscriptionsTabProps {
   lang: Language;
   merchants: Merchant[];
   adminEmail: string | null;
+  adminToken?: string | null;
 }
 
 export const AdminSubscriptionsTab: React.FC<AdminSubscriptionsTabProps> = ({
   lang,
   merchants,
   adminEmail,
+  adminToken,
 }) => {
   const [billing, setBilling] = useState<BillingSnapshot>(() => getBillingSnapshot());
   const [searchQuery, setSearchQuery] = useState('');
@@ -54,14 +66,174 @@ export const AdminSubscriptionsTab: React.FC<AdminSubscriptionsTabProps> = ({
   const [editingCreditsId, setEditingCreditsId] = useState<string | null>(null);
   const [creditsDraft, setCreditsDraft] = useState('');
 
+  // Diagnostic 1-TND Policy & Passes state
+  const [diagPolicy, setDiagPolicy] = useState<DiagnosticPolicy>({
+    paidModeEnabled: false,
+    pricePerDiagnosisTnd: 1,
+    freeLaunchDays: 60,
+    freeWelcomeQuota: 1,
+  });
+  const [diagPasses, setDiagPasses] = useState<DiagnosticPass[]>([]);
+  const [diagSaving, setDiagSaving] = useState(false);
+  const [diagFeedback, setDiagFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [newPassPackId, setNewPassPackId] = useState<'diag_1' | 'diag_5' | 'diag_10'>('diag_1');
+  const [newPassBuyerName, setNewPassBuyerName] = useState('');
+  const [newPassBuyerPhone, setNewPassBuyerPhone] = useState('');
+  const [lastIssuedPass, setLastIssuedPass] = useState<DiagnosticPass | null>(null);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+
   useEffect(() => {
     return subscribeBilling(setBilling);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    const loadDiag = async () => {
+      try {
+        const res = await fetch('/api/diagnostic/status');
+        const data = await res.json();
+        if (active && res.ok && data?.policy) {
+          setDiagPolicy(data.policy as DiagnosticPolicy);
+        }
+      } catch {
+        // Keep defaults
+      }
+      if (adminToken) {
+        const adminRes = await loadAndSyncDiagnosticPasses(adminToken);
+        if (active && adminRes.ok) {
+          if (adminRes.policy) setDiagPolicy(adminRes.policy);
+          setDiagPasses(adminRes.passes);
+        }
+      }
+    };
+    void loadDiag();
+    return () => {
+      active = false;
+    };
+  }, [adminToken]);
 
   const pendingPayments = useMemo(
     () => billing.payments.filter((p) => p.status === 'pending'),
     [billing.payments]
   );
+
+  const buildWhatsappPassHref = (pass: DiagnosticPass) => {
+    const cleanPhone = (pass.buyerPhone || '').replace(/[^0-9]/g, '');
+    const text =
+      lang === 'ar'
+        ? `مرحباً ${pass.buyerName || ''}، تم تأكيد الدفع على منصة Texiar ✅\nكود التشخيص الخاص بك: ${pass.code}\nالرصيد: ${pass.remainingCredits} تشخيص\nاستعمله في الموقع أو أرسل /pass ${pass.code} في رسالة خاصة لبوت Texiar Club.`
+        : `Bonjour ${pass.buyerName || ''}, paiement Texiar confirmé ✅\nVotre code diagnostic : ${pass.code}\nCrédits : ${pass.remainingCredits}\nUtilisable sur le site ou en DM au bot Texiar Club via /pass ${pass.code}.`;
+    return cleanPhone
+      ? `https://wa.me/${cleanPhone.startsWith('216') ? cleanPhone : `216${cleanPhone}`}?text=${encodeURIComponent(text)}`
+      : `https://wa.me/?text=${encodeURIComponent(text)}`;
+  };
+
+  const handleCopyPassCode = (code: string) => {
+    try {
+      void navigator.clipboard.writeText(code);
+      setCopiedCode(code);
+      window.setTimeout(() => setCopiedCode(null), 2000);
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
+
+  const handleSaveDiagPolicy = async (overridePaid?: boolean) => {
+    setDiagSaving(true);
+    setDiagFeedback(null);
+    const nextPolicy: DiagnosticPolicy = {
+      ...diagPolicy,
+      paidModeEnabled: overridePaid !== undefined ? overridePaid : diagPolicy.paidModeEnabled,
+    };
+    const res = await saveDiagnosticPolicy(nextPolicy, adminToken);
+    setDiagSaving(false);
+    if (res.ok && res.policy) {
+      setDiagPolicy(res.policy);
+      setDiagFeedback({
+        ok: true,
+        msg: res.policy.paidModeEnabled
+          ? lang === 'ar'
+            ? `تم تفعيل الدفع (${res.policy.pricePerDiagnosisTnd} د.ت/تشخيص) بنجاح!`
+            : `Mode payant (${res.policy.pricePerDiagnosisTnd} TND/diag) activé !`
+          : lang === 'ar'
+            ? 'تم ضبط التشخيص الذكي على الوضع المجاني لفترة الانطلاقة.'
+            : 'Diagnostic IA réglé en mode gratuit (lancement).',
+      });
+    } else {
+      setDiagFeedback({
+        ok: false,
+        msg:
+          lang === 'ar'
+            ? 'يرجى ربط جلسة الإدارة (Google Admin) لحفظ إعدادات الخادم.'
+            : 'Connectez votre session Admin Google pour enregistrer sur le serveur.',
+      });
+    }
+  };
+
+  const handleIssueManualPass = async () => {
+    const spec = getBillingPlanById(newPassPackId);
+    const credits = spec?.creditsAdded || 1;
+    const amountTnd = spec?.amountTnd || 1;
+    setDiagSaving(true);
+    setDiagFeedback(null);
+    const res = await issueDiagnosticPass(
+      {
+        credits,
+        amountTnd,
+        buyerName: newPassBuyerName.trim() || undefined,
+        buyerPhone: newPassBuyerPhone.trim() || undefined,
+      },
+      adminToken
+    );
+    setDiagSaving(false);
+    if (res.ok && res.pass) {
+      setLastIssuedPass(res.pass);
+      if (res.passes) setDiagPasses(res.passes);
+      setNewPassBuyerName('');
+      setNewPassBuyerPhone('');
+      setDiagFeedback({
+        ok: true,
+        msg:
+          lang === 'ar'
+            ? `تم إصدار الكود ${res.pass.code} (${res.pass.totalCredits} تشخيص).`
+            : `Code ${res.pass.code} créé (${res.pass.totalCredits} diag).`,
+      });
+    } else {
+      setDiagFeedback({
+        ok: false,
+        msg:
+          lang === 'ar'
+            ? 'تعذّر إصدار الكود — تأكد من تسجيل الدخول كمدير.'
+            : 'Impossible de créer le code — vérifiez la session Admin.',
+      });
+    }
+  };
+
+  const handleApproveD17 = async (pay: BillingSnapshot['payments'][number]) => {
+    const isDiagPack = pay.plan_or_pack.startsWith('diag_');
+    await approveD17Payment(pay.id, adminEmail || 'admin');
+    if (isDiagPack) {
+      const spec = getBillingPlanById(pay.plan_or_pack);
+      const credits = spec?.creditsAdded || (pay.amount_tnd >= 10 ? 10 : pay.amount_tnd >= 5 ? 5 : 1);
+      const buyerPhone = pay.merchant_id.startsWith('diag-')
+        ? pay.merchant_id.slice(5)
+        : undefined;
+      const issued = await issueDiagnosticPass(
+        {
+          credits,
+          amountTnd: pay.amount_tnd || credits,
+          buyerName: pay.merchant_name,
+          buyerPhone,
+          sourcePaymentId: pay.id,
+        },
+        adminToken
+      );
+      if (issued.ok && issued.pass) {
+        setLastIssuedPass(issued.pass);
+        if (issued.passes) setDiagPasses(issued.passes);
+      }
+    }
+  };
 
   const filteredMerchants = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -193,18 +365,22 @@ export const AdminSubscriptionsTab: React.FC<AdminSubscriptionsTabProps> = ({
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => void approveD17Payment(pay.id, adminEmail || 'admin')}
+                      onClick={() => void handleApproveD17(pay)}
                       className="btn-primary h-9 min-h-[36px] px-3.5 text-xs"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>
-                        {isCredits
+                        {pay.plan_or_pack.startsWith('diag_')
                           ? lang === 'ar'
-                            ? 'تأكيد وشحن +20 نقطة'
-                            : 'Valider +20 crédits'
-                          : lang === 'ar'
-                            ? 'تأكيد وتفعيل 30 يوم'
-                            : 'Valider & activer 30j'}
+                            ? 'تأكيد وإصدار كود التشخيص'
+                            : 'Valider & générer le code'
+                          : isCredits
+                            ? lang === 'ar'
+                              ? 'تأكيد وشحن +20 نقطة'
+                              : 'Valider +20 crédits'
+                            : lang === 'ar'
+                              ? 'تأكيد وتفعيل 30 يوم'
+                              : 'Valider & activer 30j'}
                       </span>
                     </button>
                     <button
@@ -219,6 +395,327 @@ export const AdminSubscriptionsTab: React.FC<AdminSubscriptionsTabProps> = ({
                 </div>
               );
             })}
+          </div>
+        )}
+      </section>
+
+      {/* Diagnostic Monetization & 1-TND Prepaid D17 Pass Codes */}
+      <section className="fluent-card rounded-xl p-5 sm:p-6 space-y-5 border-[#0067C0]/20 dark:border-[#4CC2FF]/20">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0067C0] dark:text-[#4CC2FF]">
+              <Sparkles className="w-4 h-4" />
+              <span>
+                {lang === 'ar'
+                  ? 'تسعير مشخّص الأعطال الذكي (مجاني الآن ← 1 د.ت لاحقاً)'
+                  : 'Monétisation Diagnostic IA (Gratuit lancement → 1 TND)'}
+              </span>
+            </div>
+            <h3 className="text-base sm:text-lg font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
+              {diagPolicy.paidModeEnabled
+                ? lang === 'ar'
+                  ? `الوضع المدفوع مُفعّل (${diagPolicy.pricePerDiagnosisTnd} د.ت / تشخيص)`
+                  : `Mode Payant Actif (${diagPolicy.pricePerDiagnosisTnd} TND / diagnostic)`
+                : lang === 'ar'
+                  ? `فترة الانطلاقة المجانية (${diagPolicy.freeLaunchDays} يوماً)`
+                  : `Lancement Gratuit Actif (${diagPolicy.freeLaunchDays} jours)`}
+            </h3>
+            <p className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3]">
+              {lang === 'ar'
+                ? 'ابدأ الآن مجاناً لمدة شهرين لبناء العادة، وعند الجاهزية حوّل الزر أدناه ليصبح التشخيص بـ 1 د.ت عبر أكواد D17 (تعمل على الموقع وبوت Texiar Club).'
+                : 'Restez gratuit pendant 2 mois pour l’adoption, puis basculez en 1 clic vers le tarif de 1 TND par code prépayé D17.'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={diagSaving}
+              onClick={() => void handleSaveDiagPolicy(!diagPolicy.paidModeEnabled)}
+              className={`h-10 px-4 rounded-xl text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition-colors ${
+                diagPolicy.paidModeEnabled
+                  ? 'bg-[#0F7B0F] text-white hover:bg-[#0C660C]'
+                  : 'bg-[#0067C0] text-white hover:bg-[#00559E]'
+              }`}
+            >
+              <KeyRound className="w-4 h-4" />
+              <span>
+                {diagPolicy.paidModeEnabled
+                  ? lang === 'ar'
+                    ? 'إرجاع للوضع المجاني'
+                    : 'Revenir en gratuit'
+                  : lang === 'ar'
+                    ? 'تفعيل التعريفة (1 د.ت) الآن'
+                    : 'Activer tarif 1 TND'}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Policy numeric parameters */}
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-3.5 rounded-xl bg-black/[0.02] dark:bg-white/[0.03] border border-[#E2E8F0] dark:border-white/[0.08]">
+          <div>
+            <label className="block text-[11px] font-semibold text-[#5C5C5C] dark:text-[#A3A3A3] mb-1">
+              {lang === 'ar' ? 'سعر التشخيص (د.ت)' : 'Prix / diag (TND)'}
+            </label>
+            <input
+              type="number"
+              min={0.5}
+              max={100}
+              step={0.5}
+              value={diagPolicy.pricePerDiagnosisTnd}
+              onChange={(e) =>
+                setDiagPolicy((p) => ({
+                  ...p,
+                  pricePerDiagnosisTnd: Math.max(0.5, Number(e.target.value) || 1),
+                }))
+              }
+              className="w-full h-9 px-2.5 text-xs font-mono-tabular rounded-lg border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#1E1E1E]"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-[#5C5C5C] dark:text-[#A3A3A3] mb-1">
+              {lang === 'ar' ? 'مدة الانطلاقة المجانية (يوم)' : 'Jours gratuits lancement'}
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={365}
+              value={diagPolicy.freeLaunchDays}
+              onChange={(e) =>
+                setDiagPolicy((p) => ({
+                  ...p,
+                  freeLaunchDays: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                }))
+              }
+              className="w-full h-9 px-2.5 text-xs font-mono-tabular rounded-lg border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#1E1E1E]"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-[#5C5C5C] dark:text-[#A3A3A3] mb-1">
+              {lang === 'ar' ? 'تجارب ترحيبية عند الدفع' : 'Essais offerts (mode payant)'}
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={10}
+              value={diagPolicy.freeWelcomeQuota}
+              onChange={(e) =>
+                setDiagPolicy((p) => ({
+                  ...p,
+                  freeWelcomeQuota: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                }))
+              }
+              className="w-full h-9 px-2.5 text-xs font-mono-tabular rounded-lg border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#1E1E1E]"
+            />
+          </div>
+          <div className="flex items-end">
+            <button
+              type="button"
+              disabled={diagSaving}
+              onClick={() => void handleSaveDiagPolicy()}
+              className="btn-secondary w-full h-9 min-h-[36px] text-xs"
+            >
+              {lang === 'ar' ? 'حفظ الإعدادات' : 'Enregistrer'}
+            </button>
+          </div>
+        </div>
+
+        {diagFeedback && (
+          <div
+            className={`rounded-lg px-3.5 py-2.5 text-xs font-semibold border ${
+              diagFeedback.ok
+                ? 'bg-[#0F7B0F]/10 border-[#0F7B0F]/25 text-[#0F7B0F] dark:text-[#6CCB5F]'
+                : 'bg-[#B91C1C]/10 border-[#B91C1C]/25 text-[#B91C1C] dark:text-[#FCA5A5]'
+            }`}
+          >
+            {diagFeedback.msg}
+          </div>
+        )}
+
+        {lastIssuedPass && (
+          <div className="p-4 rounded-xl bg-[#0F7B0F]/10 border border-[#0F7B0F]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="text-xs font-bold text-[#0F7B0F] dark:text-[#6CCB5F]">
+                {lang === 'ar' ? 'كود تشخيص جاهز للإرسال:' : 'Code diagnostic prêt à envoyer :'}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span dir="ltr" className="text-base font-mono-tabular font-extrabold text-[#1B1B1B] dark:text-white">
+                  {lastIssuedPass.code}
+                </span>
+                <span className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3]">
+                  ({lastIssuedPass.remainingCredits}/{lastIssuedPass.totalCredits}{' '}
+                  {lang === 'ar' ? 'تشخيص' : 'diag'})
+                </span>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleCopyPassCode(lastIssuedPass.code)}
+                className="btn-secondary h-9 min-h-[36px] px-3 text-xs"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>
+                  {copiedCode === lastIssuedPass.code
+                    ? lang === 'ar'
+                      ? 'تم النسخ!'
+                      : 'Copié !'
+                    : lang === 'ar'
+                      ? 'نسخ الكود'
+                      : 'Copier'}
+                </span>
+              </button>
+              <a
+                href={buildWhatsappPassHref(lastIssuedPass)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-primary h-9 min-h-[36px] px-3 text-xs"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>{lang === 'ar' ? 'إرسال عبر واتساب' : 'Envoyer WhatsApp'}</span>
+              </a>
+            </div>
+          </div>
+        )}
+
+        {/* Quick Pass Code Generator */}
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
+          <div>
+            <label className="block text-[11px] font-semibold text-[#5C5C5C] dark:text-[#A3A3A3] mb-1">
+              {lang === 'ar' ? 'الباقة' : 'Pack'}
+            </label>
+            <select
+              value={newPassPackId}
+              onChange={(e) =>
+                setNewPassPackId(e.target.value as 'diag_1' | 'diag_5' | 'diag_10')
+              }
+              className="w-full h-9 px-2.5 text-xs font-semibold rounded-lg border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#1E1E1E]"
+            >
+              {DIAGNOSTIC_PASS_PACKS.map((pack) => (
+                <option key={pack.id} value={pack.id}>
+                  {lang === 'ar' ? pack.labelAr : pack.labelFr}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-[#5C5C5C] dark:text-[#A3A3A3] mb-1">
+              {lang === 'ar' ? 'اسم الحريف (اختياري)' : 'Nom client (optionnel)'}
+            </label>
+            <input
+              type="text"
+              value={newPassBuyerName}
+              onChange={(e) => setNewPassBuyerName(e.target.value)}
+              placeholder={lang === 'ar' ? 'مثلاً: سامي' : 'Ex : Sami'}
+              className="w-full h-9 px-2.5 text-xs rounded-lg border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#1E1E1E]"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-[#5C5C5C] dark:text-[#A3A3A3] mb-1">
+              {lang === 'ar' ? 'هاتف واتساب (اختياري)' : 'Téléphone WhatsApp'}
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              value={newPassBuyerPhone}
+              onChange={(e) => setNewPassBuyerPhone(e.target.value)}
+              placeholder="20 000 000"
+              className="w-full h-9 px-2.5 text-xs font-mono-tabular rounded-lg border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#1E1E1E]"
+            />
+          </div>
+          <button
+            type="button"
+            disabled={diagSaving}
+            onClick={() => void handleIssueManualPass()}
+            className="btn-primary h-9 min-h-[36px] px-3 text-xs"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>{lang === 'ar' ? 'إصدار كود TXR' : 'Créer un code TXR'}</span>
+          </button>
+        </div>
+
+        {/* Issued Passes Table */}
+        {diagPasses.length > 0 && (
+          <div className="overflow-x-auto border border-[#E2E8F0] dark:border-white/[0.08] rounded-xl">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b border-[#E2E8F0] dark:border-white/[0.08] text-[#5C5C5C] dark:text-[#A3A3A3] bg-black/[0.02] dark:bg-white/[0.02]">
+                  <th className="py-2.5 px-3 text-start font-semibold">Code</th>
+                  <th className="py-2.5 px-3 text-start font-semibold">
+                    {lang === 'ar' ? 'العميل' : 'Client'}
+                  </th>
+                  <th className="py-2.5 px-3 text-center font-semibold">
+                    {lang === 'ar' ? 'الرصيد' : 'Crédits'}
+                  </th>
+                  <th className="py-2.5 px-3 text-center font-semibold">
+                    {lang === 'ar' ? 'الحالة' : 'Statut'}
+                  </th>
+                  <th className="py-2.5 px-3 text-end font-semibold">
+                    {lang === 'ar' ? 'إجراءات' : 'Actions'}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-white/[0.06]">
+                {diagPasses.slice(0, 25).map((p) => (
+                  <tr key={p.code}>
+                    <td dir="ltr" className="py-2.5 px-3 font-mono-tabular font-bold text-[#1B1B1B] dark:text-white">
+                      {p.code}
+                    </td>
+                    <td className="py-2.5 px-3 text-[#5C5C5C] dark:text-[#A3A3A3]">
+                      {p.buyerName || p.buyerPhone || '—'}
+                    </td>
+                    <td className="py-2.5 px-3 text-center font-mono-tabular font-bold">
+                      {p.remainingCredits} / {p.totalCredits}
+                    </td>
+                    <td className="py-2.5 px-3 text-center">
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          p.status === 'active'
+                            ? 'bg-[#0F7B0F]/12 text-[#0F7B0F] dark:text-[#6CCB5F]'
+                            : p.status === 'revoked'
+                              ? 'bg-[#B91C1C]/12 text-[#B91C1C] dark:text-[#FCA5A5]'
+                              : 'bg-black/10 dark:bg-white/10 text-[#5C5C5C] dark:text-[#A3A3A3]'
+                        }`}
+                      >
+                        {p.status}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyPassCode(p.code)}
+                          className="btn-secondary !min-h-[28px] !px-2 !py-0.5 !rounded text-[11px]"
+                        >
+                          <Copy className="w-3 h-3" />
+                        </button>
+                        <a
+                          href={buildWhatsappPassHref(p)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn-secondary !min-h-[28px] !px-2 !py-0.5 !rounded text-[11px]"
+                        >
+                          <MessageCircle className="w-3 h-3 text-[#0F7B0F]" />
+                        </a>
+                        {p.status === 'active' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const rev = await revokeDiagnosticPass(p.code, adminToken);
+                              if (rev.ok && rev.passes) setDiagPasses(rev.passes);
+                            }}
+                            className="btn-secondary !min-h-[28px] !px-2 !py-0.5 !rounded text-[11px] text-[#B91C1C]"
+                          >
+                            {lang === 'ar' ? 'إلغاء' : 'Révoquer'}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </section>

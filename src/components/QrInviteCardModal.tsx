@@ -149,7 +149,7 @@ export const QrInviteCardModal: React.FC<QrInviteCardModalProps> = ({ open, onCl
         ctx.direction = 'ltr';
         ctx.fillStyle = '#475569';
         ctx.font = '600 28px "Segoe UI", system-ui, sans-serif';
-        ctx.fillText("QIT'A TN · TUNISIA AUTO PARTS", W / 2, cardY + 178);
+        ctx.fillText('TEXIAR · TUNISIA AUTO PARTS', W / 2, cardY + 178);
 
         // Free launch badge pill
         const badgeText = 'إطلاق مجاني 100% — شهرين دون معاليم';

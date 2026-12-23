@@ -764,6 +764,7 @@ export function App() {
             lang={lang}
             t={t}
             merchants={snapshot.merchants}
+            mechanics={snapshot.mechanics}
             verifiedMerchantCount={verifiedMerchantCount}
             avgResponseMinutes={avgResponseMinutes}
             wizardRef={wizardRef}
@@ -772,6 +773,7 @@ export function App() {
             onTrackAdClick={handleTrackAdClick}
             onCreateRequest={handleCreateRequest}
             onNavigateToQuotes={handleNavigateToQuotes}
+            onOpenMechanicsSpace={() => handleSelectTab('mechanics')}
           />
         )}
 
@@ -797,6 +799,7 @@ export function App() {
             lang={lang}
             t={t}
             mechanics={snapshot.mechanics}
+            merchants={snapshot.merchants}
             onRegisterMechanic={handleCreateMechanic}
             onOrderPartAsMechanic={handleOrderPartAsMechanic}
           />
@@ -807,6 +810,7 @@ export function App() {
             lang={lang}
             t={t}
             merchants={snapshot.merchants}
+            mechanics={snapshot.mechanics}
             activeMerchantId={activeMerchantId}
             requests={snapshot.requests}
             quotes={snapshot.quotes}

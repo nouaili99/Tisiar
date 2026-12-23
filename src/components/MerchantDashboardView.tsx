@@ -36,6 +36,7 @@ import {
   CreateQuoteInput,
   DeliveryOption,
   Language,
+  MechanicWorkshop,
   Merchant,
   PartCondition,
   PartQuote,
@@ -43,6 +44,7 @@ import {
 } from '../types/marketplace';
 import { PartImage } from './BrandMark';
 import { MerchantBillingTab } from './MerchantBillingTab';
+import { FounderCardModal } from './FounderCardModal';
 import { getSafeTelegramGroupUrl, getWhatsAppUrl, useAppSettings } from '../context/SettingsContext';
 import { TELEGRAM_GROUP_URL } from '../config/appConfig';
 
@@ -50,6 +52,7 @@ interface MerchantDashboardViewProps {
   lang: Language;
   t: TranslationBundle;
   merchants: Merchant[];
+  mechanics?: MechanicWorkshop[];
   activeMerchantId: string;
   requests: PartRequest[];
   quotes: PartQuote[];
@@ -63,6 +66,7 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
   lang,
   t,
   merchants,
+  mechanics = [],
   activeMerchantId,
   requests,
   quotes,
@@ -78,6 +82,7 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedNtfyTopic, setCopiedNtfyTopic] = useState(false);
   const [merchantSubTab, setMerchantSubTab] = useState<'leads' | 'billing'>('leads');
+  const [founderCardOpen, setFounderCardOpen] = useState(false);
 
   const [drawerRequest, setDrawerRequest] = useState<PartRequest | null>(null);
   const [priceTnd, setPriceTnd] = useState('');
@@ -379,6 +384,14 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
                     {activeMerchant.completedDeals}
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setFounderCardOpen(true)}
+                  className="btn-secondary !min-h-[38px] h-9 !px-3.5 text-xs shrink-0"
+                >
+                  <Award className="w-3.5 h-3.5 text-[#C59B27] shrink-0" />
+                  <span>{lang === 'ar' ? 'بطاقة الشريك المؤسس' : 'Carte Fondateur'}</span>
+                </button>
               </div>
             </div>
 
@@ -945,6 +958,19 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({
             </form>
           </div>
         </div>
+      )}
+
+      {activeMerchant && (
+        <FounderCardModal
+          open={founderCardOpen}
+          onClose={() => setFounderCardOpen(false)}
+          lang={lang}
+          merchants={merchants}
+          mechanics={mechanics}
+          initialName={lang === 'ar' ? activeMerchant.nameAr : activeMerchant.nameFr}
+          initialGovernorateId={activeMerchant.governorateId}
+          initialRole="merchant"
+        />
       )}
     </div>
   );
