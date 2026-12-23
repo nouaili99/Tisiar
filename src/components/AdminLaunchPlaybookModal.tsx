@@ -224,7 +224,7 @@ export const AdminLaunchPlaybookModal: React.FC<AdminLaunchPlaybookModalProps> =
       titleFr: 'Semaine 2 · Publier dans les groupes Facebook tunisiens avec nos visuels',
       descAr: `انشر بوست يومي واحد في مجموعات السيارات التونسية مرفوقاً بأحد تصاميم الحقيبة الإعلامية والرابط القصير (${shortUrl}) لتوليد طلبات حقيقية.`,
       descFr: `Publiez 1 post/jour dans les groupes auto avec nos visuels et le lien court (${shortUrl}).`,
-      copyText: `تلوّج على قطعة غيار لسيارتك (جديدة ولا فيراي) بلا ما تضيع نهارك في التليفونات؟ 🚗🔧\nابعت طلبك في 30 ثانية بالـ VIN ولا صورة القطعة على Texiar وتوصلك عروض التجار من 24 ولاية مجاناً:\n🔗 ${shortUrl}`,
+      copyText: `📱 والآن… بهذا التطبيق، أصبح لهاتفك قيمة أخرى! 🚗🔧\nصوّر القطعة المكسورة أو لمبة الطبلون أو سجّل صوت المحرك، وخلي Texiar يشخّصلك العطل ويجيبلك عروض التجار من 24 ولاية مجاناً لمدة شهرين:\n🔗 ${shortUrl}`,
       copyLabelAr: 'نسخ منشور فيسبوك للمشترين',
       copyLabelFr: 'Copier post Facebook acheteurs',
     },

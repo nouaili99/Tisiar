@@ -117,61 +117,68 @@ export function addDaysDateStr(days: number): string {
 
 export const DEFAULT_INVITE_TEMPLATE = `عسلامة {{name}} 👋
 معاك فريق منصة Texiar.
-نحبّوا ندعيوك تسجّل محلك المختص في {{specialty}} ({{governorate}}) مجاناً لمدة شهرين (60 يوم تجربة كاملة بلاش معاليم) بش توصلك طلبات حقيقية من الحرفاء في 24 ولاية مباشرة على تليفونك.
+📱 بهذا التطبيق أصبح لهاتف الحريف والميكانيكي قيمة أخرى: يصوّر القطعة أو يسجّل صوت المحرك للذكاء الاصطناعي فيشخّص العطل وتوصلك أنت الطلبية واضحة وجاهزة!
+نحبّوا ندعيوك تسجّل محلك المختص في {{specialty}} ({{governorate}}) مجاناً لمدة شهرين (60 يوم تجربة كاملة بلاش معاليم) بش توصلك طلبات حقيقية من 24 ولاية مباشرة على تليفونك.
 
 🔗 رابط المنصة: {{url}}
 أو ابعثلنا ميساج مباشرة على تليغرام: {{telegram}}
 
-Bonjour {{name}}, rejoignez Texiar ({{url}}) gratuitement pendant 2 mois pour recevoir des demandes de pièces réelles dans {{governorate}}.`;
+Bonjour {{name}}, avec Texiar ({{url}}), les clients diagnostiquent leur panne par photo/audio et vous envoient des demandes précises. Rejoignez gratuitement pendant 2 mois dans {{governorate}}.`;
 
 export const DEFAULT_CATEGORY_TEMPLATES: Record<ProspectCategory, string[]> = {
   ferraille: [
     `عسلامة خويا {{name}} 👋
 معاك إدارة منصة **Texiar**.
-عندنا طلبات يومية على قطع الغيار المستعملة ({{specialty}}) في {{governorate}} و24 ولاية. التسجيل حالياً **مجاني 100% لمدة شهرين** بلا أي معاليم أو اشتراكات.
+📱 بهذا التطبيق أصبح لهاتف الحريف قيمة أخرى: يصور القطعة التالفة أو يشخّص العطل وتوصلك أنت الطلبية واضحة ومشخّصة ({{specialty}}) في {{governorate}} و24 ولاية!
+التسجيل حالياً **مجاني 100% لمدة شهرين** بلا أي معاليم أو اشتراكات.
 🔗 رابط المنصة: {{url}}
 وتواصل معنا على تليغرام: {{telegram}}`,
     `صباح الخير / عسلامة {{name}}،
-أطلقنا منصة **Texiar** لربط محلات الفيراي مباشرة بالمشترين والميكانيكيين في كامل تونس.
+أطلقنا منصة **Texiar** لربط محلات الفيراي مباشرة بالمشترين والميكانيكيين مع ميزة تشخيص القطعة بالصورة والصوت.
 لمدة شهرين الأولين الخدمة **بلاش مصاريف** — سجّل {{shop}} المختص في {{specialty}} ({{governorate}}) وتلقى الطلبات على هاتفك: {{url}}`,
     `Bonjour {{name}},
-La plateforme Texiar connecte les ferrailles de {{governorate}} directement aux acheteurs ({{specialty}}).
+Texiar transforme le téléphone des conducteurs en outil d’identification de pièces et vous envoie des demandes précises ({{specialty}}) dans {{governorate}}.
 Lancement 100% gratuit pendant 2 mois (aucun frais).
 🔗 Lien : {{url}} | Telegram : {{telegram}}`,
   ],
   dealer: [
     `عسلامة {{name}} 👋
-منصة **Texiar** تجمع طلبات أصحاب السيارات والورشات لقطع الغيار الجديدة ({{specialty}}) في {{governorate}}.
+منصة **Texiar** تحوّل هاتف الحريف لمشخّص أعطال ومحدّد للقطع بالصورة ورقم الشاسي، وتوصّلك أنت طلبات حقيقية لقطع الغيار الجديدة ({{specialty}}) في {{governorate}}.
 التجربة الأولى **مجانية بالكامل لمدة شهرين دون أي معاليم**.
 تنجم تسجّل محلك {{shop}} توا من هنا: {{url}}`,
     `Bonjour {{name}},
-Rejoignez l'annuaire Texiar pour recevoir des demandes ciblées de pièces neuves ({{specialty}}) à {{governorate}}.
+Rejoignez l'annuaire Texiar pour recevoir des demandes qualifiées par photo, audio et N° VIN ({{specialty}}) à {{governorate}}.
 2 mois d'accès 100% gratuit sans commission.
 🔗 Lien : {{url}} | Contact : {{telegram}}`,
   ],
   mechanic: [
     `عسلامة شاف {{name}} 👋
-نحيّوكم من منصة **Texiar**. عملنا دليل خاص بورشات الميكانيك والديانوستيك الموثقة في {{governorate}} باش الحرفاء يلقاوك بسهولة وتلقى أنت زادة قطع الغيار بسرعة من عدة محلات فيراي.
-التسجيل **مجاني 100% لمدة شهرين** بلا معاليم: {{url}}`,
+📱 والآن… مع تطبيق **Texiar** أصبح لهاتفك قيمة أخرى داخل الورشة!
+تشخيص مبدئي للأعطال بالصورة أو صوت المحرك + مقارنة أسعار القطع من محلات الفيراي في دقائق + إدراج ورشتك {{shop}} في دليل {{governorate}} المعتمدة.
+التسجيل والتشخيص **مجاني 100% لمدة شهرين** بلا معاليم: {{url}}`,
     `Bonjour {{name}},
-Inscrivez votre garage {{shop}} ({{governorate}}) gratuitement sur Texiar : plus de visibilité client + devis pièces rapides auprès des vendeurs vérifiés ({{specialty}}).
+Avec Texiar, votre téléphone devient un assistant de pré-diagnostic (photo & audio) et de recherche de pièces pour votre garage {{shop}} ({{governorate}}).
 100% gratuit pendant 2 mois : {{url}} | Telegram : {{telegram}}`,
   ],
   buyer: [
     `عسلامة {{name}} 👋
-شكراً لتواصلك مع **Texiar**. كان مازلت تلوّج على قطعة لسيارتك ({{specialty}})، تنجم تنشر طلبك مجاناً وتقارن العروض من المحلات في {{governorate}} و24 ولاية بدون عمولة.
-ادخل مباشرة من هنا: {{url}}`,
+📱 مع **Texiar** أصبح لهاتفك قيمة أخرى: صوّر القطعة المكسورة أو لمبة الطبلون، أو سجّل صوت المحرك، وخلي الذكاء الاصطناعي يشخّصلك العطل ويعطيك اسم القطعة الصحيحة ويجيبلك عروض المحلات في {{governorate}} و24 ولاية مجاناً خلال شهرين الانطلاقة!
+جرّبها توا من هنا: {{url}}`,
     `Bonjour {{name}},
-Besoin d'une pièce ({{specialty}}) ? Comparez gratuitement les offres des ferrailles et magasins de {{governorate}} sur Texiar : {{url}}`,
+Avec Texiar, votre téléphone diagnostique votre panne par photo ou audio et compare gratuitement les devis (${'{{specialty}}'}) à {{governorate}} : {{url}}`,
   ],
   facebook_group: [
-    `تلوّج على قطعة غيار (جديدة ولا فيراي) لسيارتك في {{governorate}} ولا أي ولاية في تونس؟ 🔧🚗
-اليوم أطلقنا منصة **Texiar** اللي تجمع محلات الفيراي وورشات الميكانيك في بلاصة وحدة.
-✅ إطلاق **مجاني 100% لمدة شهرين** للمشترين والتجّار والورشات — بلا أي معاليم أو اشتراكات!
-📲 ادخل جربها توا: {{url}}
-أو ابعثلنا على تليغرام: {{telegram}}`,
-    `أصحاب محلات الفيراي، قطع الغيار، وورشات الميكانيك في {{governorate}}!
-سجّلوا محلاتكم اليوم مجاناً على **Texiar** واستقبلوا طلبات حقيقية من الحرفاء في 24 ولاية — بدون معاليم خلال فترة الإطلاق (شهرين).
+    `📱 والآن… بهذا التطبيق، أصبح لهاتفك قيمة أخرى! 🚗🔧
+ما عادش تليفونك للمكالمات برك — اليوم يولّي خبير ميكانيك في جيبك!
+📸 صوّر القطعة التالفة أو لمبة الطبلون
+🎙️ أو سجّل صوت المحرك
+🔍 وخلي منصة **Texiar** تشخّصلك العطل، تعطيك اسم القطعة بالعربي والفرنسي، وتربطك بمحلات الفيراي والورشات في {{governorate}} و24 ولاية!
+✅ مجاني 100% لمدة شهرين (على الموقع وداخل بوت Texiar Club)!
+📲 جرّبه بهاتفك الآن: {{url}}
+تليغرام: {{telegram}}`,
+    `أصحاب السيارات، محلات الفيراي، وورشات الميكانيك في {{governorate}}!
+📱 مع **Texiar** أصبح لهاتفك قيمة أخرى: تشخيص أعطال بالصورة والصوت + طلب ومقارنة القطع في 24 ولاية.
+✅ مجاني تماماً خلال فترة الإطلاق (شهرين) بدون أي معاليم!
 🔗 رابط الدخول المباشر: {{url}}
 Contact Telegram : {{telegram}}`,
   ],
@@ -179,22 +186,31 @@ Contact Telegram : {{telegram}}`,
 
 export const DEFAULT_FAQ_RULES: OutreachFaqRule[] = [
   {
+    id: 'faq_diagnosis',
+    topic: 'AI Fault Diagnosis / التشخيص بالصورة والصوت',
+    keywords: ['تشخيص', 'شخص', 'صورة', 'صوت', 'عطل', 'لمبة', 'طبلون', 'سكانار', 'diagnostic', 'voyant', 'bruit', 'photo', 'audio', '/diag'],
+    answerAr:
+      '📱 مع تطبيق Texiar أصبح لهاتفك قيمة أخرى! صوّر القطعة أو لمبة الطبلون أو سجّل صوت المحرك على المنصة أو في بوت Texiar Club (/diag) والذكاء الاصطناعي يشخّص العطل ويسمّي القطعة مجاناً خلال شهرين الانطلاقة (وبعدها 1 د.ت عبر D17). 🔗 https://is.gd/HWcfFd | @Katounsi',
+    answerFr:
+      "📱 Avec Texiar, votre téléphone devient un assistant diagnostic de poche ! Envoyez une photo, un audio moteur ou la description sur le site ou via /diag dans le bot Texiar Club (gratuit 2 mois, puis 1 TND via D17). 🔗 https://is.gd/HWcfFd | @Katounsi",
+  },
+  {
     id: 'faq_trial',
     topic: 'Free Trial / شهرين مجاني',
     keywords: ['مجاني', 'مجانا', 'بلاش', 'تجربة', 'شهرين', 'trial', 'gratuit', 'free', 'essai', '60'],
     answerAr:
-      'مرحبا بيك في Texiar! حالياً عندك تجربة مجانية لمدة شهرين (60 يوم) باش تستقبل طلبات حقيقية من 24 ولاية وتجرّب المنصة بكل أريحية. سجّل مباشرة عبر الرابط: https://is.gd/HWcfFd أو تواصل معنا على @Katounsi!',
+      'مرحبا بيك في Texiar! حالياً التشخيص بالصورة والصوت واستقبال طلبات 24 ولاية مجاني بالكامل لمدة شهرين (60 يوم) باش تجرّب المنصة بكل أريحية. سجّل مباشرة عبر الرابط: https://is.gd/HWcfFd أو تواصل معنا على @Katounsi!',
     answerFr:
-      "Bienvenue sur Texiar ! Vous bénéficiez de 2 mois d'essai gratuit (60 jours) pour recevoir des demandes réelles sur les 24 gouvernorats. Inscrivez-vous ici : https://is.gd/HWcfFd ou écrivez-nous sur Telegram @Katounsi !",
+      "Bienvenue sur Texiar ! Le diagnostic photo/audio et l'accès aux demandes des 24 gouvernorats sont gratuits pendant 2 mois (60 jours). Inscrivez-vous ici : https://is.gd/HWcfFd ou écrivez-nous sur Telegram @Katounsi !",
   },
   {
     id: 'faq_d17',
     topic: 'D17 Payment / الدفع عبر D17',
     keywords: ['d17', 'دفع', 'فلوس', 'اشتراك', 'خلص', 'تحويل', 'دينار', 'paiement', 'abonnement', 'tarif', 'prix', 'standard', 'pro', '50', '90', '20', 'نقاط', 'crédit'],
     answerAr:
-      'الدفع على منصة Texiar حصري عبر تطبيق D17 أو بطاقة e-Dinar: الباقة القياسية 50 د.ت/شهر، باقة موثّق Pro بـ 90 د.ت/شهر (شارة ذهبية + أولوية الطلبات)، أو شحن 20 نقطة بـ 20 د.ت لكشف أرقام المشترين. بعد التحويل ترفع صورة الوصل ورقم العملية وتتفعل الباقة في وقت قياسي. 🔗 https://is.gd/HWcfFd | @Katounsi',
+      'الدفع على منصة Texiar حصري عبر تطبيق D17 أو بطاقة e-Dinar: باقات التجار (50 د.ت/شهر قياسية، 90 د.ت موثّق Pro، أو 20 نقطة بـ 20 د.ت) — وبعد انتهاء الشهرين المجانيين، أكواد التشخيص بـ 1 د.ت/تشخيص أو 5 د.ت أو 10 د.ت صالحة على الموقع وبوت تليغرام! 🔗 https://is.gd/HWcfFd | @Katounsi',
     answerFr:
-      "Le paiement se fait uniquement via D17 / e-Dinar : Standard 50 TND/mois, Vérifié Pro 90 TND/mois (badge Or + priorité), ou Pack 20 crédits à 20 TND. Importez simplement la capture du reçu dans votre espace Vendeur. 🔗 https://is.gd/HWcfFd | @Katounsi",
+      "Le paiement se fait uniquement via D17 / e-Dinar : packs vendeurs (50 TND Standard, 90 TND Pro, 20 crédits à 20 TND) et codes diagnostic prépayés (1 TND / 5 TND / 10 TND après la période gratuite). 🔗 https://is.gd/HWcfFd | @Katounsi",
   },
   {
     id: 'faq_escrow',

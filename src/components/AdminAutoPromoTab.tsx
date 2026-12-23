@@ -91,6 +91,7 @@ interface AdminAutoPromoTabProps {
 }
 
 const GOAL_OPTIONS: Array<{ id: PromoGoalId; ar: string; fr: string }> = [
+  { id: 'ai_phone_diagnosis', ar: '📱 تشخيص الأعطال بالهاتف (قيمة أخرى لهاتفك)', fr: '📱 Diagnostic IA par téléphone (gratuit 2 mois)' },
   { id: 'merchant_trial_60d', ar: 'استقطاب تجار (شهرين مجاناً)', fr: 'Recruter vendeurs (2 mois gratuits)' },
   { id: 'unanswered_request_push', ar: 'ترويج طلبات بدون عروض', fr: 'Pousser demandes sans devis' },
   { id: 'escrow_trust_buyers', ar: 'تعزيز ثقة المشترين (Escrow D17)', fr: 'Confiance acheteurs (Escrow D17)' },

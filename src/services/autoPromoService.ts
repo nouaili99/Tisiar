@@ -46,6 +46,7 @@ export type AudienceSegmentId =
   | 'prospects_pipeline';
 
 export type PromoGoalId =
+  | 'ai_phone_diagnosis'
   | 'merchant_trial_60d'
   | 'unanswered_request_push'
   | 'pro_d17_upgrade'
@@ -574,6 +575,19 @@ export function generateTargetedPromoDraft(params: {
     params.defaultPlacement ?? 'buyer_banner';
 
   switch (params.goal) {
+    case 'ai_phone_diagnosis': {
+      titleAr = `📱 والآن… بهذا التطبيق أصبح لهاتفك قيمة أخرى!`;
+      titleFr = `📱 Et maintenant, votre téléphone prend une toute autre valeur !`;
+      subtitleAr = `حوّل هاتفك لمشخّص أعطال بالصورة والصوت مجاناً لمدة شهرين`;
+      subtitleFr = `Diagnostic auto IA par photo & audio — gratuit pendant 2 mois`;
+      facebookTextAr = `📱 والآن… بهذا التطبيق، أصبح لهاتفك قيمة أخرى!\nما عادش التليفون للمكالمات والفيسبوك برك — اليوم يولّي في يدك خبير ميكانيك وسكانار جيب ذكي!\n\n📸 صوّر القطعة التالفة أو لمبة الطبلون\n🎙️ أو سجّل صوت المحرك والطقطقة\n🔍 وخلي **Texiar** يشخّصلك العطل، يسمّيلك القطعة الصحيحة بالعربي والفرنسي (${brandLabelAr})، ويجيبلك عروض التجار في ${govLabelAr} و24 ولاية!\n\n🎁 مجاني 100% خلال شهرين الانطلاقة على الموقع وداخل بوت Texiar Club!\n📲 جرّبه بهاتفك الآن:\n${fbLink}\n📞 إدارة المنصة: ${tgHandle}`;
+      facebookTextFr = `📱 Et maintenant, avec Texiar, votre téléphone prend une toute autre valeur !\nPlus qu’un simple smartphone : il devient votre assistant diagnostic auto de poche !\n\n📸 Photographiez la pièce ou le voyant\n🎙️ Enregistrez le bruit du moteur\n🔍 Texiar identifie la panne, donne le nom exact de la pièce (${brandLabelFr}) et vous connecte aux vendeurs de ${govLabelFr} !\n\n🎁 100% gratuit pendant les 2 mois de lancement (Web & bot Texiar Club) :\n${fbLink}`;
+      whatsappTextAr = `📱 عسلامة! مع تطبيق Texiar أصبح لهاتفك قيمة أخرى:\nصوّر القطعة المكسورة ولا سجّل صوت المحرك بهاتفك، والتطبيق يشخّصلك العطل ويعطيك اسم القطعة ويجيبلك عروض التجار في ${govLabelAr} مجاناً لمدة شهرين!\nجرّبه توا من هنا:\n${waLink}`;
+      whatsappTextFr = `📱 Avec Texiar, votre smartphone devient un outil de diagnostic auto par photo et audio (gratuit 2 mois) pour identifier vos pièces ${brandLabelFr} à ${govLabelFr} : ${waLink}`;
+      imageUrl = ASSET_IMAGES.promoMechanicDiag;
+      suggestedPlacement = 'buyer_banner';
+      break;
+    }
     case 'unanswered_request_push': {
       const partLineAr = matchingOpenRequest
         ? `مثال طلب حالي: ${matchingOpenRequest.partName} (${matchingOpenRequest.model} ${matchingOpenRequest.year})`
@@ -607,14 +621,14 @@ export function generateTargetedPromoDraft(params: {
       break;
     }
     case 'mechanics_growth': {
-      titleAr = `🔧 دعوة لورشات الميكانيك في ${govLabelAr}`;
-      titleFr = `🔧 Invitation garages partenaires — ${govLabelFr}`;
-      subtitleAr = `انضم لدليل الميكانيكيين المعتمدين واستقبل عملاء جدد`;
-      subtitleFr = `Rejoignez l'annuaire vérifié et recevez plus de clients`;
-      facebookTextAr = `🔧 عندك ورشة ميكانيك أو سكانير في ${govLabelAr}؟\nانضم الآن مجاناً إلى دليل ورشات Texiar!\n\n✅ ظهور بارز لأصحاب السيارات في منطقتك\n✅ مقارنة أسعار القطع لحرفائك في دقائق\n✅ شارة ورشة موثّقة\n📲 سجّل ورشتك الآن:\n${fbLink}`;
-      facebookTextFr = `🔧 Vous gérez un garage ou diagnostic à ${govLabelFr} ?\nRejoignez gratuitement l'annuaire Texiar !\n\n✅ Visibilité locale auprès des conducteurs\n✅ Devis rapides pour vos pièces (${brandLabelFr})\n📲 Inscrivez votre atelier : ${fbLink}`;
-      whatsappTextAr = `عسلامة معلم 👋 عندك ورشة في ${govLabelAr}؟ تقدر تسجّل ورشتك مجاناً في دليل Texiar باش يجوك حرفاء من ولايتك وتلقى قطع الغيار بأحسن سوم:\n${waLink}`;
-      whatsappTextFr = `Bonjour ! Inscrivez gratuitement votre garage à ${govLabelFr} sur Texiar pour gagner en visibilité et comparer les pièces. ${waLink}`;
+      titleAr = `🔧 ورشتك + هاتفك = قيمة أخرى في ${govLabelAr}`;
+      titleFr = `🔧 Votre garage + votre téléphone — ${govLabelFr}`;
+      subtitleAr = `انضم لدليل الميكانيكيين مع تشخيص ذكي للأعطال بالصورة والصوت`;
+      subtitleFr = `Annuaire certifié & pré-diagnostic IA par photo et audio`;
+      facebookTextAr = `🔧 شاف الورشة والميكانيكي في ${govLabelAr}!\n📱 والآن… بهذا التطبيق أصبح لهاتفك قيمة أخرى في ورشتك:\n\n🤖 تشخيص مبدئي للأعطال بالصورة وصوت المحرك (مجاني لمدة شهرين)\n🔎 مطابقة القطع برقم الشاسي (VIN) من محلات 24 ولاية\n✅ ظهور بارز في دليل الورشات الموثّقة\n📲 سجّل ورشتك مجاناً الآن:\n${fbLink}`;
+      facebookTextFr = `🔧 Chef d'atelier à ${govLabelFr} — votre téléphone devient un assistant de diagnostic et d'achat de pièces !\n✅ Pré-diagnostic IA photo/audio gratuit 2 mois\n✅ Devis rapides pour vos pièces (${brandLabelFr})\n📲 Inscrivez votre atelier : ${fbLink}`;
+      whatsappTextAr = `عسلامة معلم 👋 بهذا التطبيق أصبح لهاتفك قيمة أخرى في الورشة: تشخيص أعطال بالصورة والصوت + طلب قطع من 24 ولاية + إدراج ورشتك في ${govLabelAr} مجاناً لمدة شهرين!\n${waLink}`;
+      whatsappTextFr = `Bonjour ! Avec Texiar, votre téléphone devient un outil diagnostic photo/audio + comparateur de pièces à ${govLabelFr} (gratuit 2 mois) : ${waLink}`;
       imageUrl = ASSET_IMAGES.adMerchantNetwork;
       suggestedPlacement = 'buyer_banner';
       break;
@@ -624,10 +638,10 @@ export function generateTargetedPromoDraft(params: {
       titleFr = `🛡️ Achetez vos pièces en toute sécurité (${govLabelFr})`;
       subtitleAr = `فلوسك محمية لدى المنصة حتى تستلم القطعة وتثبت منها`;
       subtitleFr = `Fonds protégés via Escrow D17 jusqu'à réception validée`;
-      facebookTextAr = `🚗 تلوج على قطعة غيار ${brandLabelAr} في ${govLabelAr} وخايف من النصب أو الغلط؟\nمع Texiar:\n\n🔎 ابعث رقم الشاسيه (VIN) واحصل على عدة أسعار من تجار موثقين\n🛡️ خدمة الشراء المضمون (Escrow D17) بعمولة أمان ${feePct}% فقط — فلوسك ما تخرج للتاجر إلا بعد ما تستلم!\n📲 اطلب قطعتك الآن:\n${fbLink}`;
-      facebookTextFr = `🚗 Vous cherchez une pièce ${brandLabelFr} à ${govLabelFr} ?\nSur Texiar :\n\n🔎 Comparez plusieurs devis grâce au numéro de châssis (VIN)\n🛡️ Paiement Escrow D17 sécurisé (frais ${feePct}%) : le vendeur est payé après réception !\n📲 Publiez votre demande : ${fbLink}`;
-      whatsappTextAr = `السلام عليكم 🚗 لو تلوج على قطعة ${brandLabelAr} في ${govLabelAr}، ابعث طلبك على Texiar وقارن الأسعار مع حماية الشراء المضمون (Escrow D17):\n${waLink}`;
-      whatsappTextFr = `Bonjour ! Comparez les devis pour ${brandLabelFr} à ${govLabelFr} avec paiement sécurisé Escrow D17 sur Texiar : ${waLink}`;
+      facebookTextAr = `🚗 تلوج على قطعة غيار ${brandLabelAr} في ${govLabelAr} وخايف من النصب أو الغلط؟\nمع Texiar:\n\n📱 شخّص العطل بصورة أو صوت من هاتفك\n🔎 ابعث رقم الشاسيه (VIN) واحصل على عدة أسعار من تجار موثقين\n🛡️ خدمة الشراء المضمون (Escrow D17) بعمولة أمان ${feePct}% فقط — فلوسك ما تخرج للتاجر إلا بعد ما تستلم!\n📲 اطلب قطعتك الآن:\n${fbLink}`;
+      facebookTextFr = `🚗 Vous cherchez une pièce ${brandLabelFr} à ${govLabelFr} ?\nSur Texiar :\n\n📱 Pré-diagnostic photo/audio + N° châssis (VIN)\n🛡️ Paiement Escrow D17 sécurisé (frais ${feePct}%) : le vendeur est payé après réception !\n📲 Publiez votre demande : ${fbLink}`;
+      whatsappTextAr = `السلام عليكم 🚗 لو تلوج على قطعة ${brandLabelAr} في ${govLabelAr}، شخّص العطل وابعث طلبك على Texiar مع حماية الشراء المضمون (Escrow D17):\n${waLink}`;
+      whatsappTextFr = `Bonjour ! Diagnostiquez et comparez les devis pour ${brandLabelFr} à ${govLabelFr} avec paiement sécurisé Escrow D17 sur Texiar : ${waLink}`;
       imageUrl = ASSET_IMAGES.adVinPrecision;
       suggestedPlacement = 'buyer_banner';
       break;
@@ -636,16 +650,16 @@ export function generateTargetedPromoDraft(params: {
     default: {
       titleAr = `🔥 شهرين مجاناً لتجار قطع الغيار في ${govLabelAr}`;
       titleFr = `🔥 2 mois gratuits pour vendeurs — ${govLabelFr}`;
-      subtitleAr = `استقبل طلبات ${brandLabelAr} مباشرة من 24 ولاية`;
-      subtitleFr = `Recevez des demandes ${brandLabelFr} sur les 24 gouvernorats`;
+      subtitleAr = `استقبل طلبات ${brandLabelAr} مشخصة وجاهزة من 24 ولاية`;
+      subtitleFr = `Recevez des demandes ${brandLabelFr} qualifiées sur les 24 gouvernorats`;
       facebookTextAr = isFreeLaunch
-        ? `📢 إعلان خاص بأصحاب محلات الفيراي وقطع الغيار في ${govLabelAr}!\n\nمنصة Texiar مفتوحة الآن **مجاناً 100% دون أي معاليم** لاستقبال طلبات حقيقية لقطع ${brandLabelAr} من كل ولايات تونس.\n\n✅ لا معاليم خدمة ولا عمولات\n✅ تواصل مباشر مع الحريف عبر واتساب أو الهاتف\n\n📲 سجّل محلك الآن:\n${fbLink}\n📞 تواصل مباشر: ${tgHandle}`
-        : `📢 إعلان خاص بأصحاب محلات الفيراي وقطع الغيار في ${govLabelAr}!\n\nمنصة Texiar تمنحكم **شهرين كاملين مجاناً (60 يوم)** لاستقبال طلبات حقيقية لقطع ${brandLabelAr} من كل ولايات تونس.\n\n✅ لا عمولة خلال التجربة\n✅ تواصُل مباشر مع الحريف\n✅ دعم بيع مضمون بين الولايات عبر D17\n\n📲 سجّل محلك الآن:\n${fbLink}\n📞 تواصل مباشر: ${tgHandle}`;
+        ? `📢 أصحاب محلات الفيراي وقطع الغيار في ${govLabelAr}!\n📱 والآن بهذا التطبيق أصبح لهاتف الحريف قيمة أخرى: يصورلك القطعة التالفة أو يشخّص العطل بالذكاء الاصطناعي ويبعثلك الطلب جاهز!\n\nمنصة Texiar مفتوحة الآن **مجاناً 100% لمدة شهرين** لاستقبال طلبات قطع ${brandLabelAr} من 24 ولاية.\n✅ بلا معاليم وبلا عمولات — تواصل مباشر على الهاتف والواتساب.\n\n📲 سجّل محلك الآن:\n${fbLink}\n📞 تواصل مباشر: ${tgHandle}`
+        : `📢 أصحاب محلات الفيراي وقطع الغيار في ${govLabelAr}!\n\nمنصة Texiar تمنحكم **شهرين كاملين مجاناً (60 يوم)** لاستقبال طلبات جاهزة ومشخصة بالصورة والـ VIN لقطع ${brandLabelAr}.\n✅ لا عمولة خلال التجربة ✅ تواصل مباشر مع الحريف ✅ بيع مضمون عبر D17\n\n📲 سجّل محلك الآن:\n${fbLink}\n📞 تواصل مباشر: ${tgHandle}`;
       facebookTextFr = isFreeLaunch
-        ? `📢 Offre lancement vendeurs & ferrailles à ${govLabelFr} !\n\nTexiar est **100% gratuit sans aucuns frais de service** pendant la phase de lancement pour recevoir des demandes réelles (${brandLabelFr}).\n\n✅ Aucune commission\n✅ Contact direct acheteur via WhatsApp / Téléphone\n\n📲 Inscription : ${fbLink} | Support : ${tgHandle}`
-        : `📢 Offre spéciale vendeurs & ferrailles à ${govLabelFr} !\n\nRejoignez Texiar et profitez de **2 mois gratuits (60 jours)** pour recevoir des demandes réelles (${brandLabelFr}).\n\n✅ Sans frais durant l'essai\n✅ Contact direct acheteur\n✅ Escrow D17 sécurisé\n\n📲 Inscription : ${fbLink} | Support : ${tgHandle}`;
-      whatsappTextAr = `عسلامة خويا 👋 معاك فريق Texiar.\nنحبّوا ندعيوك تسجّل محلك في ${govLabelAr} (مختص في ${brandLabelAr}) مجاناً 100% بدون أي معاليم بش توصلك طلبات حقيقية مباشرة على تليفونك!\nسجّل الآن من هنا:\n${waLink}\nأو راسلنا: ${tgHandle}`;
-      whatsappTextFr = `Bonjour ! Rejoignez Texiar gratuitement (sans frais de service) à ${govLabelFr} pour recevoir des demandes réelles (${brandLabelFr}). Inscription : ${waLink}`;
+        ? `📢 Offre lancement vendeurs & ferrailles à ${govLabelFr} !\n📱 Avec Texiar, le client diagnostique sa panne par photo/audio et vous envoie une demande claire avec N° VIN !\n\nTexiar est **100% gratuit pendant 2 mois** pour recevoir des demandes réelles (${brandLabelFr}).\n📲 Inscription : ${fbLink} | Support : ${tgHandle}`
+        : `📢 Offre spéciale vendeurs & ferrailles à ${govLabelFr} !\nRejoignez Texiar et profitez de **2 mois gratuits (60 jours)** pour recevoir des demandes qualifiées par photo/VIN (${brandLabelFr}).\n📲 Inscription : ${fbLink} | Support : ${tgHandle}`;
+      whatsappTextAr = `عسلامة خويا 👋 معاك فريق Texiar.\nبهذا التطبيق أصبح لهاتف الحريف قيمة أخرى: يصور القطعة ولا يشخص العطل ويبعثلك الطلب جاهز! سجّل محلك في ${govLabelAr} (${brandLabelAr}) مجاناً 100% لمدة شهرين:\n${waLink}\nأو راسلنا: ${tgHandle}`;
+      whatsappTextFr = `Bonjour ! Rejoignez Texiar gratuitement pendant 2 mois à ${govLabelFr} pour recevoir des demandes qualifiées (${brandLabelFr}). Inscription : ${waLink}`;
       imageUrl = ASSET_IMAGES.adMerchantNetwork;
       suggestedPlacement = 'buyer_banner';
       break;
@@ -770,6 +784,25 @@ export function runAutonomousPromoScan(params: {
     if (params.settings.free_launch_mode !== false) {
       pushUnique(
         generateTargetedPromoDraft({
+          segment: 'prospects_pipeline',
+          goal: 'ai_phone_diagnosis',
+          governorateId: 'all',
+          brandId: topBrand,
+          settings: params.settings,
+          requests: params.requests,
+          quotes: params.quotes,
+          merchants: params.merchants,
+          mechanics: params.mechanics,
+          prospects: params.prospects,
+          includeUtm: current.rules.autoIncludeUtm,
+          defaultPlacement: current.rules.defaultPlacement,
+          source: 'auto',
+          reasonAr: 'حملة «للهاتف قيمة أخرى»: ترويج التشخيص الذكي بالصورة والصوت مجاناً لمدة شهرين',
+          reasonFr: 'Campagne « Nouvelle valeur au téléphone » — diagnostic IA photo/audio gratuit 2 mois',
+        })
+      );
+      pushUnique(
+        generateTargetedPromoDraft({
           segment: 'mechanics_workshops',
           goal: 'mechanics_growth',
           governorateId: topGov,
@@ -831,8 +864,8 @@ export async function enhancePromoDraftWithAi(
   const tgHandle = settings.telegram_handle || '@Katounsi';
   const promptText =
     lang === 'ar'
-      ? `اكتب إعلاناً قصيراً ومقنعاً بالدارجة التونسية النظيفة لمنصة Texiar. الهدف: ${draft.titleAr}. الرابط: ${draft.targetUrl}. تليغرام: ${tgHandle}. نسبة ضمان Escrow: ${settings.escrow_fee_percent}%. لا تستخدم علامات تنسيق معقدة.`
-      : `Rédige une courte publicité convaincante en français simple (contexte Tunisie) pour Texiar. Objectif : ${draft.titleFr}. Lien : ${draft.targetUrl}. Telegram : ${tgHandle}. Frais Escrow : ${settings.escrow_fee_percent}%.`;
+      ? `اكتب إعلاناً مبدعاً وقصيراً بالدارجة التونسية النظيفة لمنصة Texiar يدمج فكرة: "والآن بهذا التطبيق أصبح لهاتفك قيمة أخرى — صوّر القطعة أو سجّل صوت المحرك للتشخيص الذكي الفوري مجاناً لمدة شهرين". الهدف: ${draft.titleAr}. الرابط: ${draft.targetUrl}. تليغرام: ${tgHandle}. نسبة ضمان Escrow: ${settings.escrow_fee_percent}%. لا تستخدم علامات تنسيق معقدة.`
+      : `Rédige une courte publicité créative en français simple (Tunisie) pour Texiar intégrant l'idée « Avec cette application, votre téléphone prend une toute autre valeur » (diagnostic auto par photo & audio gratuit pendant 2 mois). Objectif : ${draft.titleFr}. Lien : ${draft.targetUrl}. Telegram : ${tgHandle}.`;
 
   try {
     const res = await fetch('/api/outreach-ai', {
@@ -841,7 +874,7 @@ export async function enhancePromoDraftWithAi(
       body: JSON.stringify({
         question: promptText,
         systemPrompt:
-          "You are Texiar's growth copywriter. Write concise, trustworthy, high-converting Tunisian auto-parts ad copy with emojis and a clear call to action. Return only the ad text.",
+          "You are Texiar's master Tunisian growth copywriter. Craft captivating, trustworthy ad copy centered on the idea that your smartphone now has a whole new value (pocket AI car fault diagnosis by photo/audio + instant spare parts offers across 24 governorates, free for 2 months on web and Texiar Club Telegram bot). Return only the ad text.",
       }),
     });
     if (res.ok) {

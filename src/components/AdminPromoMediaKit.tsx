@@ -80,14 +80,14 @@ const PROMO_MEDIA_ASSETS: PromoMediaAsset[] = [
     downloadName: 'texiar-promo-precision-vin-16x9.jpg',
     badgeAr: 'قطع أصلية + VIN',
     badgeFr: 'Précision VIN',
-    titleAr: 'مطابقة دقيقة برقم الهيكل (VIN) بدون أخطاء',
-    titleFr: 'Correspondance exacte par N° Châssis (VIN)',
+    titleAr: 'مطابقة دقيقة برقم الهيكل (VIN) وتشخيص ذكي بالصورة',
+    titleFr: 'Précision VIN & Diagnostic photo IA',
     platformsAr: 'غلاف فيسبوك · إعلانات مموّلة',
     platformsFr: 'Couverture Facebook · Ads',
     captionAr: (link) =>
-      `🎯 لا مزيد من إرجاع القطع بسبب اختلاف المرجع!\nعلى منصة Texiar، كل طلب يصلك برقم الشاسي (VIN) وصورة القطعة لترد بالعرض الصحيح من أول مرة.\n👇 اكتشف المنصة وسجّل مجاناً:\n${link}/?utm_source=facebook&utm_campaign=vin_precision`,
+      `📱 والآن… بهذا التطبيق، أصبح لهاتفك قيمة أخرى!\nصوّر القطعة المكسورة أو لمبة الطبلون أو ابعث رقم الشاسي (VIN)، وخلي Texiar يحدّدلك القطعة الصح ويوصلّك عروض التجار بلا غلط وبلا إرجاع.\n🎁 مجاني خلال شهرين الانطلاقة على الموقع وبوت Texiar Club:\n${link}/?utm_source=facebook&utm_campaign=vin_precision`,
     captionFr: (link) =>
-      `🎯 Fini les erreurs de référence et retours inutiles !\nSur Texiar, chaque demande arrive avec le N° de Châssis (VIN) et la photo de la pièce.\n👇 Rejoignez le réseau gratuitement :\n${link}/?utm_source=facebook&utm_campaign=vin_precision`,
+      `📱 Avec Texiar, votre téléphone prend une toute autre valeur !\nPhotographiez la pièce cassée ou envoyez votre N° VIN : notre IA identifie la panne et vous connecte aux vendeurs sans erreur de référence.\n🎁 Gratuit pendant 2 mois :\n${link}/?utm_source=facebook&utm_campaign=vin_precision`,
   },
   {
     id: 'mechanic_diag',
@@ -95,16 +95,16 @@ const PROMO_MEDIA_ASSETS: PromoMediaAsset[] = [
     ratio: '4:3',
     src: ASSET_IMAGES.promoMechanicDiag,
     downloadName: 'texiar-promo-mecanicien-diag.jpg',
-    badgeAr: 'الميكانيكيين',
-    badgeFr: 'Mécaniciens',
-    titleAr: 'ورشات الميكانيك والتشخيص الإلكتروني (سكانار)',
-    titleFr: 'Garages & Diagnostic électronique OBD2',
+    badgeAr: 'تشخيص الهاتف + الورشات',
+    badgeFr: 'Diag IA + Garages',
+    titleAr: 'هاتفك يولّي سكانار جيب + دليل الورشات المعتمدة',
+    titleFr: 'Diagnostic IA de poche & Garages certifiés',
     platformsAr: 'فيسبوك · إنستغرام · تيك توك',
     platformsFr: 'Facebook · Instagram · TikTok',
     captionAr: (link) =>
-      `🔧 شاف الورشة والميكانيكي المحترف في تونس:\nوفّر وقتك في البحث عن القطع بالهاتف، واستقبل زبائن جدد يبحثون عن التركيب والتشخيص الإلكتروني في ولايتك.\n✅ دليل معتمد للميكانيكيين في 24 ولاية\n✅ تسجيل مجاني 100%\n👇 أضف ورشتك الآن:\n${link}/?utm_source=facebook&utm_campaign=mechanics_diag`,
+      `📱 والآن… بهذا التطبيق أصبح لهاتفك قيمة أخرى!\nسواء كنت سائق أو ميكانيكي محترف: صوّر القطعة، أو سجّل صوت المحرك، وخلي الذكاء الاصطناعي في Texiar يشخّصلك العطل ويسمّيلك القطعة الصحيحة فوراً!\n✅ تشخيص بالصورة والصوت مجاني لمدة شهرين\n✅ دليل معتمد للورشات في 24 ولاية\n👇 جرّب التشخيص أو سجّل ورشتك الآن:\n${link}/?utm_source=facebook&utm_campaign=mechanics_diag`,
     captionFr: (link) =>
-      `🔧 Chef d'atelier & Mécanicien en Tunisie :\nTrouvez vos pièces par VIN en 30 sec et recevez de nouveaux clients pour le montage et le diagnostic dans votre gouvernorat.\n✅ Annuaire vérifié 24 gouvernorats\n✅ Inscription 100% gratuite\n👇 Ajoutez votre garage :\n${link}/?utm_source=facebook&utm_campaign=mechanics_diag`,
+      `📱 Et maintenant, avec cette appli, votre téléphone a une tout autre valeur !\nConducteur ou mécanicien : prenez une photo ou enregistrez le bruit moteur, l’IA Texiar pré-diagnostique la panne et identifie la pièce exacte !\n✅ Gratuit 2 mois (Web & Bot Texiar Club)\n✅ Annuaire garages 24 gouvernorats\n👇 Essayez ou inscrivez votre garage :\n${link}/?utm_source=facebook&utm_campaign=mechanics_diag`,
   },
   {
     id: 'mechanic_sync_3d',
@@ -114,14 +114,14 @@ const PROMO_MEDIA_ASSETS: PromoMediaAsset[] = [
     downloadName: 'texiar-promo-sync-atelier-1x1.jpg',
     badgeAr: 'الورشة + المحل',
     badgeFr: 'Atelier + Magasin',
-    titleAr: 'ربط مباشر بين ورشة الميكانيك ومحلات القطع',
-    titleFr: 'Lien direct entre Atelier et Fournisseurs',
+    titleAr: 'من تشخيص الهاتف في الورشة إلى وصول القطعة الصحيحة',
+    titleFr: 'Du diagnostic mobile jusqu’à la bonne pièce',
     platformsAr: 'منشور مربع فيسبوك / إنستغرام',
     platformsFr: 'Post carré Facebook / Instagram',
     captionAr: (link) =>
-      `⚡ من التشخيص في الورشة إلى وصول القطعة المناسبة بأسرع وقت!\nمنصة Texiar تجمع الميكانيكي وتاجر القطع في نظام واحد واضح وسريع على مدار 24 ساعة.\n👇 جرّبها لورشتك مجاناً:\n${link}/?utm_source=facebook&utm_campaign=workshop_sync`,
+      `⚡ والآن بهذا التطبيق أصبح لهاتفك قيمة أخرى داخل الورشة!\nمن تشخيص العطل بالصورة والصوت في ثواني، إلى وصول القطعة المناسبة بأحسن سعر من تجار 24 ولاية.\n✅ مجاني لمدة شهرين على المنصة وفي بوت Texiar Club\n👇 جرّبها لورشتك الآن:\n${link}/?utm_source=facebook&utm_campaign=workshop_sync`,
     captionFr: (link) =>
-      `⚡ Du diagnostic en atelier jusqu'à la bonne pièce au meilleur prix !\nTexiar connecte mécaniciens et vendeurs de pièces en temps réel dans toute la Tunisie.\n👇 Rejoignez gratuitement :\n${link}/?utm_source=facebook&utm_campaign=workshop_sync`,
+      `⚡ Votre téléphone devient le copilote de l'atelier !\nDu pré-diagnostic photo/audio en quelques secondes jusqu'à la bonne pièce au meilleur prix dans les 24 gouvernorats.\n👇 Testez gratuitement pendant 2 mois :\n${link}/?utm_source=facebook&utm_campaign=workshop_sync`,
   },
   {
     id: 'tunisia_b2b_glass',
@@ -131,14 +131,14 @@ const PROMO_MEDIA_ASSETS: PromoMediaAsset[] = [
     downloadName: 'texiar-promo-tunisie-24-gov-1x1.jpg',
     badgeAr: '24 ولاية',
     badgeFr: '24 Gouvernorats',
-    titleAr: 'شبكة تونس المهنية للقطع والورشات (انطلاقة مجانية)',
-    titleFr: 'Réseau pro Tunisie — Lancement gratuit',
+    titleAr: 'لهاتفك قيمة أخرى في الـ 24 ولاية (شهرين مجاناً)',
+    titleFr: 'Nouvelle valeur à votre mobile dans 24 gouvernorats',
     platformsAr: 'بوست فيسبوك · ستوري · واتساب',
     platformsFr: 'Post Facebook · Story · WhatsApp',
     captionAr: (link) =>
-      `🇹🇳 في جميع الولايات الـ 24 — Texiar\nسواء كنت صاحب محل قطع غيار، فيراي، أو ورشة ميكانيك: مكانتك محجوزة مجاناً (0 د.ت) لبناء حضورك الرقمي واستقبال الطلبات المباشرة.\n👇 انضم للشبكة الآن:\n${link}/?utm_source=facebook&utm_campaign=tunisia_24gov`,
+      `🇹🇳 في جميع الولايات الـ 24 — مع تطبيق Texiar أصبح لهاتفك قيمة أخرى!\n📸 للسائق: شخّص عطل سيارتك بالصورة والصوت واطلب القطعة الصحيحة مجاناً.\n🏪 للتاجر والميكانيكي: شهرين مجاناً (0 د.ت) لاستقبال طلبات مشخصة وجاهزة.\n👇 ابدأ الآن:\n${link}/?utm_source=facebook&utm_campaign=tunisia_24gov`,
     captionFr: (link) =>
-      `🇹🇳 Partout dans les 24 gouvernorats — Texiar\nMagasins de pièces, ferrailles et garages certifiés : profitez du lancement 100% gratuit (0 TND) pour recevoir des demandes directes.\n👇 Rejoindre le réseau :\n${link}/?utm_source=facebook&utm_campaign=tunisia_24gov`,
+      `🇹🇳 Dans les 24 gouvernorats — avec Texiar, votre téléphone prend une toute autre valeur !\n📸 Conducteurs : pré-diagnostic photo/audio & devis gratuits.\n🏪 Garages & vendeurs : 2 mois gratuits (0 TND) pour recevoir des demandes qualifiées.\n👇 Démarrer :\n${link}/?utm_source=facebook&utm_campaign=tunisia_24gov`,
   },
 ];
 

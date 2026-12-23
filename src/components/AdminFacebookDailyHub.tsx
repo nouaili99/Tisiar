@@ -112,10 +112,16 @@ const REPLY_SCENARIOS = [
     prompt: 'صاحب ورشة ميكانيك يحب يضيف ورشته في الدليل ويجلب حرفاء جدد.',
   },
   {
+    id: 'diag',
+    labelAr: 'تشخيص العطل بالصورة/الصوت',
+    labelFr: 'Diagnostic photo / audio',
+    prompt: 'شخص يسأل كيف يعمل تشخيص أعطال السيارة بالصورة أو صوت المحرك مجاناً على الهاتف وبوت Texiar Club؟',
+  },
+  {
     id: 'buyer',
     labelAr: 'حريف يلوّج على قطعة',
     labelFr: 'Client cherche une pièce',
-    prompt: 'سائق يلوّج على قطعة غيار لسيارته ويريد أسرع طريقة للحصول على عروض أسعار.',
+    prompt: 'سائق يلوّج على قطعة غيار لسيارته ويريد أسرع طريقة لتشخيص العطل والحصول على عروض أسعار.',
   },
 ] as const;
 
@@ -206,15 +212,15 @@ export const AdminFacebookDailyHub: React.FC<AdminFacebookDailyHubProps> = ({
     const stamp = Math.floor((Date.now() / 60000) % 3);
     if (targetChannel === 'page') {
       const openers = [
-        `🚗 صباح الخير لتونس الكل — عندك كرهبة وتلوّج على قطعة غيار بلا دوخة؟`,
-        `🔧 جديد منصة Texiar: الطلب الواحد يوصلك لعشرات التجار الموثقين!`,
-        `💡 علاش تبقى تدور على الفيراي بالتليفون؟ ابعث طلبك أونلاين وخلي العروض توصلك!`,
+        `📱 والآن… بهذا التطبيق، أصبح لهاتفك قيمة أخرى! صوّر عطل سيارتك ولا سجّل صوت المحرك وشخّص القطعة في ثواني!`,
+        `🔧 جديد منصة Texiar: تليفونك يولّي مشخّص أعطال ذكي + يربطك بعشرات تجار القطع الموثقين في 24 ولاية!`,
+        `💡 علاش تبقى حاير في العطل وتدور بالتليفون؟ شخّص بالصورة ولا الصوت وابعث طلبك وخلي العروض توصلك!`,
       ];
       return [
         openers[stamp],
-        `• لحرفاء السيارات: مجاني 100% — صوّر القطعة ولا اكتب الماركة وتوصلك الأسعار.`,
+        `• لحرفاء السيارات: تشخيص مبدئي بالصورة أو الصوت وطلب القطع مجاني 100% خلال شهرين الانطلاقة.`,
         `• لتجار الفيراي والميكانيك: شهرين مجاناً عند التسجيل الآن (أكثر من ${merchantsCount || 1}+ محل و${mechanicsCount || 1}+ ورشة في الشبكة).`,
-        `🔗 ابدأ الآن: ${trackedUrl}`,
+        `🔗 ابدأ بهاتفك الآن: ${trackedUrl}`,
         clubLine,
         `📩 تواصل الإدارة: ${tg}`,
       ]
@@ -226,11 +232,11 @@ export const AdminFacebookDailyHub: React.FC<AdminFacebookDailyHubProps> = ({
       const region = selectedGroup?.governorate || 'تونس';
       return [
         `السلام عليكم جماعة ${groupName} 👋`,
+        `📱 والآن بهذا التطبيق أصبح لهاتفك قيمة أخرى: تنجم تصوّر القطعة المكسورة ولا لمبة الطبلون ولا تسجّل صوت المحرك، ومنصة Texiar تشخّصلك العطل وتسمّيلك القطعة الصحيحة وتربطك بتجار ${region} وكل تونس!`,
         openNoQuotesCount > 0
-          ? `فمّا حالياً ${openNoQuotesCount} طلبات قطع غيار مفتوحة وتستنى عروض تجار في ${region} وباقي الولايات!`
-          : `أطلقنا منصة Texiar لتجميع طلبات قطع الغيار وربط الحرفاء بتجار الفيراي والميكانيك في ${region} وكل تونس.`,
-        `✅ التسجيل مجاني تماماً لأصحاب السيارات، وشهرين مجاناً للتجار والورشات.`,
-        `🔗 جرّبها ولا سجّل محلك من هنا: ${trackedUrl}`,
+          ? `🔥 فمّا حالياً ${openNoQuotesCount} طلبات قطع غيار مفتوحة وتستنى عروض التجار في ${region} وباقي الولايات!`
+          : `✅ التشخيص والطلب مجاني تماماً طيلة شهرين الانطلاقة، وشهرين مجاناً لتجار الفيراي وورشات الميكانيك.`,
+        `🔗 جرّبه بهاتفك ولا سجّل محلك من هنا: ${trackedUrl}`,
         clubLine,
         `أي استفسار تواصلوا معي هنا أو على تليغرام: ${tg}`,
       ]
@@ -240,8 +246,8 @@ export const AdminFacebookDailyHub: React.FC<AdminFacebookDailyHubProps> = ({
     if (targetChannel === 'individuals') {
       return [
         `السلام عليكم خويا 👋 شفتك مهتم بمجال السيارات / القطع في تونس.`,
-        `حبيت نقلك على منصة "Texiar" — تسهل عليك تلقى القطعة بالسوم الباهي أو تستقبل طلبات حرفاء جدد مباشرة لمحلك.`,
-        `حالياً التسجيل مجاني (وشهرين مجاناً للتجار والورشات): ${trackedUrl}`,
+        `حبيت نقلك على منصة "Texiar" — والآن بهذا التطبيق أصبح للهاتف قيمة أخرى: تشخيص ذكي للأعطال بالصورة والصوت + طلب القطع واستقبال عروض الحرفاء والورشات مباشرة.`,
+        `حالياً التجربة مجانية 100% لمدة شهرين: ${trackedUrl}`,
         clubLine,
         `كان عندك أي سؤال جاوبني هنا ولا على تليغرام ${tg} 🙏`,
       ]
@@ -251,7 +257,7 @@ export const AdminFacebookDailyHub: React.FC<AdminFacebookDailyHubProps> = ({
     const hint = (customComment || commentInput).trim();
     return [
       hint ? `يعطيك الصحة على تعليقك 👋` : `أهلاً بك خويا 👋`,
-      `التسجيل سهل ومجاني الآن — ابعث طلبك أو سجّل محلك/ورشتك في أقل من دقيقة وتوصلك الإشعارات فوراً:`,
+      `📱 مع Texiar، صوّر القطعة ولا سجّل صوت المحرك بهاتفك بش يعطيك التشخيص واسم القطعة وتوصلك الأسعار في أقل من دقيقة — مجاني حالياً لمدة شهرين:`,
       `🔗 ${trackedUrl}`,
       clubLine,
       `ولأي مساعدة مباشرة راسلني على تليغرام: ${tg} 🙏`,
@@ -273,16 +279,16 @@ export const AdminFacebookDailyHub: React.FC<AdminFacebookDailyHubProps> = ({
     let question = '';
 
     const clubHint = tgGroupUrl
-      ? ` وأضف رابط الانضمام لمجموعة Texiar Club على تليغرام: ${tgGroupUrl}.`
+      ? ` وأضف رابط الانضمام لبوت ومجموعة Texiar Club على تليغرام: ${tgGroupUrl}.`
       : '';
     if (channel === 'page') {
-      question = `اكتب منشوراً يومياً قصيراً ومقنعاً لصفحة فيسبوك منصة Texiar. الأرقام الحالية: ${requestsCount} طلب، ${merchantsCount} تاجر، ${mechanicsCount} ورشة. التنويع: ${variationSeed}. وجّه الناس للتسجيل عبر الرابط ${trackedUrl} وتليغرام ${tg}.${clubHint}`;
+      question = `اكتب منشوراً يومياً مبدعاً وقصيراً لصفحة فيسبوك منصة Texiar يبرز فكرة: "والآن بهذا التطبيق أصبح لهاتفك قيمة أخرى — حوّل هاتفك لمشخّص أعطال بالصورة أو صوت المحرك مجاناً لمدة شهرين". الأرقام الحالية: ${requestsCount} طلب، ${merchantsCount} تاجر، ${mechanicsCount} ورشة. التنويع: ${variationSeed}. وجّه الناس لتجربة التشخيص أو التسجيل عبر ${trackedUrl} وتليغرام ${tg}.${clubHint}`;
     } else if (channel === 'groups') {
-      question = `اكتب منشوراً طبيعياً بالدارجة التونسية المحترمة لنشره في مجموعة/نادي سيارات على فيسبوك باسم "${selectedGroup?.name || 'مجموعة سيارات تونس'}" (${selectedGroup?.governorate || 'تونس'}). عدد الطلبات المفتوحة بدون عروض: ${openNoQuotesCount}. التنويع: ${variationSeed}. ادعُ التجار والحرفاء والميكانيكيين للتسجيل من الرابط ${trackedUrl}.${clubHint} بدون مبالغة أو هاشتاغات كثيرة حتى لا يُرفض المنشور.`;
+      question = `اكتب منشوراً طبيعياً بالدارجة التونسية المحترمة لنشره في مجموعة سيارات على فيسبوك باسم "${selectedGroup?.name || 'مجموعة سيارات تونس'}" (${selectedGroup?.governorate || 'تونس'})، يدمج بسلاسة جملة "بهذا التطبيق أصبح لهاتفك قيمة أخرى" ويشرح ميزة التشخيص الذكي بالصورة أو صوت المحرك وطلب القطع برقم الهيكل (شهرين مجاناً). عدد الطلبات المفتوحة: ${openNoQuotesCount}. التنويع: ${variationSeed}. الرابط: ${trackedUrl}.${clubHint} بدون هاشتاغات كثيرة حتى لا يُرفض المنشور.`;
     } else if (channel === 'individuals') {
-      question = `اكتب رسالة قصيرة ودودة ولطيفة بالدارجة التونسية لمراسلة فرد أو تاجر على ماسنجر فيسبوك لتعريفه بمنصة Texiar (شهرين مجاناً للتجار ومجاني للحرفاء) ودعوته للتسجيل: ${trackedUrl}.${clubHint} التنويع: ${variationSeed}.`;
+      question = `اكتب رسالة قصيرة ودودة بالدارجة التونسية لمراسلة فرد أو تاجر أو ميكانيكي على ماسنجر لتعريفه بمنصة Texiar وكيف أصبح للهاتف قيمة أخرى مع التشخيص الذكي بالصورة والصوت وشهرين مجاناً للتجار والورشات: ${trackedUrl}.${clubHint} التنويع: ${variationSeed}.`;
     } else {
-      question = `شخص كتب هذا التعليق أو السؤال على فيسبوك: "${activeComment || 'كيفاش نسجّل في المنصة؟'}". اكتب رداً قصيراً جداً ومقنعاً بالدارجة التونسية المحترمة يجاوب على سؤاله ويوجهه للتسجيل عبر ${trackedUrl} أو التواصل على تليغرام ${tg}.${clubHint}`;
+      question = `شخص كتب هذا التعليق أو السؤال على فيسبوك: "${activeComment || 'كيفاش نسجّل في المنصة؟'}". اكتب رداً قصيراً ومقنعاً بالدارجة التونسية المحترمة يجاوب على سؤاله ويبرز أن الهاتف مع Texiar يشخص العطل بالصورة/الصوت مجاناً لمدة شهرين، ويوجهه للرابط ${trackedUrl} أو تليغرام ${tg}.${clubHint}`;
     }
 
     try {
@@ -291,7 +297,7 @@ export const AdminFacebookDailyHub: React.FC<AdminFacebookDailyHubProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           question,
-          systemPrompt: `You write short, high-converting, friendly Tunisian Arabic Facebook copy for Texiar. Always vary opening hooks to avoid spam flags. Keep posts concise (under 75 words) and replies very short (under 40 words). Always include the link ${trackedUrl}${tgGroupUrl ? ` and the Telegram club group link ${tgGroupUrl}` : ''} and mention @Katounsi only once if helpful. Never invent numbers.`,
+          systemPrompt: `You write short, high-converting, friendly Tunisian Arabic Facebook copy for Texiar. Highlight the signature hook "والآن بهذا التطبيق أصبح لهاتفك قيمة أخرى" (phone turns into an AI car-fault & part diagnostician by photo, audio, or description + spare parts quotes across 24 governorates, free during the 2-month launch). Vary opening hooks every time to avoid spam flags. Keep posts under 80 words and replies under 40 words. Always include ${trackedUrl}${tgGroupUrl ? ` and Texiar Club link ${tgGroupUrl}` : ''}. Never invent numbers.`,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; reply?: string };

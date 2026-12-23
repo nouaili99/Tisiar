@@ -1856,33 +1856,33 @@ async function startServer() {
       imagePath: '/src/assets/images/promo_mechanic_diag_1797814347101.jpg',
       width: '1200',
       height: '896',
-      title: 'Texiar — دليل ورشات الميكانيك والتشخيص الإلكتروني',
+      title: 'Texiar — والآن بهذا التطبيق أصبح لهاتفك قيمة أخرى!',
       description:
-        'سجّل ورشتك مجاناً لاستقبال زبائن جدد للتركيب والتشخيص وطلب القطع برقم الهيكل VIN في ولايتك.',
+        'صوّر القطعة أو سجّل صوت المحرك وشخّص العطل ذكياً مجاناً لمدة شهرين مع دليل ورشات 24 ولاية.',
     },
     mechanic_sync_3d: {
       imagePath: '/src/assets/images/promo_mechanic_sync_3d_1797814353875.jpg',
       width: '1024',
       height: '1024',
-      title: 'Texiar — ربط مباشر بين الورشة ومحلات القطع',
+      title: 'Texiar — من تشخيص الهاتف في الورشة إلى وصول القطعة الصحيحة',
       description:
-        'من التشخيص في الورشة إلى وصول القطعة المناسبة بأسرع وقت عبر 24 ولاية تونسية.',
+        'تشخيص أعطال بالصورة والصوت + عروض فورية للقطع عبر 24 ولاية تونسية (مجاني لمدة شهرين).',
     },
     vin_precision_banner: {
       imagePath: '/src/assets/images/promo_vin_precision_banner_1797814358501.jpg',
       width: '1280',
       height: '720',
-      title: 'Texiar — مطابقة دقيقة للقطع برقم الهيكل (VIN)',
+      title: 'Texiar — تشخيص بالصورة ومطابقة برقم الهيكل (VIN)',
       description:
-        'تجنّب أخطاء المراجع واستلم طلبات واضحة برقم الهيكل وصورة القطعة في 24 ولاية تونسية.',
+        'بهذا التطبيق أصبح لهاتفك قيمة أخرى: صوّر القطعة أو أدخل رقم الهيكل واستقبل عروض التجار بلا أخطاء.',
     },
     tunisia_b2b_glass: {
       imagePath: '/src/assets/images/promo_tunisia_b2b_glass_1797814347858.jpg',
       width: '1024',
       height: '1024',
-      title: 'Texiar — شبكة تونس المهنية للقطع والورشات',
+      title: 'Texiar — لهاتفك قيمة أخرى في 24 ولاية',
       description:
-        'انضم مجاناً (0 د.ت) إلى منصة قطع غيار السيارات والورشات المعتمدة في كامل الجمهورية التونسية.',
+        'تشخيص أعطال بالصورة والصوت + منصة قطع غيار السيارات والورشات المعتمدة مجاناً في فترة الإطلاق (60 يوماً).',
     },
   };
 
@@ -3596,10 +3596,10 @@ async function startServer() {
           ? `👥 انضم لTexiar Club على تليغرام: ${safeGroupUrl}`
           : '';
         let dailyPost = [
-          `🚗 تلوج على قطعة غيار لكرهبتك في تونس بلا ما تضيع وقتك؟`,
-          `في منصة Texiar تبعث طلبك مرة وحدة وتوصلك عروض من تجار الفيراي والقطع الموثقين في كل الولايات!`,
-          `✅ مجاني تماماً لأصحاب السيارات، وللتجار والورشات شهرين مجاناً عند التسجيل الآن.`,
-          `🔗 سجّل ولا ابعث طلبك من هنا: ${shortLink}`,
+          `📱 والآن… بهذا التطبيق، أصبح لهاتفك قيمة أخرى!`,
+          `ما عادش التليفون للمكالمات والفيسبوك برك — صوّر القطعة المكسورة أو لمبة الطبلون، أو سجّل صوت المحرك، وخلي منصة Texiar تشخّصلك العطل وتجيبلك عروض تجار 24 ولاية!`,
+          `✅ التشخيص وطلب القطع مجاني لمدة شهرين الانطلاقة (على الموقع وبوت Texiar Club)، والتسجيل مجاني للتجار والورشات.`,
+          `🔗 جرّبه بهاتفك الآن: ${shortLink}`,
           clubLine,
           `📩 للاستفسار: @Katounsi`,
         ]
@@ -3609,7 +3609,7 @@ async function startServer() {
           try {
             const interaction = await aiClient.interactions.create({
               model: 'gemini-helium',
-              system_instruction: `Write ONE short, fresh, natural Tunisian Arabic Facebook post inviting car owners, ferraille merchants, and mechanics to register on Texiar. Vary the opening hook every time so it avoids spam detection. Keep it under 80 words, no hashtags clutter (max 2), and end with the link: ${shortLink}${safeGroupUrl ? ` and the Telegram club group link: ${safeGroupUrl}` : ''}`,
+              system_instruction: `Write ONE short, fresh, creative Tunisian Arabic Facebook post for Texiar built around the signature hook "والآن بهذا التطبيق أصبح لهاتفك قيمة أخرى" (your phone becomes a pocket AI car-fault & part diagnostician by photo, engine audio, or symptom text + connects you to verified spare-parts merchants & mechanics across 24 governorates, free for 2 months on the app and Texiar Club Telegram bot). Vary the opening style every time so it avoids spam detection. Keep under 80 words, max 2 hashtags, and end with: ${shortLink}${safeGroupUrl ? ` and the Telegram club group link: ${safeGroupUrl}` : ''}`,
               input: `Create today's unique Facebook daily post (${new Date().toISOString().slice(0, 10)} #${Math.floor(Math.random() * 900 + 100)}).`,
               store: false,
             });
@@ -3845,7 +3845,7 @@ async function startServer() {
                 const interaction = await aiClient.interactions.create({
                   model: 'gemini-helium',
                   system_instruction:
-                    `You are the official WhatsApp assistant for Texiar. Reply concisely (2-3 sentences max) in friendly Tunisian Arabic or French depending on the user's message. IMPORTANT: The platform is 100% free right now during the 2-month launch phase — do NOT mention paid subscriptions, D17 fees, or commissions. Help merchants join for free and buyers post spare-part requests, and ALWAYS include the short platform link ${shortLink} in your greeting/reply.`,
+                    `You are the official WhatsApp assistant for Texiar. Reply concisely (2-3 sentences max) in friendly Tunisian Arabic or French depending on the user's message. Highlight how with Texiar a phone gains a whole new value ('أصبح لهاتفك قيمة أخرى')—allowing car owners & mechanics to diagnose faults by photo or engine sound and request parts for free during the 2-month launch phase (do NOT push paid subscriptions or fees during launch). Help merchants & mechanics join for free and ALWAYS include the short platform link ${shortLink} in your greeting/reply.`,
                   input: text,
                   store: false,
                 });
