@@ -16,6 +16,7 @@ import {
   Link2,
   Loader2,
   MessageCircle,
+  MessageSquareText,
   Phone,
   Plus,
   QrCode,
@@ -1377,6 +1378,13 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
                   const tgHref = getTelegramUrl(liveSettings.telegram_handle, personalizedMsg);
                   const cleanDigits = p.phone.replace(/\D/g, '');
                   const canCall = cleanDigits.length >= 8;
+                  const smsTarget =
+                    cleanDigits.length === 8 ? `+216${cleanDigits}` : `+${cleanDigits}`;
+                  const smsBody =
+                    lang === 'ar'
+                      ? `مرحبا ${p.name || p.shopName}، أدعوك لتسجيل محلك مجاناً لمدة شهرين على Texiar (تشخيص وطلب قطع غيار في تونس): https://is.gd/HWcfFd`
+                      : `Bonjour ${p.name || p.shopName}, inscrivez-vous gratuitement 2 mois sur Texiar (pièces auto & diagnostic en Tunisie) : https://is.gd/HWcfFd`;
+                  const smsHref = `sms:${smsTarget}?body=${encodeURIComponent(smsBody)}`;
                   const isOptOut = p.status === 'do_not_contact';
                   const isDue = isDueFollowUp(p);
                   const noteVal = notesDrafts[p.id] ?? p.notes ?? '';
@@ -1552,6 +1560,24 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
                                 <Copy className="w-3 h-3" />
                                 <span>{copiedRowId === p.id ? '✓' : lang === 'ar' ? 'نسخ' : 'Copier'}</span>
                               </button>
+                              {canCall && (
+                                <a
+                                  href={smsHref}
+                                  onClick={() => {
+                                    trackManualSend();
+                                    if (p.status === 'new') updateProspectStatus(p.id, 'invited');
+                                  }}
+                                  title={
+                                    lang === 'ar'
+                                      ? 'إرسال SMS مباشر من شريحة هاتفك (بلا API)'
+                                      : 'Envoyer un SMS depuis votre téléphone'
+                                  }
+                                  className="h-7 px-2 inline-flex items-center gap-1 rounded-lg text-[11px] font-bold border border-[#0284C7]/40 bg-[#0284C7]/10 text-[#0284C7] dark:text-[#7DD3FC] hover:bg-[#0284C7]/20"
+                                >
+                                  <MessageSquareText className="w-3 h-3" />
+                                  <span>SMS</span>
+                                </a>
+                              )}
                               {canCall && (
                                 <a
                                   href={`tel:${p.phone.replace(/\s+/g, '')}`}

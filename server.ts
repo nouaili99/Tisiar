@@ -70,7 +70,45 @@ interface PlatformDigestSnapshot {
   gapGovernorates: string[];
   updatedAt: string;
 }
-let latestPlatformDigestSnapshot: PlatformDigestSnapshot | null = null;
+const PLATFORM_DIGEST_FILE = path.join(process.cwd(), '.data', 'platform-digest.json');
+function loadPersistedDigestSnapshot(): PlatformDigestSnapshot | null {
+  try {
+    if (!fs.existsSync(PLATFORM_DIGEST_FILE)) return null;
+    const parsed = JSON.parse(fs.readFileSync(PLATFORM_DIGEST_FILE, 'utf8')) as Partial<PlatformDigestSnapshot>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return {
+      requestsTotal: Number(parsed.requestsTotal ?? 0),
+      openRequests: Number(parsed.openRequests ?? 0),
+      openNoQuotes: Number(parsed.openNoQuotes ?? 0),
+      merchantsTotal: Number(parsed.merchantsTotal ?? 0),
+      verifiedMerchants: Number(parsed.verifiedMerchants ?? 0),
+      pendingMerchants: Number(parsed.pendingMerchants ?? 0),
+      mechanicsTotal: Number(parsed.mechanicsTotal ?? 0),
+      pendingMechanics: Number(parsed.pendingMechanics ?? 0),
+      quotesTotal: Number(parsed.quotesTotal ?? 0),
+      fbGroupsCount: Number(parsed.fbGroupsCount ?? 0),
+      fbGroupsPosted: Number(parsed.fbGroupsPosted ?? 0),
+      outreachTotal: Number(parsed.outreachTotal ?? 0),
+      outreachRegistered: Number(parsed.outreachRegistered ?? 0),
+      gapGovernorates: Array.isArray(parsed.gapGovernorates)
+        ? parsed.gapGovernorates.map((g) => String(g).slice(0, 40)).slice(0, 6)
+        : [],
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+function savePersistedDigestSnapshot(snap: PlatformDigestSnapshot): void {
+  try {
+    const dir = path.dirname(PLATFORM_DIGEST_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(PLATFORM_DIGEST_FILE, JSON.stringify(snap, null, 2), { encoding: 'utf8', mode: 0o600 });
+  } catch {
+    // Non-fatal persistence error
+  }
+}
+let latestPlatformDigestSnapshot: PlatformDigestSnapshot | null = loadPersistedDigestSnapshot();
 const STOP_KEYWORD_REGEX = /^\s*(stop|unsubscribe|الغاء|إلغاء|ايقاف|إيقاف|توقف)\s*$/i;
 
 function hashPin(pin: string, saltHex: string): string {
@@ -2886,6 +2924,7 @@ async function startServer() {
           : [],
         updatedAt: new Date().toISOString(),
       };
+      savePersistedDigestSnapshot(latestPlatformDigestSnapshot);
     }
 
     const channelRaw = typeof req.body?.channel === 'string' ? req.body.channel : 'preview';
@@ -3147,7 +3186,7 @@ async function startServer() {
       return false;
     }
   }
-  const DEFAULT_TELEGRAM_GROUP_URL = 'https://t.me/+tjbEBx6UM_4zZmU0';
+  const DEFAULT_TELEGRAM_GROUP_URL = 'https://t.me/+TD18jnYbPGgwNWJk';
   function getEffectiveTelegramClubUrl(): string {
     const fromEnv = isSafeTelegramClubLink(readEnvSmart('TELEGRAM_GROUP_URL', 'TG_GROUP_URL'));
     if (fromEnv) return fromEnv;
@@ -3165,7 +3204,7 @@ async function startServer() {
     res.json({
       ok: true,
       clubUrl: clubUrl || undefined,
-      clubTitle: saved?.clubTitle || 'Texiar Club',
+      clubTitle: saved?.clubTitle || 'Groupe texiar',
     });
   });
 
@@ -3238,6 +3277,29 @@ async function startServer() {
           error: meRes.error || 'GET_ME_FAILED',
         };
       }
+      const commandsByRole: Record<TelegramBotRole, Array<{ command: string; description: string }>> = {
+        main: [
+          { command: 'daily', description: 'منشور فيسبوك يومي جاهز' },
+          { command: 'report', description: 'تقرير المنصة الحي' },
+          { command: 'club', description: 'دليل مجموعة Texiar' },
+          { command: 'diag', description: 'تشخيص عطل بالصورة أو الصوت' },
+          { command: 'id', description: 'عرض رقم المحادثة' },
+          { command: 'help', description: 'عرض الأوامر' },
+        ],
+        club: [
+          { command: 'club', description: 'دليل المجموعة ورابط المنصة' },
+          { command: 'diag', description: 'تشخيص عطل بالصورة أو الصوت' },
+          { command: 'ask', description: 'اسأل مساعد Texiar الذكي' },
+          { command: 'help', description: 'عرض الأوامر' },
+        ],
+        diag: [
+          { command: 'diag', description: 'تشخيص عطل بالصورة أو الصوت' },
+          { command: 'pass', description: 'تفعيل أو فحص رصيد كود التشخيص' },
+          { command: 'help', description: 'طريقة الاستعمال' },
+        ],
+      };
+      void telegramApiCall('setMyCommands', { commands: commandsByRole[role] }, role);
+
       const currentUrl = whRes.result?.url || '';
       if (currentUrl === targetWebhookUrl) {
         return {
@@ -3857,6 +3919,19 @@ async function startServer() {
                     disable_web_page_preview: true,
                   });
                 }
+              } else {
+                await callRoleApi('sendMessage', {
+                  chat_id: chatIdStr,
+                  text: [
+                    `🔧 للتشخيص الذكي الفوري:`,
+                    `• ابعث صورة القطعة أو لمبة الطبلون`,
+                    `• أو تسجيل صوتي لصوت المحرك`,
+                    `• أو اكتب وصف العطل مباشرة مثل: /diag صوت طقطقة في المحرك`,
+                    `🔗 أو جرّبه على المنصة: ${shortLink}`,
+                  ].join('\n'),
+                  reply_to_message_id: msg?.message_id,
+                  disable_web_page_preview: true,
+                });
               }
             }
           } else {
@@ -3928,9 +4003,16 @@ async function startServer() {
       const isReportCmd =
         lowerCmd === '/report' ||
         lowerCmd === '/status' ||
-        /^(تقرير|التقرير|حاله|الحاله|احصائيات|الاحصائيات)$/i.test(normalizedAr);
+        /(^|\s)(تقرير|التقرير|تقارير|احصائيات|الاحصائيات|حاله\s*المنصه|وضع\s*المنصه|شنيا\s*اخبار\s*المنصه|شنو\s*الوضع|ملخص)(\s|$)/i.test(
+          normalizedAr
+        ) ||
+        /^(حاله|الحاله|ارقام|الارقام)$/i.test(normalizedAr);
       const isDailyCmd =
-        lowerCmd === '/daily' || /^(يومي|منشور|بوست|منشور اليوم|اعطيني منشور)$/i.test(normalizedAr);
+        lowerCmd === '/daily' ||
+        /(^|\s)(منشور|بوست|بوست\s*يومي|منشور\s*اليوم|منشور\s*فيسبوك|اعطيني\s*بوست|هات\s*منشور|هات\s*بوست|جيبلي\s*منشور)(\s|$)/i.test(
+          normalizedAr
+        ) ||
+        /^(يومي)$/i.test(normalizedAr);
       const isHelpCmd = lowerCmd === '/help' || /^(مساعده|اوامر|الاوامر|شرح)$/i.test(normalizedAr);
 
       if (isIdCmd) {
@@ -4096,13 +4178,25 @@ async function startServer() {
               .replace(/(?:^|\s)\/(?:diag|تشخيص|فحص)(?:@[a-zA-Z0-9_]+)?(?=\s|$)/gi, ' ')
               .replace(/\s+/g, ' ')
               .trim();
-            try {
-              const diag = await runMultimodalCarDiagnosis({
-                lang: 'ar',
-                description: cleanedDiagDesc,
-                image: imageMedia,
-                audio: audioMedia,
-              });
+            if (!imageMedia && !audioMedia && !cleanedDiagDesc) {
+              await replyMsg(
+                [
+                  `🔧 للتشخيص الذكي الفوري:`,
+                  `• ابعثلي صورة القطعة أو لمبة الطبلون`,
+                  `• أو تسجيل صوتي لصوت المحرك`,
+                  `• أو اكتب وصف العطل مباشرة مثل: صوت طقطقة في الموتور`,
+                  `🔗 أو عبر المنصة: ${shortLink}`,
+                ].join('\n'),
+                chatIdStr
+              );
+            } else {
+              try {
+                const diag = await runMultimodalCarDiagnosis({
+                  lang: 'ar',
+                  description: cleanedDiagDesc,
+                  image: imageMedia,
+                  audio: audioMedia,
+                });
               aiAcquisitionMetrics.aiDraftsGenerated += 1;
               const consumed = consumeDiagnosticCredit('telegram', tgActorKey, diagAuth);
               const creditFooter =
@@ -4121,13 +4215,14 @@ async function startServer() {
                 chatIdStr
               );
             }
-            if (!isOwner) {
-              void pushUrgentOwnerAlert(
-                `tg-diag-${chatIdStr}`,
-                `🔧 طلب تشخيص عطل عبر بوت تليغرام (${role})`,
-                `${senderName ? `${senderName}: ` : ''}${cleanedDiagDesc || (imageMedia ? 'صورة قطعة' : 'تسجيل صوتي')}`.slice(0, 220),
-                { priority: 4, tags: ['wrench', 'car'], cooldownMs: 5 * 60 * 1000 }
-              );
+              if (!isOwner) {
+                void pushUrgentOwnerAlert(
+                  `tg-diag-${chatIdStr}`,
+                  `🔧 طلب تشخيص عطل عبر بوت تليغرام (${role})`,
+                  `${senderName ? `${senderName}: ` : ''}${cleanedDiagDesc || (imageMedia ? 'صورة قطعة' : 'تسجيل صوتي')}`.slice(0, 220),
+                  { priority: 4, tags: ['wrench', 'car'], cooldownMs: 5 * 60 * 1000 }
+                );
+              }
             }
           }
         } else {
@@ -4140,10 +4235,14 @@ async function startServer() {
           ].join('\n');
           if (aiClient && text) {
             try {
+              const snapSummary = latestPlatformDigestSnapshot
+                ? `Last synced snapshot (${latestPlatformDigestSnapshot.updatedAt}): ${latestPlatformDigestSnapshot.requestsTotal} requests (${latestPlatformDigestSnapshot.openNoQuotes} open without quotes), ${latestPlatformDigestSnapshot.verifiedMerchants}/${latestPlatformDigestSnapshot.merchantsTotal} verified merchants (${latestPlatformDigestSnapshot.pendingMerchants} pending), ${latestPlatformDigestSnapshot.mechanicsTotal} mechanics (${latestPlatformDigestSnapshot.pendingMechanics} pending), ${latestPlatformDigestSnapshot.quotesTotal} quotes, ${latestPlatformDigestSnapshot.fbGroupsPosted}/${latestPlatformDigestSnapshot.fbGroupsCount} FB groups posted.`
+                : 'No browser admin snapshot has been synced yet — tell the owner to open the Admin panel once so live numbers sync automatically (it is NOT a broken connection!).';
+              const tgBotsSummary = `Telegram bots active: main=${telegramAutoSyncState.bots.main.botReady}, club=${telegramAutoSyncState.bots.club.botReady}, diag=${telegramAutoSyncState.bots.diag.botReady}. Meta WhatsApp Cloud API is temporarily paused (normal WhatsApp Business + Telegram handle replies instead).`;
               const interaction = await aiClient.interactions.create({
                 model: 'gemini-helium',
                 system_instruction: isOwner
-                  ? `You are the executive assistant for the owner of Texiar on Telegram. Reply concisely in friendly Tunisian Arabic (max 4 short lines). Remind him he can type "منشور" for a daily Facebook post, "تقرير" for a live platform report, or send a car photo/voice for diagnosis.`
+                  ? `You are the live, connected executive assistant for the owner of Texiar on Telegram. NEVER claim you are disconnected from the platform. Reply concisely and honestly in friendly Tunisian Arabic (max 4 short lines) using ONLY these real server facts: ${snapSummary} ${tgBotsSummary} Remind him he can type "تقرير" for a structured report or "منشور" for a daily Facebook post.`
                   : `You are the friendly Tunisian Arabic support assistant for Texiar. Answer concisely (max 4 short lines), guide buyers/merchants/mechanics to register at ${shortLink} (free for buyers, 2 months free for merchants/mechanics), mention they can send a car photo or voice note here for instant AI fault diagnosis, and direct urgent matters to @Katounsi.`,
                 input: text.slice(0, 500),
                 store: false,

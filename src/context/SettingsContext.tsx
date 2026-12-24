@@ -25,7 +25,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   escrow_fee_percent: 5,
   whatsapp_number: '21623647512',
   telegram_handle: '@Katounsi',
-  telegram_group_url: 'https://t.me/+tjbEBx6UM_4zZmU0',
+  telegram_group_url: 'https://t.me/+TD18jnYbPGgwNWJk',
   facebook_page_url: '',
   messenger_username: '',
   ntfy_topic: 'qita-tn-d17-alerts',

@@ -52,7 +52,7 @@ export const QrInviteCardModal: React.FC<QrInviteCardModalProps> = ({ open, onCl
     }
     if (preset === 'telegram_club') {
       return (
-        getSafeTelegramGroupUrl(settings.telegram_group_url) || 'https://t.me/+tjbEBx6UM_4zZmU0'
+        getSafeTelegramGroupUrl(settings.telegram_group_url) || 'https://t.me/+TD18jnYbPGgwNWJk'
       );
     }
     const cleanSource = sourceTag.trim().toLowerCase().replace(/[^a-z0-9_\-]/g, '_') || 'qr_card';

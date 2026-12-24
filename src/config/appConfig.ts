@@ -5,7 +5,7 @@ export const APP_CONFIG = {
   ESCROW_FEE_PERCENT: 5, // 5% safe transaction fee for inter-governorate sales
   TELEGRAM_HANDLE: '@Katounsi',
   TELEGRAM_URL: 'https://t.me/Katounsi',
-  TELEGRAM_GROUP_URL: 'https://t.me/+tjbEBx6UM_4zZmU0',
+  TELEGRAM_GROUP_URL: 'https://t.me/+TD18jnYbPGgwNWJk',
   TELEGRAM_DIAG_BOT_HANDLE: '@Diagnostictexiar_bot',
   TELEGRAM_DIAG_BOT_URL: 'https://t.me/Diagnostictexiar_bot',
   TELEGRAM_CLUB_BOT_HANDLE: '@Cleubtexair_bot',
