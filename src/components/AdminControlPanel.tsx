@@ -320,12 +320,6 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
   const ownerHubActionCount = queuedPromoCount + openNoQuotesCount;
   const settingsActionItems = useMemo(() => {
     const items: Array<{ id: string; label: string }> = [];
-    if (settingsHealth.whatsappTokenInvalid) {
-      items.push({
-        id: 'whatsapp',
-        label: lang === 'ar' ? 'تجديد رمز WhatsApp' : 'Renouveler le jeton WhatsApp',
-      });
-    }
     if (settingsHealth.telegramWebhookDisconnected) {
       items.push({
         id: 'telegram',

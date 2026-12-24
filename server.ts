@@ -46,6 +46,12 @@ const aiAcquisitionMetrics = {
   waAutoRepliesSent: 0,
   waOutboundSent: 0,
 };
+const whatsappWebhookDiagnostics: {
+  lastWebhookAt?: string;
+  lastMessageAt?: string;
+  lastWebhookError?: string;
+  lastAutoReplyError?: string;
+} = {};
 const urgentAlertCooldowns = new Map<string, number>();
 interface PlatformDigestSnapshot {
   requestsTotal: number;
@@ -2101,9 +2107,13 @@ async function startServer() {
   const getWhatsAppPhoneNumberId = () =>
     readEnvSmart('WHATSAPP_PHONE_NUMBER_ID', 'PHONE_NUMBER_ID', 'WA_PHONE_NUMBER_ID', 'META_PHONE_NUMBER_ID');
   const getWhatsAppVerifyToken = () =>
-    readEnvSmart('WHATSAPP_VERIFY_TOKEN', 'VERIFY_TOKEN', 'META_VERIFY_TOKEN', 'WEBHOOK_VERIFY_TOKEN', 'WA_VERIFY_TOKEN');
+    readEnvSmart('WHATSAPP_VERIFY_TOKEN', 'VERIFY_TOKEN', 'META_VERIFY_TOKEN', 'WEBHOOK_VERIFY_TOKEN', 'WA_VERIFY_TOKEN')
+      .replace(/^["'`]+|["'`]+$/g, '')
+      .trim();
   const getWhatsAppAppSecret = () =>
-    readEnvSmart('WHATSAPP_APP_SECRET', 'APP_SECRET', 'META_APP_SECRET', 'FB_APP_SECRET', 'WA_APP_SECRET');
+    readEnvSmart('WHATSAPP_APP_SECRET', 'APP_SECRET', 'META_APP_SECRET', 'FB_APP_SECRET', 'WA_APP_SECRET')
+      .replace(/^["'`]+|["'`]+$/g, '')
+      .trim();
   const getRawWhatsAppTemplateName = () =>
     readEnvSmart('WHATSAPP_TEMPLATE_NAME', 'TEMPLATE_NAME', 'WA_TEMPLATE_NAME');
   const getWhatsAppTemplateName = () => {
@@ -2279,6 +2289,7 @@ async function startServer() {
       },
       optOutCount: whatsappOptOuts.size,
       inboxCount: whatsappInbox.length,
+      webhookDiagnostics: { ...whatsappWebhookDiagnostics },
       templateName,
       templateLang,
       telegramHandle: '@Katounsi',
@@ -2444,17 +2455,79 @@ async function startServer() {
     });
   });
 
-  const getTelegramBotToken = () => readEnvSmart('TELEGRAM_BOT_TOKEN', 'TG_BOT_TOKEN');
+  type TelegramBotRole = 'main' | 'club' | 'diag';
+  const TELEGRAM_BOT_ROLES: TelegramBotRole[] = ['main', 'club', 'diag'];
+
+  function sanitizeTelegramBotToken(raw: string): string {
+    const cleaned = raw.trim().replace(/^["'`]+|["'`]+$/g, '');
+    if (!cleaned) return '';
+    // Handle common BotFather copy mistake where user leaves a leading "bot" prefix
+    const withoutPrefix = cleaned.replace(/^bot(?=\d{6,14}:)/i, '');
+    const match = withoutPrefix.match(/(\d{6,14}:[A-Za-z0-9_-]{30,})/);
+    return match ? match[1] : withoutPrefix.replace(/\s+/g, '');
+  }
+
+  const getDedicatedTelegramBotToken = (role: TelegramBotRole): string => {
+    if (role === 'main') {
+      return sanitizeTelegramBotToken(
+        readEnvSmart('TELEGRAM_BOT_TOKEN', 'TG_BOT_TOKEN', 'TELEGRAM_OWNER_BOT_TOKEN', 'TG_OWNER_BOT_TOKEN')
+      );
+    }
+    if (role === 'club') {
+      return sanitizeTelegramBotToken(
+        readEnvSmart('TELEGRAM_CLUB_BOT_TOKEN', 'TG_CLUB_BOT_TOKEN', 'TELEGRAM_BOT_TOKEN_2', 'TG_BOT_TOKEN_2')
+      );
+    }
+    return sanitizeTelegramBotToken(
+      readEnvSmart(
+        'TELEGRAM_DIAG_BOT_TOKEN',
+        'TG_DIAG_BOT_TOKEN',
+        'TELEGRAM_BOT_TOKEN_3',
+        'TG_BOT_TOKEN_3',
+        'TELEGRAM_SUPPORT_BOT_TOKEN',
+        'TG_SUPPORT_BOT_TOKEN'
+      )
+    );
+  };
+
+  const getTelegramBotTokenForRole = (role: TelegramBotRole = 'main'): string => {
+    const dedicated = getDedicatedTelegramBotToken(role);
+    if (dedicated) return dedicated;
+    return getDedicatedTelegramBotToken('main');
+  };
+
+  const getTelegramBotToken = () => getTelegramBotTokenForRole('main');
+
+  const isRoleUsingDedicatedToken = (role: TelegramBotRole): boolean => {
+    const dedicated = getDedicatedTelegramBotToken(role);
+    if (!dedicated) return false;
+    if (role === 'main') return true;
+    const mainToken = getDedicatedTelegramBotToken('main');
+    if (mainToken && timingSafeCompareText(dedicated, mainToken)) return false;
+    if (role === 'diag') {
+      const clubToken = getDedicatedTelegramBotToken('club');
+      if (clubToken && timingSafeCompareText(dedicated, clubToken)) return false;
+    }
+    return true;
+  };
+
   const getTelegramChatId = () =>
     readEnvSmart('TELEGRAM_CHAT_ID', 'TELEGRAM_OWNER_CHAT_ID', 'TG_CHAT_ID');
-  const getTelegramWebhookSecret = () => {
-    const explicit = readEnvSmart('TELEGRAM_WEBHOOK_SECRET', 'TG_WEBHOOK_SECRET');
+
+  const getTelegramWebhookSecretForRole = (role: TelegramBotRole = 'main'): string => {
+    const explicit =
+      role === 'main'
+        ? readEnvSmart('TELEGRAM_WEBHOOK_SECRET', 'TG_WEBHOOK_SECRET')
+        : role === 'club'
+          ? readEnvSmart('TELEGRAM_CLUB_WEBHOOK_SECRET', 'TG_CLUB_WEBHOOK_SECRET')
+          : readEnvSmart('TELEGRAM_DIAG_WEBHOOK_SECRET', 'TG_DIAG_WEBHOOK_SECRET');
     if (explicit && /^[a-zA-Z0-9_-]{12,256}$/.test(explicit)) return explicit;
-    const botToken = getTelegramBotToken();
+    const botToken = getTelegramBotTokenForRole(role);
     if (!botToken) return '';
+    const domain = role === 'main' ? 'qitatn-telegram-webhook-v1' : `qitatn-telegram-webhook-${role}-v1`;
     return crypto
       .createHmac('sha256', botToken)
-      .update('qitatn-telegram-webhook-v1')
+      .update(domain)
       .digest('base64url')
       .replace(/[^a-zA-Z0-9_-]/g, '')
       .slice(0, 48);
@@ -2463,9 +2536,10 @@ async function startServer() {
 
   async function telegramApiCall<T = unknown>(
     method: string,
-    body?: Record<string, unknown>
+    body?: Record<string, unknown>,
+    role: TelegramBotRole = 'main'
   ): Promise<{ ok: boolean; configured: boolean; result?: T; error?: string }> {
-    const botToken = getTelegramBotToken();
+    const botToken = getTelegramBotTokenForRole(role);
     if (!botToken) {
       return { ok: false, configured: false, error: 'TELEGRAM_BOT_NOT_CONFIGURED' };
     }
@@ -2576,18 +2650,23 @@ async function startServer() {
 
   async function sendTelegramBotMessage(
     text: string,
-    overrideChatId?: string | number
+    overrideChatId?: string | number,
+    role: TelegramBotRole = 'main'
   ): Promise<{ ok: boolean; configured: boolean; messageId?: number; error?: string }> {
-    const botToken = getTelegramBotToken();
+    const botToken = getTelegramBotTokenForRole(role);
     const chatId = overrideChatId !== undefined ? String(overrideChatId) : getTelegramChatId();
     if (!botToken || !chatId) {
       return { ok: false, configured: false, error: 'TELEGRAM_BOT_NOT_CONFIGURED' };
     }
-    const res = await telegramApiCall<{ message_id?: number }>('sendMessage', {
-      chat_id: chatId,
-      text: text.slice(0, 4000),
-      disable_web_page_preview: false,
-    });
+    const res = await telegramApiCall<{ message_id?: number }>(
+      'sendMessage',
+      {
+        chat_id: chatId,
+        text: text.slice(0, 4000),
+        disable_web_page_preview: false,
+      },
+      role
+    );
     if (res.ok) {
       return { ok: true, configured: true, messageId: res.result?.message_id };
     }
@@ -2909,44 +2988,50 @@ async function startServer() {
     });
   });
 
-  // Safe Telegram Bot management & signed incoming webhook (runs directly on this server — no Vercel needed)
-  const getSafeTelegramWebhookUrl = (): string => `${PUBLIC_SHARE_ORIGIN}/api/telegram/webhook`;
+  // Safe Multi-Bot Telegram management & signed incoming webhooks (runs directly on this server — no Vercel needed)
+  const getSafeTelegramWebhookUrl = (role: TelegramBotRole = 'main'): string =>
+    role === 'main'
+      ? `${PUBLIC_SHARE_ORIGIN}/api/telegram/webhook`
+      : `${PUBLIC_SHARE_ORIGIN}/api/telegram/webhook/${role}`;
 
-  app.get('/api/telegram/status', async (req, res) => {
-    if (!requireAdminAuth(req, res)) return;
-    const tokenConfigured = Boolean(getTelegramBotToken());
-    const chatIdConfigured = Boolean(getTelegramChatId());
-    const targetWebhookUrl = getSafeTelegramWebhookUrl();
+  async function inspectTelegramBotRole(role: TelegramBotRole) {
+    const dedicatedTokenConfigured = isRoleUsingDedicatedToken(role);
+    const effectiveToken = getTelegramBotTokenForRole(role);
+    const configured = Boolean(effectiveToken);
+    const usesFallback = role !== 'main' && !dedicatedTokenConfigured && configured;
+    const targetWebhookUrl = getSafeTelegramWebhookUrl(usesFallback ? 'main' : role);
 
-    if (!tokenConfigured) {
-      res.json({
-        ok: true,
-        tokenConfigured: false,
-        chatIdConfigured,
+    if (!configured) {
+      return {
+        role,
+        configured: false,
+        dedicatedTokenConfigured: false,
+        usesFallback: false,
         botReady: false,
         targetWebhookUrl,
         webhookActive: false,
         webhookMatches: false,
-      });
-      return;
+        pendingUpdateCount: 0,
+      };
     }
 
     const [meRes, whRes] = await Promise.all([
-      telegramApiCall<{ username?: string; first_name?: string }>('getMe'),
+      telegramApiCall<{ username?: string; first_name?: string }>('getMe', undefined, role),
       telegramApiCall<{
         url?: string;
         pending_update_count?: number;
         last_error_message?: string;
-      }>('getWebhookInfo'),
+      }>('getWebhookInfo', undefined, role),
     ]);
-
+    if (meRes.ok && meRes.result?.username) {
+      cachedTelegramBotUsernames.set(role, meRes.result.username.toLowerCase());
+    }
     const currentUrl = whRes.result?.url || '';
-    const club = readSavedTelegramClub();
-    const clubUrl = getEffectiveTelegramClubUrl();
-    res.json({
-      ok: true,
-      tokenConfigured: true,
-      chatIdConfigured,
+    return {
+      role,
+      configured: true,
+      dedicatedTokenConfigured,
+      usesFallback,
       botReady: Boolean(meRes.ok),
       botUsername: meRes.result?.username ? `@${meRes.result.username}` : undefined,
       botName: meRes.result?.first_name,
@@ -2956,10 +3041,44 @@ async function startServer() {
       webhookMatches: currentUrl === targetWebhookUrl,
       pendingUpdateCount: Number(whRes.result?.pending_update_count ?? 0),
       lastErrorMessage: whRes.result?.last_error_message || undefined,
+      error: !meRes.ok ? meRes.error : !whRes.ok ? whRes.error : undefined,
+    };
+  }
+
+  app.get('/api/telegram/status', async (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    const chatIdConfigured = Boolean(getTelegramChatId());
+    const [mainInfo, clubInfo, diagInfo] = await Promise.all([
+      inspectTelegramBotRole('main'),
+      inspectTelegramBotRole('club'),
+      inspectTelegramBotRole('diag'),
+    ]);
+    const bots = { main: mainInfo, club: clubInfo, diag: diagInfo };
+    const dedicatedCount = TELEGRAM_BOT_ROLES.filter((r) => bots[r].dedicatedTokenConfigured).length;
+    const readyCount = TELEGRAM_BOT_ROLES.filter((r) => bots[r].configured && bots[r].botReady).length;
+    const club = readSavedTelegramClub();
+    const clubUrl = getEffectiveTelegramClubUrl();
+
+    res.json({
+      ok: true,
+      tokenConfigured: mainInfo.configured,
+      chatIdConfigured,
+      botReady: mainInfo.botReady,
+      botUsername: mainInfo.botUsername,
+      botName: mainInfo.botName,
+      targetWebhookUrl: mainInfo.targetWebhookUrl,
+      webhookUrl: mainInfo.webhookUrl,
+      webhookActive: mainInfo.webhookActive,
+      webhookMatches: mainInfo.webhookMatches,
+      pendingUpdateCount: mainInfo.pendingUpdateCount,
+      lastErrorMessage: mainInfo.lastErrorMessage,
       clubUrl: clubUrl || undefined,
       clubTitle: club?.clubTitle || undefined,
       clubChatIdConfigured: Boolean(getEffectiveTelegramClubChatId()),
-      error: !meRes.ok ? meRes.error : !whRes.ok ? whRes.error : undefined,
+      error: mainInfo.error,
+      dedicatedBotsCount: dedicatedCount,
+      readyBotsCount: readyCount,
+      bots,
     });
   });
 
@@ -3050,6 +3169,16 @@ async function startServer() {
     });
   });
 
+  interface TelegramRoleSyncState {
+    configured: boolean;
+    dedicated: boolean;
+    botReady: boolean;
+    webhookConnected: boolean;
+    replacedForeignWebhook: boolean;
+    botUsername?: string;
+    error?: string;
+  }
+
   const telegramAutoSyncState: {
     checked: boolean;
     tokenConfigured: boolean;
@@ -3058,63 +3187,120 @@ async function startServer() {
     replacedForeignWebhook: boolean;
     checkedAt?: string;
     error?: string;
+    dedicatedBotsCount: number;
+    bots: Record<TelegramBotRole, TelegramRoleSyncState>;
   } = {
     checked: false,
     tokenConfigured: false,
     botReady: false,
     webhookConnected: false,
     replacedForeignWebhook: false,
+    dedicatedBotsCount: 0,
+    bots: {
+      main: { configured: false, dedicated: false, botReady: false, webhookConnected: false, replacedForeignWebhook: false },
+      club: { configured: false, dedicated: false, botReady: false, webhookConnected: false, replacedForeignWebhook: false },
+      diag: { configured: false, dedicated: false, botReady: false, webhookConnected: false, replacedForeignWebhook: false },
+    },
   };
 
-  async function autoEnsureTelegramWebhook(): Promise<void> {
-    const secret = getTelegramWebhookSecret();
-    telegramAutoSyncState.tokenConfigured = Boolean(secret);
-    if (!secret) {
-      telegramAutoSyncState.checked = true;
-      telegramAutoSyncState.checkedAt = new Date().toISOString();
-      return;
+  async function ensureWebhookForTelegramRole(role: TelegramBotRole): Promise<TelegramRoleSyncState> {
+    const dedicated = isRoleUsingDedicatedToken(role);
+    const effectiveToken = getTelegramBotTokenForRole(role);
+    const secret = getTelegramWebhookSecretForRole(role);
+    if (!effectiveToken || !secret) {
+      return { configured: false, dedicated: false, botReady: false, webhookConnected: false, replacedForeignWebhook: false };
+    }
+    if (role !== 'main' && !dedicated) {
+      // Shares main bot token — mirror main sync status without overwriting main webhook URL
+      return {
+        ...telegramAutoSyncState.bots.main,
+        dedicated: false,
+      };
     }
 
+    const targetWebhookUrl = getSafeTelegramWebhookUrl(role);
     try {
-      const targetWebhookUrl = getSafeTelegramWebhookUrl();
       const [meRes, whRes] = await Promise.all([
-        telegramApiCall<{ username?: string }>('getMe'),
-        telegramApiCall<{ url?: string }>('getWebhookInfo'),
+        telegramApiCall<{ username?: string }>('getMe', undefined, role),
+        telegramApiCall<{ url?: string }>('getWebhookInfo', undefined, role),
       ]);
-      telegramAutoSyncState.botReady = Boolean(meRes.ok);
+      const botUsername = meRes.ok && meRes.result?.username ? `@${meRes.result.username}` : undefined;
       if (meRes.ok && meRes.result?.username) {
-        cachedTelegramBotUsername = meRes.result.username.toLowerCase();
+        cachedTelegramBotUsernames.set(role, meRes.result.username.toLowerCase());
       }
       if (!meRes.ok) {
-        telegramAutoSyncState.error = meRes.error || 'GET_ME_FAILED';
-        telegramAutoSyncState.checked = true;
-        telegramAutoSyncState.checkedAt = new Date().toISOString();
-        return;
+        return {
+          configured: true,
+          dedicated,
+          botReady: false,
+          webhookConnected: false,
+          replacedForeignWebhook: false,
+          error: meRes.error || 'GET_ME_FAILED',
+        };
       }
-
       const currentUrl = whRes.result?.url || '';
       if (currentUrl === targetWebhookUrl) {
-        telegramAutoSyncState.webhookConnected = true;
-        telegramAutoSyncState.replacedForeignWebhook = false;
-        telegramAutoSyncState.error = undefined;
-      } else {
-        const hadForeign = Boolean(currentUrl);
-        const setRes = await telegramApiCall<boolean>('setWebhook', {
+        return {
+          configured: true,
+          dedicated,
+          botReady: true,
+          webhookConnected: true,
+          replacedForeignWebhook: false,
+          botUsername,
+        };
+      }
+      const hadForeign = Boolean(currentUrl);
+      const setRes = await telegramApiCall<boolean>(
+        'setWebhook',
+        {
           url: targetWebhookUrl,
           secret_token: secret,
           allowed_updates: ['message'],
           drop_pending_updates: false,
-        });
-        telegramAutoSyncState.webhookConnected = Boolean(setRes.ok);
-        telegramAutoSyncState.replacedForeignWebhook = Boolean(setRes.ok && hadForeign);
-        telegramAutoSyncState.error = setRes.ok ? undefined : setRes.error || 'SET_WEBHOOK_FAILED';
-      }
+        },
+        role
+      );
+      return {
+        configured: true,
+        dedicated,
+        botReady: true,
+        webhookConnected: Boolean(setRes.ok),
+        replacedForeignWebhook: Boolean(setRes.ok && hadForeign),
+        botUsername,
+        error: setRes.ok ? undefined : setRes.error || 'SET_WEBHOOK_FAILED',
+      };
     } catch (err) {
-      telegramAutoSyncState.error = err instanceof Error ? err.message : String(err);
-    } finally {
-      telegramAutoSyncState.checked = true;
-      telegramAutoSyncState.checkedAt = new Date().toISOString();
+      return {
+        configured: true,
+        dedicated,
+        botReady: false,
+        webhookConnected: false,
+        replacedForeignWebhook: false,
+        error: err instanceof Error ? err.message : String(err),
+      };
     }
+  }
+
+  async function autoEnsureTelegramWebhook(): Promise<void> {
+    const mainState = await ensureWebhookForTelegramRole('main');
+    telegramAutoSyncState.bots.main = mainState;
+    const [clubState, diagState] = await Promise.all([
+      ensureWebhookForTelegramRole('club'),
+      ensureWebhookForTelegramRole('diag'),
+    ]);
+    telegramAutoSyncState.bots.club = clubState;
+    telegramAutoSyncState.bots.diag = diagState;
+
+    telegramAutoSyncState.tokenConfigured = mainState.configured;
+    telegramAutoSyncState.botReady = mainState.botReady;
+    telegramAutoSyncState.webhookConnected = mainState.webhookConnected;
+    telegramAutoSyncState.replacedForeignWebhook = mainState.replacedForeignWebhook;
+    telegramAutoSyncState.error = mainState.error;
+    telegramAutoSyncState.dedicatedBotsCount = TELEGRAM_BOT_ROLES.filter(
+      (r) => telegramAutoSyncState.bots[r].dedicated
+    ).length;
+    telegramAutoSyncState.checked = true;
+    telegramAutoSyncState.checkedAt = new Date().toISOString();
   }
 
   app.get('/api/telegram/health', async (_req, res) => {
@@ -3126,36 +3312,78 @@ async function startServer() {
 
   app.post('/api/telegram/webhook/setup', async (req, res) => {
     if (!requireAdminAuth(req, res)) return;
-    const secret = getTelegramWebhookSecret();
-    if (!secret) {
+    const requestedRole = String(req.body?.role || 'all').toLowerCase();
+    const rolesToSetup: TelegramBotRole[] =
+      requestedRole === 'main' || requestedRole === 'club' || requestedRole === 'diag'
+        ? [requestedRole]
+        : TELEGRAM_BOT_ROLES.filter((r) => isRoleUsingDedicatedToken(r));
+
+    if (rolesToSetup.length === 0) {
       res.status(400).json({ ok: false, error: 'TELEGRAM_BOT_NOT_CONFIGURED' });
       return;
     }
-    const targetWebhookUrl = getSafeTelegramWebhookUrl();
-    const result = await telegramApiCall<boolean>('setWebhook', {
-      url: targetWebhookUrl,
-      secret_token: secret,
-      allowed_updates: ['message'],
-      drop_pending_updates: false,
-    });
-    if (!result.ok) {
+
+    const results: Record<string, { ok: boolean; webhookUrl?: string; error?: string }> = {};
+    let anyOk = false;
+    let firstError: string | undefined;
+
+    for (const role of rolesToSetup) {
+      const effectiveRole: TelegramBotRole =
+        role !== 'main' && !isRoleUsingDedicatedToken(role) ? 'main' : role;
+      const secret = getTelegramWebhookSecretForRole(effectiveRole);
+      if (!secret) {
+        results[role] = { ok: false, error: 'TELEGRAM_BOT_NOT_CONFIGURED' };
+        firstError = firstError || 'TELEGRAM_BOT_NOT_CONFIGURED';
+        continue;
+      }
+      const targetWebhookUrl = getSafeTelegramWebhookUrl(effectiveRole);
+      const setRes = await telegramApiCall<boolean>(
+        'setWebhook',
+        {
+          url: targetWebhookUrl,
+          secret_token: secret,
+          allowed_updates: ['message'],
+          drop_pending_updates: false,
+        },
+        effectiveRole
+      );
+      if (setRes.ok) {
+        anyOk = true;
+        results[role] = { ok: true, webhookUrl: targetWebhookUrl };
+      } else {
+        const errMsg = setRes.error || 'TELEGRAM_SET_WEBHOOK_FAILED';
+        firstError = firstError || errMsg;
+        results[role] = { ok: false, error: errMsg };
+      }
+    }
+
+    await autoEnsureTelegramWebhook();
+
+    if (!anyOk) {
       res.status(502).json({
         ok: false,
-        error: result.error || 'TELEGRAM_SET_WEBHOOK_FAILED',
+        error: firstError || 'TELEGRAM_SET_WEBHOOK_FAILED',
+        results,
       });
       return;
     }
     res.json({
       ok: true,
-      webhookUrl: targetWebhookUrl,
+      webhookUrl: results.main?.webhookUrl || getSafeTelegramWebhookUrl('main'),
+      results,
     });
   });
 
   app.post('/api/telegram/webhook/remove', async (req, res) => {
     if (!requireAdminAuth(req, res)) return;
-    const result = await telegramApiCall<boolean>('deleteWebhook', {
-      drop_pending_updates: false,
-    });
+    const requestedRole = String(req.body?.role || 'main').toLowerCase();
+    const role: TelegramBotRole =
+      requestedRole === 'club' || requestedRole === 'diag' ? requestedRole : 'main';
+    const result = await telegramApiCall<boolean>(
+      'deleteWebhook',
+      { drop_pending_updates: false },
+      role
+    );
     if (!result.ok) {
       res.status(result.configured ? 502 : 400).json({
         ok: false,
@@ -3163,7 +3391,8 @@ async function startServer() {
       });
       return;
     }
-    res.json({ ok: true });
+    await autoEnsureTelegramWebhook();
+    res.json({ ok: true, role });
   });
 
   app.post('/api/telegram/test', async (req, res) => {
@@ -3216,7 +3445,7 @@ async function startServer() {
     const ownerChatId = getTelegramChatId();
     const targetChatId = clubChatId || ownerChatId;
 
-    if (!getTelegramBotToken() || !targetChatId) {
+    if (!getTelegramBotTokenForRole('club') || !targetChatId) {
       res.status(400).json({ ok: false, error: 'TELEGRAM_BOT_NOT_CONFIGURED' });
       return;
     }
@@ -3251,7 +3480,8 @@ async function startServer() {
       }
     }
 
-    const sent = await sendTelegramBotMessage(tipMessage, targetChatId);
+    const broadcastRole: TelegramBotRole = clubChatId ? 'club' : 'main';
+    const sent = await sendTelegramBotMessage(tipMessage, targetChatId, broadcastRole);
     if (!sent.ok) {
       res.status(sent.configured ? 502 : 400).json({
         ok: false,
@@ -3268,27 +3498,32 @@ async function startServer() {
     });
   });
 
-  let cachedTelegramBotUsername: string | null = null;
-  async function getCachedTelegramBotUsername(): Promise<string> {
-    if (cachedTelegramBotUsername) return cachedTelegramBotUsername;
-    const me = await telegramApiCall<{ username?: string }>('getMe');
+  const cachedTelegramBotUsernames = new Map<TelegramBotRole, string>();
+  async function getCachedTelegramBotUsername(role: TelegramBotRole = 'main'): Promise<string> {
+    const cached = cachedTelegramBotUsernames.get(role);
+    if (cached) return cached;
+    const me = await telegramApiCall<{ username?: string }>('getMe', undefined, role);
     if (me.ok && me.result?.username) {
-      cachedTelegramBotUsername = me.result.username.toLowerCase();
-      return cachedTelegramBotUsername;
+      const lower = me.result.username.toLowerCase();
+      cachedTelegramBotUsernames.set(role, lower);
+      return lower;
     }
     return '';
   }
 
   async function downloadTelegramMediaFile(
     fileId: string,
-    kind: 'image' | 'audio'
+    kind: 'image' | 'audio',
+    role: TelegramBotRole = 'main'
   ): Promise<{ mimeType: string; base64: string } | null> {
-    const botToken = getTelegramBotToken();
+    const botToken = getTelegramBotTokenForRole(role);
     if (!botToken || !fileId) return null;
 
-    const info = await telegramApiCall<{ file_path?: string; file_size?: number }>('getFile', {
-      file_id: fileId,
-    });
+    const info = await telegramApiCall<{ file_path?: string; file_size?: number }>(
+      'getFile',
+      { file_id: fileId },
+      role
+    );
     const filePath = typeof info.result?.file_path === 'string' ? info.result.file_path.trim() : '';
     const fileSize = typeof info.result?.file_size === 'number' ? info.result.file_size : 0;
     if (!info.ok || !filePath || fileSize > 4_200_000) return null;
@@ -3356,13 +3591,22 @@ async function startServer() {
       .slice(0, 1800);
   }
 
-  app.post('/api/telegram/webhook', async (req, res) => {
-    const expectedSecret = getTelegramWebhookSecret();
+  async function handleTelegramWebhook(
+    req: express.Request,
+    res: express.Response,
+    role: TelegramBotRole
+  ): Promise<void> {
+    const expectedSecret = getTelegramWebhookSecretForRole(role);
     const providedSecret = String(req.headers['x-telegram-bot-api-secret-token'] ?? '');
     if (!expectedSecret || !providedSecret || !timingSafeCompareText(providedSecret, expectedSecret)) {
       res.sendStatus(403);
       return;
     }
+
+    const replyMsg = (text: string, overrideChatId?: string | number) =>
+      sendTelegramBotMessage(text, overrideChatId, role);
+    const callRoleApi = <T = unknown>(method: string, body?: Record<string, unknown>) =>
+      telegramApiCall<T>(method, body, role);
 
     const msg = req.body?.message;
     const chatId = msg?.chat?.id;
@@ -3408,7 +3652,7 @@ async function startServer() {
           typeof msg?.chat?.title === 'string' ? msg.chat.title.trim().slice(0, 100) : 'Texiar Club';
         let capturedUrl = groupUsername ? `https://t.me/${groupUsername}` : '';
         if (!capturedUrl) {
-          const inv = await telegramApiCall<string>('exportChatInviteLink', { chat_id: chatIdStr });
+          const inv = await callRoleApi<string>('exportChatInviteLink', { chat_id: chatIdStr });
           if (inv.ok && typeof inv.result === 'string') {
             capturedUrl = inv.result.trim();
           }
@@ -3416,7 +3660,8 @@ async function startServer() {
         if (capturedUrl && saveTelegramClub(capturedUrl, groupTitle, chatIdStr)) {
           await sendTelegramBotMessage(
             `✅ تم ربط رابط ومحادثة «${groupTitle}» تلقائياً بمنصتك لبث نصائح التشخيص اليومية!\n🔗 ${capturedUrl}`,
-            ownerIdForGroup
+            ownerIdForGroup,
+            'main'
           );
         }
       }
@@ -3434,7 +3679,7 @@ async function startServer() {
           .slice(0, 5)
           .join('، ');
         try {
-          await sendTelegramBotMessage(
+          await replyMsg(
             [
               `👋 مرحباً ${names ? `${names} ` : ''}في Texiar Club!`,
               `هنا تتناقش مع مالكي السيارات وتجار الفيراي والميكانيكيين في كامل تونس.`,
@@ -3460,15 +3705,17 @@ async function startServer() {
       return;
     }
 
-    // Admin/owner commands strictly allowed in PRIVATE owner chat only (never inside groups)
+    // Admin/owner commands strictly allowed ONLY on the main bot in PRIVATE owner chat (never inside groups or secondary bots)
     const ownerChatId = getTelegramChatId();
-    const isOwner = !isGroup && Boolean(ownerChatId && timingSafeCompareText(chatIdStr, ownerChatId));
+    const isOwner =
+      role === 'main' && !isGroup && Boolean(ownerChatId && timingSafeCompareText(chatIdStr, ownerChatId));
     const lowerCmd = text ? text.split(/\s+/)[0].toLowerCase().replace(/@[a-zA-Z0-9_]+$/, '') : '';
 
-    // Rate limit per chat to avoid spam/looping
+    // Rate limit per role+chat to avoid spam/looping
+    const rateKey = `${role}:${chatIdStr}`;
     const now = Date.now();
     const cooldownMs = isGroup ? 8000 : 4000;
-    const lastTs = telegramReplyCooldowns.get(chatIdStr) ?? 0;
+    const lastTs = telegramReplyCooldowns.get(rateKey) ?? 0;
     if (!isOwner && now - lastTs < cooldownMs) {
       res.json({ ok: true });
       return;
@@ -3501,8 +3748,8 @@ async function startServer() {
               normalizedAr
             ));
         if (isClubGuideTrigger) {
-          telegramReplyCooldowns.set(chatIdStr, now);
-          await sendTelegramBotMessage(
+          telegramReplyCooldowns.set(rateKey, now);
+          await replyMsg(
             [
               `🚗 دليل Texiar Club — Texiar:`,
               `• 🔧 تشخيص الأعطال الذكي: أرسل صورة القطعة أو تسجيل صوتي أو وصف العطل مع /diag أو كلمة «تشخيص».`,
@@ -3519,11 +3766,10 @@ async function startServer() {
           lowerCmd === '/status' ||
           /^(تقرير|يومي|منشور)$/i.test(normalizedAr)
         ) {
-          // Never execute or leak admin commands inside a public group
           res.json({ ok: true });
           return;
         } else {
-          const botUsername = await getCachedTelegramBotUsername();
+          const botUsername = await getCachedTelegramBotUsername(role);
           const lowerText = text.toLowerCase();
           const isMentioned = Boolean(botUsername && lowerText.includes(`@${botUsername}`));
           const isReplyToBot = Boolean(msg?.reply_to_message?.from?.is_bot);
@@ -3542,20 +3788,20 @@ async function startServer() {
             (hasMedia && (isMentioned || isReplyToBot || isExplicitDiagCmd || Boolean(voiceFileId)));
 
           if (lowerCmd === '/pass') {
-            telegramReplyCooldowns.set(chatIdStr, now);
-            await telegramApiCall('sendMessage', {
+            telegramReplyCooldowns.set(rateKey, now);
+            await callRoleApi('sendMessage', {
               chat_id: chatIdStr,
               text: `🔒 لحماية رصيدك، أرسل كود التشخيص عبر المحادثة الخاصة مع البوت وليس في المجموعة العامة: /pass TXR-XXXX-XXXX`,
               reply_to_message_id: msg?.message_id,
               disable_web_page_preview: true,
             });
           } else if (shouldRunGroupDiagnosis && aiClient) {
-            telegramReplyCooldowns.set(chatIdStr, now);
+            telegramReplyCooldowns.set(rateKey, now);
             const tgActorKey = senderIdStr || chatIdStr;
             const diagAuth = authorizeDiagnosticUsage('telegram', tgActorKey);
 
             if (!diagAuth.allowed) {
-              await telegramApiCall('sendMessage', {
+              await callRoleApi('sendMessage', {
                 chat_id: chatIdStr,
                 text: [
                   `💳 انتهت التجربة المجانية للتشخيص (${diagAuth.policy.pricePerDiagnosisTnd} د.ت للتشخيص الواحد).`,
@@ -3566,12 +3812,12 @@ async function startServer() {
                 disable_web_page_preview: true,
               });
             } else {
-              void telegramApiCall('sendChatAction', { chat_id: chatIdStr, action: 'typing' });
+              void callRoleApi('sendChatAction', { chat_id: chatIdStr, action: 'typing' });
 
               const [imageMedia, audioMedia] = await Promise.all([
-                photoFileId ? downloadTelegramMediaFile(photoFileId, 'image') : Promise.resolve(null),
+                photoFileId ? downloadTelegramMediaFile(photoFileId, 'image', role) : Promise.resolve(null),
                 voiceFileId || audioFileId
-                  ? downloadTelegramMediaFile(voiceFileId || audioFileId, 'audio')
+                  ? downloadTelegramMediaFile(voiceFileId || audioFileId, 'audio', role)
                   : Promise.resolve(null),
               ]);
 
@@ -3597,14 +3843,14 @@ async function startServer() {
                       : diagAuth.policy.paidModeEnabled
                         ? `\n🎁 تشخيص ترحيبي مجاني (التشخيصات القادمة بـ ${diagAuth.policy.pricePerDiagnosisTnd} د.ت عبر D17)`
                         : `\n🆓 مجاني خلال فترة الانطلاقة (${diagAuth.policy.freeLaunchDays} يوماً)`;
-                  await telegramApiCall('sendMessage', {
+                  await callRoleApi('sendMessage', {
                     chat_id: chatIdStr,
                     text: `${formatTelegramDiagnosisMessage(diag, shortLink)}${creditFooter}`.slice(0, 1950),
                     reply_to_message_id: msg?.message_id,
                     disable_web_page_preview: true,
                   });
                 } catch {
-                  await telegramApiCall('sendMessage', {
+                  await callRoleApi('sendMessage', {
                     chat_id: chatIdStr,
                     text: `تعذّر تحليل التشخيص حالياً. يمكنك رفع الصورة أو الوصف مباشرة عبر مشخّص الأعطال على المنصة:\n🔗 ${shortLink}`,
                     reply_to_message_id: msg?.message_id,
@@ -3626,7 +3872,7 @@ async function startServer() {
               .trim()
               .slice(0, 500);
 
-            telegramReplyCooldowns.set(chatIdStr, now);
+            telegramReplyCooldowns.set(rateKey, now);
             let clubReply = [
               `أهلاً ${senderName ? `${senderName} ` : ''}في Texiar Club!`,
               `لتقديم طلب قطعة غيار مجاني أو تشخيص عطل بالصورة/الصوت:`,
@@ -3652,7 +3898,7 @@ async function startServer() {
               }
             }
 
-            await telegramApiCall('sendMessage', {
+            await callRoleApi('sendMessage', {
               chat_id: chatIdStr,
               text: clubReply.slice(0, 1500),
               reply_to_message_id: msg?.message_id,
@@ -3669,8 +3915,8 @@ async function startServer() {
         return;
       }
 
-      // 3) Private chats (owner admin commands in Arabic or English + visitor smart Arabic reply)
-      telegramReplyCooldowns.set(chatIdStr, now);
+      // 3) Private chats (owner admin commands strictly on main bot + visitor smart Arabic reply / diagnosis)
+      telegramReplyCooldowns.set(rateKey, now);
       if (telegramReplyCooldowns.size > 500) {
         const oldestKey = telegramReplyCooldowns.keys().next().value;
         if (oldestKey) telegramReplyCooldowns.delete(oldestKey);
@@ -3688,16 +3934,13 @@ async function startServer() {
       const isHelpCmd = lowerCmd === '/help' || /^(مساعده|اوامر|الاوامر|شرح)$/i.test(normalizedAr);
 
       if (isIdCmd) {
-        await sendTelegramBotMessage(
-          `🆔 رقم محادثتك (TELEGRAM_CHAT_ID):\n${chatIdStr}`,
-          chatIdStr
-        );
+        await replyMsg(`🆔 رقم محادثتك (TELEGRAM_CHAT_ID):\n${chatIdStr}`, chatIdStr);
       } else if (isStartCmd && !hasMedia) {
         if (isOwner) {
-          await sendTelegramBotMessage(
+          await replyMsg(
             [
               `👋 أهلاً بك يا مدير Texiar!`,
-              `يمكنك مراسلتي بالعربية مباشرةً بدون رموز إنجليزية:`,
+              `هذا بوت الإدارة والتنبيهات الخاص بك. يمكنك مراسلتي بالعربية مباشرةً:`,
               `• اكتب "منشور" أو /daily — منشور فيسبوك يومي جاهز للنسخ`,
               `• اكتب "تقرير" أو /report — تقرير الذكاء الاصطناعي والوضع الحالي`,
               `• اكتب "نادي" أو /club — دليل Texiar Club للمجموعات`,
@@ -3706,8 +3949,31 @@ async function startServer() {
             ].join('\n'),
             chatIdStr
           );
+        } else if (role === 'diag') {
+          await replyMsg(
+            [
+              `🔧 أهلاً ${senderName ? `${senderName} ` : ''}في مشخّص Texiar الذكي!`,
+              `• ابعثلي مباشرة صورة القطعة أو لمبة الطبلون أو تسجيل صوتي لصوت المحرك وسأشخّص لك العطل مبدئياً.`,
+              `• لتفعيل كود رصيد التشخيص: /pass TXR-XXXX-XXXX`,
+              `• أو اطلب القطعة مباشرة من تجار 24 ولاية:`,
+              `🔗 ${shortLink}`,
+              `📩 للتواصل مع الإدارة: @Katounsi`,
+            ].join('\n'),
+            chatIdStr
+          );
+        } else if (role === 'club') {
+          await replyMsg(
+            [
+              `🚗 أهلاً ${senderName ? `${senderName} ` : ''}في بوت Texiar Club!`,
+              `• أضفني لمجموعة النادي للترحيب التلقائي بالأعضاء ونشر النصائح اليومية.`,
+              `• أو أرسل صورة/تسجيل صوتي للتشخيص الذكي الفوري.`,
+              `🔗 ${shortLink}`,
+              `📩 الإدارة: @Katounsi`,
+            ].join('\n'),
+            chatIdStr
+          );
         } else {
-          await sendTelegramBotMessage(
+          await replyMsg(
             [
               `👋 أهلاً ${senderName ? `${senderName} ` : ''}في منصة Texiar!`,
               `• ابعثلي صورة قطعة أو لمبة الطبلون أو تسجيل صوتي لصوت المحرك وسأشخّص لك العطل مبدئياً مجاناً!`,
@@ -3719,7 +3985,7 @@ async function startServer() {
           );
         }
       } else if (isClubCmd && !hasMedia) {
-        await sendTelegramBotMessage(
+        await replyMsg(
           [
             `🚗 دليل Texiar Club — Texiar:`,
             `• 🔧 تشخيص الأعطال الذكي: أرسل صورة أو تسجيل صوتي أو وصف العطل مع /diag أو كلمة «تشخيص».`,
@@ -3732,7 +3998,7 @@ async function startServer() {
         );
       } else if (isReportCmd && isOwner && !hasMedia) {
         const report = await buildOwnerDiagnosticBriefing();
-        await sendTelegramBotMessage(report.text, chatIdStr);
+        await replyMsg(report.text, chatIdStr);
       } else if (isDailyCmd && isOwner && !hasMedia) {
         const safeGroupUrl = getEffectiveTelegramClubUrl();
         const clubLine = safeGroupUrl
@@ -3768,151 +4034,164 @@ async function startServer() {
             // Keep clean fallback post
           }
         }
-        await sendTelegramBotMessage(dailyPost, chatIdStr);
+        await replyMsg(dailyPost, chatIdStr);
       } else if (isHelpCmd && !hasMedia) {
-        await sendTelegramBotMessage(
+        await replyMsg(
           isOwner
             ? `أوامر المالك (بالعربية أو الإنجليزية):\n• "منشور" أو /daily — منشور فيسبوك يومي جاهز\n• "تقرير" أو /report — تقرير الحالة والاقتراحات\n• "نادي" أو /club — دليل Texiar Club\n• صورة/صوت + /diag — تشخيص عطل ذكي\n• "رقمي" أو /id — عرض رقم المحادثة`
-            : `مرحباً بك في Texiar!\n• أرسل صورة قطعة أو تسجيل صوتي أو وصف عطل للتشخيص المبدئي المجاني.\n• أو استعمل المنصة من هنا: ${shortLink}\n• الإدارة: @Katounsi`,
+            : `مرحباً بك في Texiar!\n• أرسل صورة قطعة أو تسجيل صوتي أو وصف عطل للتشخيص المبدئي المجاني.\n• لتفعيل كود تشخيص: /pass TXR-XXXX-XXXX\n• أو استعمل المنصة من هنا: ${shortLink}\n• الإدارة: @Katounsi`,
           chatIdStr
         );
       } else {
         const isPassCmd = lowerCmd === '/pass' || /^(كود|رصيد|تفعيل)$/i.test(normalizedAr);
         if (isPassCmd && !hasMedia) {
-        const candidateCode = normalizePassCode(text.split(/\s+/)[1] || '');
-        if (!candidateCode) {
-          const linkedCode = normalizePassCode(readDiagnosticUsage().tgPassByUser[senderIdStr || chatIdStr]);
-          const found = linkedCode ? readDiagnosticPasses().find((p) => p.code === linkedCode) : null;
-          await sendTelegramBotMessage(
-            found
-              ? `🎫 كودك المرتبط حالياً: ${found.code}\n• الرصيد المتبقي: ${found.remainingCredits}/${found.totalCredits} تشخيص`
-              : `لربط كود التشخيص بحسابك أرسل:\n/pass TXR-XXXX-XXXX`,
-            chatIdStr
-          );
-        } else {
-          const found = readDiagnosticPasses().find((p) => p.code === candidateCode);
-          if (!found || found.status !== 'active' || found.remainingCredits <= 0) {
-            await sendTelegramBotMessage(
-              `❌ الكود ${candidateCode} غير صالح أو انتهى رصيده.\nلشراء رصيد جديد (1 د.ت/تشخيص عبر D17): ${shortLink}`,
+          const candidateCode = normalizePassCode(text.split(/\s+/)[1] || '');
+          if (!candidateCode) {
+            const linkedCode = normalizePassCode(readDiagnosticUsage().tgPassByUser[senderIdStr || chatIdStr]);
+            const found = linkedCode ? readDiagnosticPasses().find((p) => p.code === linkedCode) : null;
+            await replyMsg(
+              found
+                ? `🎫 كودك المرتبط حالياً: ${found.code}\n• الرصيد المتبقي: ${found.remainingCredits}/${found.totalCredits} تشخيص`
+                : `لربط كود التشخيص بحسابك أرسل:\n/pass TXR-XXXX-XXXX`,
               chatIdStr
             );
           } else {
-            const usage = readDiagnosticUsage();
-            usage.tgPassByUser[senderIdStr || chatIdStr] = found.code;
-            writeDiagnosticUsage(usage);
-            await sendTelegramBotMessage(
-              `✅ تم ربط الكود ${found.code} بنجاح!\n• الرصيد المتاح: ${found.remainingCredits}/${found.totalCredits} تشخيص (يعمل هنا وفي Texiar Club).`,
-              chatIdStr
-            );
-          }
-        }
-      } else if ((hasMedia || isExplicitDiagCmd || hasDiagnosticIntent) && aiClient) {
-        const tgActorKey = senderIdStr || chatIdStr;
-        const diagAuth = authorizeDiagnosticUsage('telegram', tgActorKey);
-        if (!diagAuth.allowed) {
-          await sendTelegramBotMessage(
-            [
-              `💳 انتهى رصيدك المجاني للتشخيص (${diagAuth.policy.pricePerDiagnosisTnd} د.ت للتشخيص الواحد).`,
-              `• اطلب كود تشخيص بـ 1 د.ت (أو باقة 5 أو 10 د.ت) عبر D17 من المنصة: ${shortLink}`,
-              `• بعد استلام الكود أرسله هنا بأمر: /pass TXR-XXXX-XXXX`,
-            ].join('\n'),
-            chatIdStr
-          );
-        } else {
-          void telegramApiCall('sendChatAction', { chat_id: chatIdStr, action: 'typing' });
-          const [imageMedia, audioMedia] = await Promise.all([
-            photoFileId ? downloadTelegramMediaFile(photoFileId, 'image') : Promise.resolve(null),
-            voiceFileId || audioFileId
-              ? downloadTelegramMediaFile(voiceFileId || audioFileId, 'audio')
-              : Promise.resolve(null),
-          ]);
-          const cleanedDiagDesc = text
-            .replace(/(?:^|\s)\/(?:diag|تشخيص|فحص)(?:@[a-zA-Z0-9_]+)?(?=\s|$)/gi, ' ')
-            .replace(/\s+/g, ' ')
-            .trim();
-          try {
-            const diag = await runMultimodalCarDiagnosis({
-              lang: 'ar',
-              description: cleanedDiagDesc,
-              image: imageMedia,
-              audio: audioMedia,
-            });
-            aiAcquisitionMetrics.aiDraftsGenerated += 1;
-            const consumed = consumeDiagnosticCredit('telegram', tgActorKey, diagAuth);
-            const creditFooter =
-              diagAuth.mode === 'pass'
-                ? `\n🎫 الرصيد المتبقي بكودك: ${consumed.remainingCredits ?? 0} تشخيص`
-                : diagAuth.policy.paidModeEnabled
-                  ? `\n🎁 تشخيص ترحيبي مجاني (التشخيصات القادمة بـ ${diagAuth.policy.pricePerDiagnosisTnd} د.ت)`
-                  : `\n🆓 مجاني خلال فترة الانطلاقة (${diagAuth.policy.freeLaunchDays} يوماً)`;
-            await sendTelegramBotMessage(
-              `${formatTelegramDiagnosisMessage(diag, shortLink)}${creditFooter}`.slice(0, 1950),
-              chatIdStr
-            );
-          } catch {
-            await sendTelegramBotMessage(
-              `تعذّر تحليل الصورة أو الصوت حالياً. يمكنك استخدام مشخّص الأعطال مباشرة عبر المنصة:\n🔗 ${shortLink}`,
-              chatIdStr
-            );
-          }
-          if (!isOwner) {
-            void pushUrgentOwnerAlert(
-              `tg-diag-${chatIdStr}`,
-              `🔧 طلب تشخيص عطل عبر بوت تليغرام`,
-              `${senderName ? `${senderName}: ` : ''}${cleanedDiagDesc || (imageMedia ? 'صورة قطعة' : 'تسجيل صوتي')}`.slice(0, 220),
-              { priority: 4, tags: ['wrench', 'car'], cooldownMs: 5 * 60 * 1000 }
-            );
-          }
-        }
-      } else {
-        // Smart Tunisian Arabic reply in private chat for both owner questions and visitors
-        let dmReply = [
-          `أهلاً ${senderName ? `${senderName} ` : ''}بك في Texiar!`,
-          `لتقديم طلب قطعة غيار أو تشخيص عطل سيارتك مباشرةً:`,
-          `🔗 ${shortLink}`,
-          `وللتواصل المباشر مع فريق الإدارة: @Katounsi`,
-        ].join('\n');
-        if (aiClient && text) {
-          try {
-            const interaction = await aiClient.interactions.create({
-              model: 'gemini-helium',
-              system_instruction: isOwner
-                ? `You are the executive assistant for the owner of Texiar on Telegram. Reply concisely in friendly Tunisian Arabic (max 4 short lines). Remind him he can type "منشور" for a daily Facebook post, "تقرير" for a live platform report, or send a car photo/voice for diagnosis.`
-                : `You are the friendly Tunisian Arabic support assistant for Texiar. Answer concisely (max 4 short lines), guide buyers/merchants/mechanics to register at ${shortLink} (free for buyers, 2 months free for merchants/mechanics), mention they can send a car photo or voice note here for instant AI fault diagnosis, and direct urgent matters to @Katounsi.`,
-              input: text.slice(0, 500),
-              store: false,
-            });
-            const aiText = interaction.output_text?.trim();
-            if (aiText) {
-              dmReply = /https?:\/\//i.test(aiText) || isOwner ? aiText : `${aiText}\n🔗 ${shortLink}`;
-              aiAcquisitionMetrics.aiDraftsGenerated += 1;
+            const found = readDiagnosticPasses().find((p) => p.code === candidateCode);
+            if (!found || found.status !== 'active' || found.remainingCredits <= 0) {
+              await replyMsg(
+                `❌ الكود ${candidateCode} غير صالح أو انتهى رصيده.\nلشراء رصيد جديد (1 د.ت/تشخيص عبر D17): ${shortLink}`,
+                chatIdStr
+              );
+            } else {
+              const usage = readDiagnosticUsage();
+              usage.tgPassByUser[senderIdStr || chatIdStr] = found.code;
+              writeDiagnosticUsage(usage);
+              await replyMsg(
+                `✅ تم ربط الكود ${found.code} بنجاح!\n• الرصيد المتاح: ${found.remainingCredits}/${found.totalCredits} تشخيص (يعمل هنا وفي Texiar Club).`,
+                chatIdStr
+              );
             }
-          } catch {
-            // Keep clean fallback
+          }
+        } else if ((hasMedia || isExplicitDiagCmd || hasDiagnosticIntent) && aiClient) {
+          const tgActorKey = senderIdStr || chatIdStr;
+          const diagAuth = authorizeDiagnosticUsage('telegram', tgActorKey);
+          if (!diagAuth.allowed) {
+            await replyMsg(
+              [
+                `💳 انتهى رصيدك المجاني للتشخيص (${diagAuth.policy.pricePerDiagnosisTnd} د.ت للتشخيص الواحد).`,
+                `• اطلب كود تشخيص بـ 1 د.ت (أو باقة 5 أو 10 د.ت) عبر D17 من المنصة: ${shortLink}`,
+                `• بعد استلام الكود أرسله هنا بأمر: /pass TXR-XXXX-XXXX`,
+              ].join('\n'),
+              chatIdStr
+            );
+          } else {
+            void callRoleApi('sendChatAction', { chat_id: chatIdStr, action: 'typing' });
+            const [imageMedia, audioMedia] = await Promise.all([
+              photoFileId ? downloadTelegramMediaFile(photoFileId, 'image', role) : Promise.resolve(null),
+              voiceFileId || audioFileId
+                ? downloadTelegramMediaFile(voiceFileId || audioFileId, 'audio', role)
+                : Promise.resolve(null),
+            ]);
+            const cleanedDiagDesc = text
+              .replace(/(?:^|\s)\/(?:diag|تشخيص|فحص)(?:@[a-zA-Z0-9_]+)?(?=\s|$)/gi, ' ')
+              .replace(/\s+/g, ' ')
+              .trim();
+            try {
+              const diag = await runMultimodalCarDiagnosis({
+                lang: 'ar',
+                description: cleanedDiagDesc,
+                image: imageMedia,
+                audio: audioMedia,
+              });
+              aiAcquisitionMetrics.aiDraftsGenerated += 1;
+              const consumed = consumeDiagnosticCredit('telegram', tgActorKey, diagAuth);
+              const creditFooter =
+                diagAuth.mode === 'pass'
+                  ? `\n🎫 الرصيد المتبقي بكودك: ${consumed.remainingCredits ?? 0} تشخيص`
+                  : diagAuth.policy.paidModeEnabled
+                    ? `\n🎁 تشخيص ترحيبي مجاني (التشخيصات القادمة بـ ${diagAuth.policy.pricePerDiagnosisTnd} د.ت)`
+                    : `\n🆓 مجاني خلال فترة الانطلاقة (${diagAuth.policy.freeLaunchDays} يوماً)`;
+              await replyMsg(
+                `${formatTelegramDiagnosisMessage(diag, shortLink)}${creditFooter}`.slice(0, 1950),
+                chatIdStr
+              );
+            } catch {
+              await replyMsg(
+                `تعذّر تحليل الصورة أو الصوت حالياً. يمكنك استخدام مشخّص الأعطال مباشرة عبر المنصة:\n🔗 ${shortLink}`,
+                chatIdStr
+              );
+            }
+            if (!isOwner) {
+              void pushUrgentOwnerAlert(
+                `tg-diag-${chatIdStr}`,
+                `🔧 طلب تشخيص عطل عبر بوت تليغرام (${role})`,
+                `${senderName ? `${senderName}: ` : ''}${cleanedDiagDesc || (imageMedia ? 'صورة قطعة' : 'تسجيل صوتي')}`.slice(0, 220),
+                { priority: 4, tags: ['wrench', 'car'], cooldownMs: 5 * 60 * 1000 }
+              );
+            }
+          }
+        } else {
+          // Smart Tunisian Arabic reply in private chat for both owner questions and visitors
+          let dmReply = [
+            `أهلاً ${senderName ? `${senderName} ` : ''}بك في Texiar!`,
+            `لتقديم طلب قطعة غيار أو تشخيص عطل سيارتك مباشرةً:`,
+            `🔗 ${shortLink}`,
+            `وللتواصل المباشر مع فريق الإدارة: @Katounsi`,
+          ].join('\n');
+          if (aiClient && text) {
+            try {
+              const interaction = await aiClient.interactions.create({
+                model: 'gemini-helium',
+                system_instruction: isOwner
+                  ? `You are the executive assistant for the owner of Texiar on Telegram. Reply concisely in friendly Tunisian Arabic (max 4 short lines). Remind him he can type "منشور" for a daily Facebook post, "تقرير" for a live platform report, or send a car photo/voice for diagnosis.`
+                  : `You are the friendly Tunisian Arabic support assistant for Texiar. Answer concisely (max 4 short lines), guide buyers/merchants/mechanics to register at ${shortLink} (free for buyers, 2 months free for merchants/mechanics), mention they can send a car photo or voice note here for instant AI fault diagnosis, and direct urgent matters to @Katounsi.`,
+                input: text.slice(0, 500),
+                store: false,
+              });
+              const aiText = interaction.output_text?.trim();
+              if (aiText) {
+                dmReply = /https?:\/\//i.test(aiText) || isOwner ? aiText : `${aiText}\n🔗 ${shortLink}`;
+                aiAcquisitionMetrics.aiDraftsGenerated += 1;
+              }
+            } catch {
+              // Keep clean fallback
+            }
+          }
+          await replyMsg(dmReply, chatIdStr);
+          if (!isOwner && text) {
+            void pushUrgentOwnerAlert(
+              `tg-dm-${chatIdStr}`,
+              `📩 رسالة جديدة على بوت تليغرام (${role})`,
+              `${senderName ? `${senderName}: ` : ''}${text.slice(0, 220)}`,
+              { priority: 4, tags: ['incoming_envelope', 'car'], cooldownMs: 5 * 60 * 1000 }
+            );
           }
         }
-        await sendTelegramBotMessage(dmReply, chatIdStr);
-        if (!isOwner && text) {
-          void pushUrgentOwnerAlert(
-            `tg-dm-${chatIdStr}`,
-            `📩 رسالة جديدة على بوت تليغرام`,
-            `${senderName ? `${senderName}: ` : ''}${text.slice(0, 220)}`,
-            { priority: 4, tags: ['incoming_envelope', 'car'], cooldownMs: 5 * 60 * 1000 }
-          );
-        }
-      }
       }
     } catch {
       // Acknowledge Telegram cleanly to avoid retry storms
     }
 
     res.json({ ok: true });
+  }
+
+  app.post('/api/telegram/webhook', async (req, res) => {
+    await handleTelegramWebhook(req, res, 'main');
+  });
+
+  app.post('/api/telegram/webhook/:role', async (req, res) => {
+    const rawRole = String(req.params.role || '').toLowerCase();
+    if (rawRole !== 'club' && rawRole !== 'diag') {
+      res.sendStatus(404);
+      return;
+    }
+    await handleTelegramWebhook(req, res, rawRole);
   });
 
   // Meta webhook verification (required when subscribing to incoming WhatsApp replies)
   app.get('/api/whatsapp/webhook', (req, res) => {
-    const mode = String(req.query['hub.mode'] ?? '');
-    const providedToken = String(req.query['hub.verify_token'] ?? '');
+    const mode = String(req.query['hub.mode'] ?? '').trim();
+    const providedToken = String(req.query['hub.verify_token'] ?? '').trim();
     const challenge = String(req.query['hub.challenge'] ?? '');
     const expectedToken = getWhatsAppVerifyToken();
 
@@ -3922,13 +4201,79 @@ async function startServer() {
       providedToken &&
       timingSafeCompareText(providedToken, expectedToken)
     ) {
+      whatsappWebhookDiagnostics.lastWebhookAt = new Date().toISOString();
+      whatsappWebhookDiagnostics.lastWebhookError = undefined;
       res.status(200).send(challenge);
       return;
     }
+    whatsappWebhookDiagnostics.lastWebhookError = 'VERIFY_TOKEN_MISMATCH';
     res.sendStatus(403);
   });
 
+  async function downloadWhatsAppMediaFile(
+    mediaId: string,
+    kind: 'image' | 'audio'
+  ): Promise<{ mimeType: string; base64: string } | null> {
+    const token = getWhatsAppToken();
+    const safeMediaId = String(mediaId || '').trim();
+    if (!token || !/^[a-zA-Z0-9_-]{4,128}$/.test(safeMediaId)) return null;
+
+    try {
+      const metaRes = await fetch(
+        `https://graph.facebook.com/v21.0/${encodeURIComponent(safeMediaId)}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(8000),
+        }
+      );
+      if (!metaRes.ok) return null;
+      const meta = (await metaRes.json().catch(() => ({}))) as {
+        url?: string;
+        mime_type?: string;
+        file_size?: number;
+      };
+      if (!meta.url || (typeof meta.file_size === 'number' && meta.file_size > 4_200_000)) {
+        return null;
+      }
+
+      const parsedUrl = new URL(meta.url);
+      const host = parsedUrl.hostname.toLowerCase();
+      const allowedHost =
+        parsedUrl.protocol === 'https:' &&
+        (host === 'lookaside.fbsbx.com' ||
+          host.endsWith('.fbsbx.com') ||
+          host === 'graph.facebook.com');
+      if (!allowedHost) return null;
+
+      const rawMime = String(meta.mime_type || '').split(';')[0].trim().toLowerCase();
+      const mimeType =
+        kind === 'image'
+          ? /^image\/(jpeg|jpg|png|webp)$/.test(rawMime)
+            ? rawMime === 'image/jpg'
+              ? 'image/jpeg'
+              : rawMime
+            : 'image/jpeg'
+          : /^audio\/(ogg|mpeg|mp3|wav|mp4|aac|webm|amr)$/.test(rawMime)
+            ? rawMime === 'audio/mp3'
+              ? 'audio/mpeg'
+              : rawMime
+            : 'audio/ogg';
+
+      const fileRes = await fetch(parsedUrl.toString(), {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!fileRes.ok) return null;
+      const buf = Buffer.from(await fileRes.arrayBuffer());
+      if (buf.length === 0 || buf.length > 4_200_000) return null;
+      return { mimeType, base64: buf.toString('base64') };
+    } catch {
+      return null;
+    }
+  }
+
   app.post('/api/whatsapp/webhook', (req, res) => {
+    whatsappWebhookDiagnostics.lastWebhookAt = new Date().toISOString();
     const appSecret = getWhatsAppAppSecret();
     if (appSecret) {
       const signature = String(req.headers['x-hub-signature-256'] ?? '');
@@ -3938,14 +4283,16 @@ async function startServer() {
         'sha256=' +
         crypto.createHmac('sha256', appSecret).update(payloadForHmac).digest('hex');
       if (!signature || !timingSafeCompareText(signature, expected)) {
+        whatsappWebhookDiagnostics.lastWebhookError = 'INVALID_SIGNATURE';
         res.sendStatus(403);
         return;
       }
     }
+    whatsappWebhookDiagnostics.lastWebhookError = undefined;
     // Acknowledge quickly so Meta does not retry the webhook event
     res.sendStatus(200);
 
-    // Process incoming messages asynchronously (opt-out STOP handling + optional AI auto-reply)
+    // Process incoming messages asynchronously (opt-out STOP + multimodal AI car diagnosis + smart replies)
     const entries = Array.isArray(req.body?.entry) ? req.body.entry : [];
     void (async () => {
       for (const entry of entries) {
@@ -3953,22 +4300,39 @@ async function startServer() {
         for (const change of changes) {
           const messages = Array.isArray(change?.value?.messages) ? change.value.messages : [];
           for (const msg of messages) {
-            if (msg?.type !== 'text') continue;
+            const msgType = String(msg?.type || '');
             const from = normalizeTunisiaPhone(msg?.from);
-            const text = String(msg?.text?.body ?? '').trim().slice(0, 1000);
-            if (!from || !text) continue;
+            if (!from) continue;
 
-            const isStop = STOP_KEYWORD_REGEX.test(text);
+            const isText = msgType === 'text';
+            const isImage = msgType === 'image';
+            const isAudio = msgType === 'audio' || msgType === 'voice';
+            if (!isText && !isImage && !isAudio) continue;
+
+            const text = isText
+              ? String(msg?.text?.body ?? '').trim().slice(0, 1000)
+              : isImage
+                ? String(msg?.image?.caption ?? '').trim().slice(0, 1000)
+                : '';
+            const imageMediaId = isImage ? String(msg?.image?.id ?? '').trim() : '';
+            const audioMediaId = isAudio
+              ? String(msg?.audio?.id ?? msg?.voice?.id ?? '').trim()
+              : '';
+            const displaySummary =
+              text || (isImage ? '[صورة للتشخيص]' : '[تسجيل صوتي للتشخيص]');
+
+            whatsappWebhookDiagnostics.lastMessageAt = new Date().toISOString();
+
+            const isStop = isText && STOP_KEYWORD_REGEX.test(text);
             const inboxItem: WhatsAppInboxEntry = {
               id: String(msg?.id || crypto.randomUUID()),
               from,
-              text,
+              text: displaySummary,
               optedOut: isStop,
               receivedAt: new Date().toISOString(),
             };
 
             const waReady = Boolean(getWhatsAppToken() && getWhatsAppPhoneNumberId());
-
             const shortLink =
               externalShortCache.get(`${PUBLIC_SHARE_ORIGIN}/`) || DEFAULT_PLATFORM_SHORT_URL;
 
@@ -3979,38 +4343,91 @@ async function startServer() {
                   const reply = `تم إيقاف الرسائل بنجاح. مرحباً بك في أي وقت على Texiar: ${shortLink}`;
                   await sendMetaWhatsAppMessage({ to: from, messageText: reply });
                   inboxItem.repliedText = reply;
-                } catch {
-                  // Ignore delivery failure on opt-out ack
+                } catch (err) {
+                  whatsappWebhookDiagnostics.lastAutoReplyError =
+                    err instanceof Error ? err.message : 'SEND_FAILED';
                 }
               }
             } else if (waReady && aiClient && !whatsappOptOuts.has(from)) {
+              const normalizedAr = text
+                .replace(/[أإآ]/g, 'ا')
+                .replace(/ة/g, 'ه')
+                .replace(/ى/g, 'ي')
+                .trim();
+              const hasDiagnosticIntent =
+                isImage ||
+                isAudio ||
+                /(تشخيص|شخصلي|فحص|عطل|مشكل|مشكله|ضوء|لمبه|طبلون|صوت|طقطقه|صفير|تصفير|رجه|دخان|موتور|diagnostic|panne|voyant|bruit|claquement)/i.test(
+                  normalizedAr
+                );
+
               try {
-                const interaction = await aiClient.interactions.create({
-                  model: 'gemini-helium',
-                  system_instruction:
-                    `You are the official WhatsApp assistant for Texiar. Reply concisely (2-3 sentences max) in friendly Tunisian Arabic or French depending on the user's message. Highlight how with Texiar a phone gains a whole new value ('أصبح لهاتفك قيمة أخرى')—allowing car owners & mechanics to diagnose faults by photo or engine sound and request parts for free during the 2-month launch phase (do NOT push paid subscriptions or fees during launch). Help merchants & mechanics join for free and ALWAYS include the short platform link ${shortLink} in your greeting/reply.`,
-                  input: text,
-                  store: false,
-                });
-                const aiReplyRaw = interaction.output_text?.trim().slice(0, 1100);
-                if (aiReplyRaw) {
-                  const aiReply = /https?:\/\//i.test(aiReplyRaw)
-                    ? aiReplyRaw
-                    : `${aiReplyRaw}\n🔗 ${shortLink}`;
-                  await sendMetaWhatsAppMessage({ to: from, messageText: aiReply });
-                  aiAcquisitionMetrics.waAutoRepliesSent += 1;
-                  inboxItem.repliedText = aiReply;
+                if (hasDiagnosticIntent) {
+                  const diagAuth = authorizeDiagnosticUsage('web', `wa:${from}`);
+                  if (!diagAuth.allowed) {
+                    const quotaReply = `💳 انتهت التجربة المجانية للتشخيص (${diagAuth.policy.pricePerDiagnosisTnd} د.ت للتشخيص عبر D17).\n🔗 اطلب رصيداً أو قطعة غيار مباشرة على Texiar: ${shortLink}`;
+                    await sendMetaWhatsAppMessage({ to: from, messageText: quotaReply });
+                    aiAcquisitionMetrics.waAutoRepliesSent += 1;
+                    inboxItem.repliedText = quotaReply;
+                  } else {
+                    const [imageMedia, audioMedia] = await Promise.all([
+                      imageMediaId
+                        ? downloadWhatsAppMediaFile(imageMediaId, 'image')
+                        : Promise.resolve(null),
+                      audioMediaId
+                        ? downloadWhatsAppMediaFile(audioMediaId, 'audio')
+                        : Promise.resolve(null),
+                    ]);
+                    if (imageMedia || audioMedia || text) {
+                      const diag = await runMultimodalCarDiagnosis({
+                        lang: 'ar',
+                        description: text,
+                        image: imageMedia,
+                        audio: audioMedia,
+                      });
+                      aiAcquisitionMetrics.aiDraftsGenerated += 1;
+                      consumeDiagnosticCredit('web', `wa:${from}`, diagAuth);
+                      const diagReply = formatTelegramDiagnosisMessage(diag, shortLink);
+                      await sendMetaWhatsAppMessage({ to: from, messageText: diagReply });
+                      aiAcquisitionMetrics.waAutoRepliesSent += 1;
+                      inboxItem.repliedText = diagReply;
+                      whatsappWebhookDiagnostics.lastAutoReplyError = undefined;
+                    } else {
+                      const fallbackReply = `تعذّر تحميل الملف الصوتي أو الصورة من واتساب حالياً. يمكنك رفعها مباشرة على مشخّص Texiar:\n🔗 ${shortLink}`;
+                      await sendMetaWhatsAppMessage({ to: from, messageText: fallbackReply });
+                      inboxItem.repliedText = fallbackReply;
+                    }
+                  }
+                } else {
+                  const interaction = await aiClient.interactions.create({
+                    model: 'gemini-helium',
+                    system_instruction:
+                      `You are the official WhatsApp assistant for Texiar. Reply concisely (2-3 sentences max) in friendly Tunisian Arabic or French depending on the user's message. Highlight how with Texiar a phone gains a whole new value ('أصبح لهاتفك قيمة أخرى')—allowing car owners & mechanics to diagnose faults by photo or engine sound right here on WhatsApp or on the platform, and request parts for free during the 2-month launch phase. Help merchants & mechanics join for free and ALWAYS include the short platform link ${shortLink} in your greeting/reply.`,
+                    input: text,
+                    store: false,
+                  });
+                  const aiReplyRaw = interaction.output_text?.trim().slice(0, 1100);
+                  if (aiReplyRaw) {
+                    const aiReply = /https?:\/\//i.test(aiReplyRaw)
+                      ? aiReplyRaw
+                      : `${aiReplyRaw}\n🔗 ${shortLink}`;
+                    await sendMetaWhatsAppMessage({ to: from, messageText: aiReply });
+                    aiAcquisitionMetrics.waAutoRepliesSent += 1;
+                    inboxItem.repliedText = aiReply;
+                    whatsappWebhookDiagnostics.lastAutoReplyError = undefined;
+                  }
                 }
-              } catch {
-                // Keep webhook silent on transient AI or Graph API errors
+              } catch (err) {
+                whatsappWebhookDiagnostics.lastAutoReplyError =
+                  err instanceof Error ? err.message : 'AUTO_REPLY_FAILED';
               }
             }
 
             if (!isStop) {
               void pushUrgentOwnerAlert(
                 `wa_in_${inboxItem.id}`,
-                `رسالة واردة جديدة (+${from})`,
-                `المرسل: +${from}\nالنص: ${text}${inboxItem.repliedText ? `\n🤖 الرد الآلي: ${inboxItem.repliedText.slice(0, 300)}` : ''}`,
+                `رسالة واتساب جديدة (+${from})`,
+                `المرسل: +${from}\nالمحتوى: ${displaySummary}${inboxItem.repliedText ? `\n🤖 الرد الآلي: ${inboxItem.repliedText.slice(0, 300)}` : ''}`,
                 { priority: 4, tags: ['incoming_envelope', 'car'], cooldownMs: 0 }
               );
             }

@@ -1022,7 +1022,7 @@ ${freeNoteAr}
                 className={`font-semibold ${
                   liveStatus?.autoReplyReady
                     ? 'text-[#0F7B0F] dark:text-[#6CCB5F]'
-                    : 'text-[#B45309] dark:text-[#FBBF24]'
+                    : 'text-[#0284C7] dark:text-[#7DD3FC]'
                 }`}
               >
                 {liveStatus?.autoReplyReady
@@ -1030,16 +1030,18 @@ ${freeNoteAr}
                     ? 'شغّال'
                     : 'Actif'
                   : lang === 'ar'
-                    ? 'في الانتظار'
-                    : 'En attente'}
+                    ? 'بديل تليغرام جاهز'
+                    : 'Telegram actif'}
               </span>
             </div>
-            <p className="text-[#5C5C5C] dark:text-[#A3A3A3] leading-relaxed">
+            <p className="text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
               {lang === 'ar'
                 ? liveStatus?.autoReplyReady
                   ? `شغّال فعلياً الآن على ${liveStatus.businessPhoneDisplay || 'واتساب'}: يردّ تلقائياً على أي تاجر أو مرسل بالدارجة/الفرنسية ويدعوه للتسجيل مجاناً.`
-                  : 'يتفعل بمجرد اتصال رمز WhatsApp ومفتاح Gemini على الخادم.'
-                : 'Répond automatiquement 24/7 aux commerçants et acheteurs sur WhatsApp.'}
+                  : 'Meta Cloud API مؤجّل مؤقتاً — التشخيص والرد التلقائي 24/7 شغّالان الآن عبر @Diagnostictexiar_bot ورسالة ترحيب WhatsApp Business.'
+                : liveStatus?.autoReplyReady
+                  ? 'Répond automatiquement 24/7 sur WhatsApp.'
+                  : 'Meta en pause — les réponses IA 24/7 tournent sur @Diagnostictexiar_bot et WhatsApp Business.'}
             </p>
           </div>
 

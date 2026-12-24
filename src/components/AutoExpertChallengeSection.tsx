@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import {
   DIAGNOSTIC_PASS_PACKS,
+  TELEGRAM_DIAG_BOT_URL,
   TELEGRAM_GROUP_URL,
   TELEGRAM_HANDLE,
   TELEGRAM_URL,
@@ -700,6 +701,17 @@ export const AutoExpertChallengeSection: React.FC<AutoExpertChallengeSectionProp
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0 self-start lg:self-center">
+          <a
+            href={TELEGRAM_DIAG_BOT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="h-10 min-h-[42px] px-3.5 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-bold bg-[#0284C7] hover:bg-[#0369A1] text-white transition-colors"
+          >
+            <Send className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {lang === 'ar' ? 'جرّبه على @Diagnostictexiar_bot' : 'Ouvrir @Diagnostictexiar_bot'}
+            </span>
+          </a>
           <button
             type="button"
             onClick={() => setPassModalOpen(true)}

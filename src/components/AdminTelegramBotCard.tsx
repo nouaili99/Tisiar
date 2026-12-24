@@ -16,6 +16,23 @@ import {
 import { getTelegramUrl } from '../context/SettingsContext';
 import { Language } from '../types/marketplace';
 
+interface TelegramRoleInfo {
+  role: 'main' | 'club' | 'diag';
+  configured: boolean;
+  dedicatedTokenConfigured: boolean;
+  usesFallback: boolean;
+  botReady: boolean;
+  botUsername?: string;
+  botName?: string;
+  targetWebhookUrl: string;
+  webhookUrl?: string;
+  webhookActive: boolean;
+  webhookMatches: boolean;
+  pendingUpdateCount?: number;
+  lastErrorMessage?: string;
+  error?: string;
+}
+
 interface TelegramBotStatus {
   ok: boolean;
   tokenConfigured: boolean;
@@ -33,6 +50,13 @@ interface TelegramBotStatus {
   clubTitle?: string;
   clubChatIdConfigured?: boolean;
   error?: string;
+  dedicatedBotsCount?: number;
+  readyBotsCount?: number;
+  bots?: {
+    main: TelegramRoleInfo;
+    club: TelegramRoleInfo;
+    diag: TelegramRoleInfo;
+  };
 }
 
 interface AdminTelegramBotCardProps {
@@ -96,6 +120,7 @@ export const AdminTelegramBotCard: React.FC<AdminTelegramBotCardProps> = ({
           'Content-Type': 'application/json',
           Authorization: `Bearer ${adminToken}`,
         },
+        body: JSON.stringify({ role: 'all' }),
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (res.ok && data.ok) {
@@ -362,6 +387,130 @@ export const AdminTelegramBotCard: React.FC<AdminTelegramBotCardProps> = ({
           </div>
         </div>
       </div>
+
+      {/* 3-Bot Distribution Status (Owner / Club / AI Diagnosis) */}
+      {status?.bots && (
+        <div className="space-y-2">
+          <div className="text-xs font-bold text-[#0F172A] dark:text-[#F8FAFC] flex items-center justify-between gap-2">
+            <span>
+              {isAr
+                ? 'توزيع البوتات الثلاثة على المنصة (من الإعدادات السرية Secrets فقط)'
+                : 'Répartition des 3 bots Telegram (via Secrets serveur uniquement)'}
+            </span>
+            <span className="text-[11px] font-semibold text-[#0284C7] dark:text-[#7DD3FC]">
+              {isAr
+                ? `${status.dedicatedBotsCount ?? 0}/3 مخصص`
+                : `${status.dedicatedBotsCount ?? 0}/3 dédiés`}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+            {(
+              [
+                {
+                  key: 'main' as const,
+                  titleAr: '1. بوت المالك والتنبيهات',
+                  titleFr: '1. Bot Admin & Alertes',
+                  envName: 'TELEGRAM_BOT_TOKEN',
+                  descAr: 'التقارير، المنشور اليومي، والتنبيهات العاجلة',
+                  descFr: 'Rapports, posts quotidiens & alertes',
+                },
+                {
+                  key: 'club' as const,
+                  titleAr: '2. بوت Texiar Club',
+                  titleFr: '2. Bot Texiar Club',
+                  envName: 'TELEGRAM_CLUB_BOT_TOKEN',
+                  descAr: 'الترحيب بأعضاء المجموعة والنصائح اليومية',
+                  descFr: 'Accueil du groupe & conseils du jour',
+                },
+                {
+                  key: 'diag' as const,
+                  titleAr: '3. بوت التشخيص الذكي',
+                  titleFr: '3. Bot Diagnostic IA',
+                  envName: 'TELEGRAM_DIAG_BOT_TOKEN',
+                  descAr: 'تحليل الصور والأصوات وأكواد التشخيص',
+                  descFr: 'Analyse photo/audio & codes pass',
+                },
+              ] as const
+            ).map((item) => {
+              const info = status.bots![item.key];
+              const cleanUser = info.botUsername ? info.botUsername.replace(/^@+/, '') : '';
+              return (
+                <div
+                  key={item.key}
+                  className="p-3 rounded-xl border border-[#CBD5E1] dark:border-white/[0.12] bg-white/80 dark:bg-white/[0.03] space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+                      {isAr ? item.titleAr : item.titleFr}
+                    </span>
+                    {info.dedicatedTokenConfigured && info.webhookMatches ? (
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#0F7B0F] dark:text-[#6CCB5F] shrink-0" />
+                    ) : info.usesFallback ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#7DD3FC] shrink-0" />
+                    ) : (
+                      <AlertTriangle className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24] shrink-0" />
+                    )}
+                  </div>
+                  <div className="text-[11px] text-[#334155] dark:text-[#CBD5E1]">
+                    {isAr ? item.descAr : item.descFr}
+                  </div>
+                  <div
+                    className="font-mono-tabular text-[10px] font-semibold text-[#475569] dark:text-[#94A3B8] truncate"
+                    dir="ltr"
+                  >
+                    {item.envName}
+                  </div>
+                  <div className="pt-0.5 text-[11px] font-semibold flex items-center justify-between gap-2">
+                    {info.dedicatedTokenConfigured ? (
+                      cleanUser ? (
+                        <a
+                          href={`https://t.me/${cleanUser}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[#0284C7] dark:text-[#7DD3FC] hover:underline truncate"
+                          dir="ltr"
+                        >
+                          {info.botUsername}
+                        </a>
+                      ) : (
+                        <span className="text-[#0F7B0F] dark:text-[#6CCB5F]">
+                          {isAr ? 'توكين مخصص' : 'Dédié'}
+                        </span>
+                      )
+                    ) : info.usesFallback ? (
+                      <span className="text-[#0284C7] dark:text-[#7DD3FC]">
+                        {isAr ? 'يستعمل البوت الرئيسي احتياطياً' : 'Utilise le bot principal'}
+                      </span>
+                    ) : (
+                      <span className="text-[#B45309] dark:text-[#FBBF24]">
+                        {isAr ? 'غير مضبوط بعد' : 'Non configuré'}
+                      </span>
+                    )}
+                    <span className="text-[10px] text-[#475569] dark:text-[#CBD5E1]">
+                      {info.webhookMatches
+                        ? isAr
+                          ? 'متصل'
+                          : 'Actif'
+                        : info.dedicatedTokenConfigured && info.error
+                          ? isAr
+                            ? 'توكين غير صالح'
+                            : 'Invalide'
+                          : isAr
+                            ? 'غير مربوط'
+                            : 'Inactif'}
+                    </span>
+                  </div>
+                  {info.dedicatedTokenConfigured && info.error && (
+                    <div className="text-[10px] text-[#C42B1C] dark:text-[#FF99A4] truncate" dir="ltr">
+                      {info.error}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {status?.webhookActive && !status.webhookMatches && (
         <div className="p-3 rounded-xl border border-[#C42B1C]/35 bg-[#C42B1C]/10 text-xs text-[#C42B1C] dark:text-[#FF99A4] space-y-1">

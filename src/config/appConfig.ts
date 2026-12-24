@@ -6,6 +6,10 @@ export const APP_CONFIG = {
   TELEGRAM_HANDLE: '@Katounsi',
   TELEGRAM_URL: 'https://t.me/Katounsi',
   TELEGRAM_GROUP_URL: 'https://t.me/+tjbEBx6UM_4zZmU0',
+  TELEGRAM_DIAG_BOT_HANDLE: '@Diagnostictexiar_bot',
+  TELEGRAM_DIAG_BOT_URL: 'https://t.me/Diagnostictexiar_bot',
+  TELEGRAM_CLUB_BOT_HANDLE: '@Cleubtexair_bot',
+  TELEGRAM_CLUB_BOT_URL: 'https://t.me/Cleubtexair_bot',
   NTFY_SERVER_URL: 'https://ntfy.sh',
   NTFY_TOPIC: 'qita-tn-d17-alerts', // Customize to a private topic in Admin > Platform Settings
   OUTREACH_WEBHOOK_URL: '', // ready for Make / Zapier / n8n / WhatsApp API
@@ -18,6 +22,10 @@ export const ESCROW_FEE_PERCENT = APP_CONFIG.ESCROW_FEE_PERCENT;
 export const TELEGRAM_HANDLE = APP_CONFIG.TELEGRAM_HANDLE;
 export const TELEGRAM_URL = APP_CONFIG.TELEGRAM_URL;
 export const TELEGRAM_GROUP_URL = APP_CONFIG.TELEGRAM_GROUP_URL;
+export const TELEGRAM_DIAG_BOT_HANDLE = APP_CONFIG.TELEGRAM_DIAG_BOT_HANDLE;
+export const TELEGRAM_DIAG_BOT_URL = APP_CONFIG.TELEGRAM_DIAG_BOT_URL;
+export const TELEGRAM_CLUB_BOT_HANDLE = APP_CONFIG.TELEGRAM_CLUB_BOT_HANDLE;
+export const TELEGRAM_CLUB_BOT_URL = APP_CONFIG.TELEGRAM_CLUB_BOT_URL;
 export const NTFY_SERVER_URL = APP_CONFIG.NTFY_SERVER_URL;
 export const NTFY_TOPIC = APP_CONFIG.NTFY_TOPIC;
 export const OUTREACH_WEBHOOK_URL = APP_CONFIG.OUTREACH_WEBHOOK_URL;

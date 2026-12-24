@@ -21,7 +21,7 @@ import {
   getSafeTelegramGroupUrl,
   useAppSettings,
 } from './context/SettingsContext';
-import { TELEGRAM_GROUP_URL } from './config/appConfig';
+import { TELEGRAM_DIAG_BOT_URL, TELEGRAM_GROUP_URL } from './config/appConfig';
 import { translations } from './i18n/translations';
 import { getPlatformShortUrl } from './services/shortLinkService';
 import { auth, googleProvider, isFirebaseConfigured } from './lib/firebase';
@@ -901,6 +901,15 @@ export function App() {
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+            <a
+              href={TELEGRAM_DIAG_BOT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[#0284C7] dark:text-[#7DD3FC] hover:underline transition-colors whitespace-nowrap"
+            >
+              {lang === 'ar' ? 'بوت التشخيص (@Diagnostictexiar_bot)' : 'Bot Diagnostic (@Diagnostictexiar_bot)'}
+            </a>
+            <span aria-hidden="true" className="text-[#CBD5E1] dark:text-white/20">·</span>
             <a
               href={
                 getSafeTelegramGroupUrl(liveSettings.telegram_group_url) || TELEGRAM_GROUP_URL

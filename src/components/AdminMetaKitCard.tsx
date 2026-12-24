@@ -472,27 +472,117 @@ Répondez STOP pour vous désinscrire.`;
     },
   ];
 
+  const waBusinessGreetingAr = `مرحباً بك في Texiar 🚗
+تشخيص عطل سيارتك بالصورة أو الصوت وطلب قطع الغيار متاح الآن فوراً عبر:
+🔧 بوت التشخيص الذكي (تليغرام): https://t.me/Diagnostictexiar_bot
+🌐 المنصة مباشرة: ${origin}
+للتواصل مع الإدارة: @Katounsi`;
+
+  const waBusinessGreetingFr = `Bienvenue chez Texiar 🚗
+Diagnostiquez votre panne par photo ou audio et demandez vos pièces auto immédiatement :
+🔧 Bot Diagnostic IA (Telegram) : https://t.me/Diagnostictexiar_bot
+🌐 Plateforme : ${origin}
+Contact admin : @Katounsi`;
+
   return (
     <section className="fluent-card rounded-2xl p-5 sm:p-6 space-y-6">
+      {/* Recommended Zero-Meta Solution: Normal WhatsApp Business Greeting + Telegram AI Bot */}
+      <div className="p-4 sm:p-5 rounded-xl border border-[#0284C7]/30 bg-[#0284C7]/[0.06] dark:bg-[#38BDF8]/[0.08] space-y-3.5">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-2 text-xs font-bold text-[#0284C7] dark:text-[#7DD3FC]">
+            <Sparkles className="w-4 h-4 shrink-0" />
+            <span>
+              {lang === 'ar'
+                ? 'الحل الجاهز الآن (بلا حساب Meta وبلا Webhook)'
+                : 'Solution active dès maintenant (sans Meta API)'}
+            </span>
+          </div>
+          <h3 className="text-sm sm:text-base font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+            {lang === 'ar'
+              ? 'رد تلقائي على WhatsApp Business العادي + بوت التشخيص @Diagnostictexiar_bot'
+              : 'Message d’accueil WhatsApp Business + Bot @Diagnostictexiar_bot'}
+          </h3>
+          <p className="text-xs text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+            {lang === 'ar'
+              ? 'في تطبيق WhatsApp Business على هاتفك: افتح Business tools ← Greeting message، وفعّل الرسالة التالية لتحويل كل زبون مباشرةً لبوت التشخيص الذكي والمنصة مجاناً.'
+              : 'Dans l’application WhatsApp Business : Business tools → Greeting message, puis collez ce message.'}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          {[
+            {
+              key: 'wa_biz_ar',
+              title: lang === 'ar' ? 'رسالة الترحيب (عربي)' : 'Message d’accueil (AR)',
+              body: waBusinessGreetingAr,
+              dir: 'rtl' as const,
+            },
+            {
+              key: 'wa_biz_fr',
+              title: lang === 'ar' ? 'رسالة الترحيب (فرنسي)' : 'Message d’accueil (FR)',
+              body: waBusinessGreetingFr,
+              dir: 'ltr' as const,
+            },
+          ].map((msg) => (
+            <div
+              key={msg.key}
+              className="p-3.5 rounded-xl border border-[#CBD5E1] dark:border-white/[0.12] bg-white/90 dark:bg-[#18181B] space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+                  {msg.title}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleCopy(msg.key, msg.body)}
+                  className="btn-secondary !min-h-[28px] h-7 !px-2.5 text-[11px] shrink-0"
+                >
+                  {copiedKey === msg.key ? (
+                    <Check className="w-3.5 h-3.5 text-[#0F7B0F]" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {copiedKey === msg.key
+                      ? lang === 'ar'
+                        ? 'تم النسخ'
+                        : 'Copié'
+                      : lang === 'ar'
+                        ? 'نسخ'
+                        : 'Copier'}
+                  </span>
+                </button>
+              </div>
+              <pre
+                dir={msg.dir}
+                className="whitespace-pre-wrap font-sans text-xs text-[#1E293B] dark:text-[#E2E8F0] leading-relaxed"
+              >
+                {msg.body}
+              </pre>
+            </div>
+          ))}
+        </div>
+      </div>
+
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#E2E8F0] dark:border-white/[0.08] pb-4">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 text-xs font-bold text-[#0067C0] dark:text-[#4CC2FF]">
+          <div className="inline-flex items-center gap-2 text-xs font-bold text-[#475569] dark:text-[#CBD5E1]">
             <ShieldCheck className="w-4 h-4" />
             <span>
               {lang === 'ar'
-                ? 'مركز ربط Meta وواتساب الكامل'
-                : 'Centre d’intégration Meta & WhatsApp'}
+                ? 'ربط Meta Cloud API (مؤجّل مؤقتاً / اختياري)'
+                : 'Meta Cloud API (en pause / optionnel)'}
             </span>
           </div>
           <h3 className="text-base sm:text-lg font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
             {lang === 'ar'
-              ? 'كل أدوات الربط جاهزة — تبقى إضافة المفاتيح السرية في Settings → Secrets'
-              : 'Intégration prête — il ne reste que les secrets serveur'}
+              ? 'إعدادات Meta محفوظة وجاهزة وقت تسترجع حسابك'
+              : 'Configuration Meta conservée pour plus tard'}
           </h3>
-          <p className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3]">
+          <p className="text-xs text-[#475569] dark:text-[#CBD5E1]">
             {lang === 'ar'
-              ? 'لحماية حسابك لا نعرض خانات لإدخال المفاتيح السرية هنا؛ أضفها فقط في إعدادات الأسرار الآمنة بالخادم.'
-              : 'Pour votre sécurité, les jetons privés se configurent uniquement dans Settings → Secrets.'}
+              ? 'لا توقف المنصة على ميتا: كل الروابط والـ Webhook مهيّأة هنا، ويمكنك إضافة الرمز الدائم لاحقاً في Settings → Secrets متى عاد حسابك.'
+              : 'La plateforme fonctionne sans Meta. Vous pourrez ajouter le jeton permanent plus tard dans Settings → Secrets.'}
           </p>
         </div>
 
@@ -540,17 +630,21 @@ Répondez STOP pour vous désinscrire.`;
                   ? 'متصل وجاهز'
                   : waStatus.phoneIdConfigured && !phoneIdIsActuallyValid
                     ? 'صحّح WHATSAPP_PHONE_NUMBER_ID'
-                    : waStatus.tokenConfigured && !tokenIsActuallyValid
-                      ? 'استبدل WHATSAPP_TOKEN برمز EAA...'
-                      : 'ينتظر المفاتيح',
+                    : /logged out|expired|invalidating|session/i.test(waStatus.tokenLiveError || '')
+                      ? 'الجلسة انتهت — ولّد Permanent Token من System Users'
+                      : waStatus.tokenConfigured && !tokenIsActuallyValid
+                        ? 'استبدل WHATSAPP_TOKEN برمز EAA دائم'
+                        : 'ينتظر المفاتيح',
               subFr:
                 waStatus.configured && tokenIsActuallyValid && phoneIdIsActuallyValid
                   ? 'Prêt'
                   : waStatus.phoneIdConfigured && !phoneIdIsActuallyValid
                     ? 'Phone Number ID invalide'
-                    : waStatus.tokenConfigured && !tokenIsActuallyValid
-                      ? 'Jeton EAA invalide'
-                      : 'En attente',
+                    : /logged out|expired|invalidating|session/i.test(waStatus.tokenLiveError || '')
+                      ? 'Session expirée — créez un jeton permanent'
+                      : waStatus.tokenConfigured && !tokenIsActuallyValid
+                        ? 'Jeton EAA invalide'
+                        : 'En attente',
             },
             {
               ok: Boolean(waStatus.verifyTokenConfigured && waStatus.appSecretConfigured),

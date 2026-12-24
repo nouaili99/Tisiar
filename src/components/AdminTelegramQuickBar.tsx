@@ -15,11 +15,22 @@ interface AdminTelegramQuickBarProps {
   onOpenSettings: () => void;
 }
 
+interface QuickTgRoleInfo {
+  dedicatedTokenConfigured: boolean;
+  webhookActive: boolean;
+  webhookMatches: boolean;
+}
+
 interface QuickTgStatus {
   tokenConfigured: boolean;
   webhookActive: boolean;
   webhookMatches: boolean;
   botUsername?: string;
+  bots?: {
+    main: QuickTgRoleInfo;
+    club: QuickTgRoleInfo;
+    diag: QuickTgRoleInfo;
+  };
 }
 
 export const AdminTelegramQuickBar: React.FC<AdminTelegramQuickBarProps> = ({
@@ -62,14 +73,15 @@ export const AdminTelegramQuickBar: React.FC<AdminTelegramQuickBarProps> = ({
           'Content-Type': 'application/json',
           Authorization: `Bearer ${adminToken}`,
         },
+        body: JSON.stringify({ role: 'all' }),
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (res.ok && data.ok) {
         setFeedback({
           ok: true,
           text: isAr
-            ? 'تم تفعيل Webhook تليغرام بنجاح! جرّب الآن في المجموعة: "مساعدة" أو "كيفاش نسجل؟".'
-            : 'Webhook Telegram activé avec succès !',
+            ? 'تم تفعيل Webhook لجميع البوتات المهيّأة بنجاح!'
+            : 'Webhooks Telegram activés avec succès !',
         });
         await loadStatus();
       } else {
@@ -92,12 +104,23 @@ export const AdminTelegramQuickBar: React.FC<AdminTelegramQuickBarProps> = ({
 
   if (!adminToken || !status) return null;
 
-  // Stay silent when Telegram webhook is already healthy so the dashboard stays clean
-  if (status.webhookMatches && !feedback) {
+  const dedicatedRoles = status.bots
+    ? [status.bots.main, status.bots.club, status.bots.diag].filter(
+        (b) => b.dedicatedTokenConfigured
+      )
+    : [];
+  const allDedicatedHealthy =
+    dedicatedRoles.length > 0
+      ? dedicatedRoles.every((b) => b.webhookMatches)
+      : status.webhookMatches;
+
+  // Stay silent when all configured Telegram webhooks are healthy so the dashboard stays clean
+  if (allDedicatedHealthy && !feedback) {
     return null;
   }
 
-  const hijacked = status.webhookActive && !status.webhookMatches;
+  const hijacked = dedicatedRoles.some((b) => b.webhookActive && !b.webhookMatches) ||
+    (status.webhookActive && !status.webhookMatches);
 
   return (
     <div
