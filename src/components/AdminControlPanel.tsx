@@ -70,6 +70,7 @@ import { AdminOutreachTab } from './AdminOutreachTab';
 import { AdminPlatformSettingsTab } from './AdminPlatformSettingsTab';
 import { AdminAutoPromoTab } from './AdminAutoPromoTab';
 import { AdminFacebookGroupsTab } from './AdminFacebookGroupsTab';
+import { AdminSimpleDailyMode } from './AdminSimpleDailyMode';
 import { AdminTelegramQuickBar } from './AdminTelegramQuickBar';
 import {
   AdminLaunchPlaybookModal,
@@ -160,8 +161,9 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
     getLaunchPlaybookDoneCount()
   );
 
-  // Dedicated navigation tab inside Admin
+  // Dedicated navigation tab inside Admin (defaults to calm 3-step Simple Mode)
   const [adminTab, setAdminTab] = useState<
+    | 'simple'
     | 'all'
     | 'owner_hub'
     | 'ferraille'
@@ -176,7 +178,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
     | 'ntfy'
     | 'icon'
     | 'monetization'
-  >('owner_hub');
+  >('simple');
   const [adminTabHistory, setAdminTabHistory] = useState<Array<typeof adminTab>>([]);
   const [showAdvancedTabs, setShowAdvancedTabs] = useState(false);
 
@@ -194,8 +196,8 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
       const prevTab = adminTabHistory[adminTabHistory.length - 1];
       setAdminTabHistory((prev) => prev.slice(0, -1));
       setAdminTab(prevTab);
-    } else if (adminTab !== 'owner_hub') {
-      setAdminTab('owner_hub');
+    } else if (adminTab !== 'simple') {
+      setAdminTab('simple');
     } else {
       onBack?.();
     }
@@ -961,14 +963,59 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
         </div>
       )}
 
-      <AdminTelegramQuickBar
-        lang={lang}
-        adminToken={adminToken}
-        onOpenSettings={() => selectAdminTab('platform_settings')}
-      />
+      {/* Clear 2-Space Switcher: Daily 60-Day Workspace vs Full Technical Space */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-1.5 rounded-2xl bg-black/[0.04] dark:bg-white/[0.05] border border-[#E2E8F0] dark:border-white/[0.08]">
+        <button
+          type="button"
+          onClick={() => selectAdminTab('simple')}
+          className={`h-11 px-4 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 transition-all cursor-pointer ${
+            adminTab === 'simple'
+              ? 'bg-[#0067C0] text-white dark:bg-[#4CC2FF] dark:text-[#0B192C] shadow-sm'
+              : 'text-[#5C5C5C] dark:text-[#B5B5B5] hover:text-[#1B1B1B] dark:hover:text-white'
+          }`}
+        >
+          <Zap className="w-4 h-4 shrink-0" />
+          <span>
+            {lang === 'ar'
+              ? 'مهامي اليومية والحملات (60 يوم مجاني)'
+              : 'Tâches du jour & campagnes'}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (adminTab === 'simple') selectAdminTab('owner_hub');
+          }}
+          className={`h-11 px-4 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 transition-all cursor-pointer ${
+            adminTab !== 'simple'
+              ? 'bg-[#1B1B1B] text-white dark:bg-white dark:text-[#1B1B1B] shadow-sm'
+              : 'text-[#5C5C5C] dark:text-[#B5B5B5] hover:text-[#1B1B1B] dark:hover:text-white'
+          }`}
+        >
+          <Settings className="w-4 h-4 shrink-0" />
+          <span>
+            {lang === 'ar'
+              ? 'المساحة التقنية والتفاصيل'
+              : 'Espace technique & détails'}
+          </span>
+          {totalInterventions > 0 && adminTab === 'simple' && (
+            <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#D13438] text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
+              {totalInterventions > 99 ? '99+' : totalInterventions}
+            </span>
+          )}
+        </button>
+      </div>
 
-      {/* Calm Single-Line Pending Interventions Summary (no duplicate pills) */}
-      {totalInterventions > 0 && interventionTargets.length > 0 && (
+      {adminTab !== 'simple' && (
+        <AdminTelegramQuickBar
+          lang={lang}
+          adminToken={adminToken}
+          onOpenSettings={() => selectAdminTab('platform_settings')}
+        />
+      )}
+
+      {/* Calm Single-Line Pending Interventions Summary (hidden in Simple Mode) */}
+      {adminTab !== 'simple' && totalInterventions > 0 && interventionTargets.length > 0 && (
         <div
           role="region"
           aria-label={lang === 'ar' ? 'التدخلات المطلوبة الآن' : 'Actions requises'}
@@ -1006,10 +1053,18 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
         </div>
       )}
 
-      {/* Admin Quick View Switcher — Clean Daily Essentials + Collapsible Post-Launch Tools */}
+      {/* Admin Quick View Switcher — Hidden in calm Simple Mode */}
+      {adminTab !== 'simple' && (
       <div className="space-y-2.5 pb-3 border-b border-[#E2E8F0] dark:border-white/[0.08]">
         <div className="flex flex-wrap items-center gap-2">
           {[
+            {
+              id: 'simple',
+              label: lang === 'ar' ? 'الوضع السهل (3 خطوات)' : 'Mode simple (3 étapes)',
+              icon: CheckCircle2,
+              urgentCount: 0,
+              infoCount: null as number | null,
+            },
             {
               id: 'owner_hub',
               label: lang === 'ar' ? 'القيادة والإشهار التلقائي' : 'Pilotage & Auto-Promo',
@@ -1213,12 +1268,47 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
           </div>
         )}
       </div>
+      )}
+
+      {/* Calm 1-Button Daily Workspace (60-Day Free Launch & Campaigns) */}
+      {adminTab === 'simple' && (
+        <AdminSimpleDailyMode
+          lang={lang}
+          merchantsTotal={merchants.length}
+          verifiedMerchants={merchants.filter((m) => m.verificationStatus === 'verified').length}
+          pendingMerchantsCount={pendingMerchantsCount}
+          mechanicsTotal={mechanics.length}
+          pendingMechanicsCount={pendingMechanicsCount}
+          requestsTotal={requests.length}
+          openRequestsCount={requests.filter((r) => r.status === 'open').length}
+          quotesTotal={quotes.length}
+          outreachNewCount={outreachNewCount}
+          fbGroupsCount={fbGroupsCount}
+          fbGroupsPostedCount={Math.max(0, fbGroupsCount - fbGroupsUnpostedCount)}
+          playbookDoneCount={playbookDoneCount}
+          playbookTotalSteps={TOTAL_PLAYBOOK_STEPS}
+          adminToken={adminToken}
+          onOpenPlaybook={() => setShowPlaybookModal(true)}
+          onJumpToTab={(target) => {
+            if (target === 'ferraille' && pendingMerchantsCount > 0) {
+              focusTabUrgentTarget('ferraille');
+            } else if (target === 'mechanics' && pendingMechanicsCount > 0) {
+              focusTabUrgentTarget('mechanics');
+            } else if (target === 'outreach_ai' && outreachNewCount > 0) {
+              focusTabUrgentTarget('outreach_ai');
+            } else {
+              selectAdminTab(target);
+            }
+          }}
+          onOpenTechnicalSpace={() => selectAdminTab('owner_hub')}
+        />
+      )}
 
       {/* Inline Active-Tab Urgent Spotlight Guide */}
-      {activeTabUrgentInfo && (
+      {adminTab !== 'simple' && activeTabUrgentInfo && (
         <div className="rounded-xl border border-[#D13438]/30 bg-[#D13438]/[0.06] dark:bg-[#D13438]/[0.12] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 text-[#A4262C] dark:text-[#FF99A4] font-semibold">
-            <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#D13438] text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums shrink-0">
+            <span className="min-w-[20px] h-[20px] px-1.5 rounded-md bg-[#D13438] text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums shrink-0">
               {activeTabUrgentInfo.count}
             </span>
             <span>{activeTabUrgentInfo.hint}</span>

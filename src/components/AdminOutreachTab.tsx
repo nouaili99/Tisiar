@@ -254,6 +254,7 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
 
   // Cloud Firestore CRM sync
   const [syncingCloud, setSyncingCloud] = useState(false);
+  const [syncingTgLeads, setSyncingTgLeads] = useState(false);
   const loadedCloudOnceRef = useRef(false);
 
   useEffect(() => {
@@ -683,6 +684,110 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
           ? 'قاعدة البيانات محدّثة بالفعل بكل المسجلين والطلبات الحالية.'
           : 'La base contient déjà tous les contacts actuels.'
     );
+  };
+
+  const handleSyncTelegramLeads = async () => {
+    if (!adminToken) {
+      flashCrmNotice(
+        lang === 'ar'
+          ? 'سجّل دخول الإدارة أولاً لسحب مسجّلي تليغرام.'
+          : 'Connectez-vous en tant qu’admin pour importer les leads Telegram.'
+      );
+      return;
+    }
+    setSyncingTgLeads(true);
+    try {
+      const res = await fetch('/api/telegram/leads', {
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = (await res.json()) as {
+        ok?: boolean;
+        leads?: Array<{
+          id?: string;
+          senderId: string;
+          firstName?: string;
+          username?: string;
+          phone?: string;
+          source?: string;
+          roleBot?: string;
+        }>;
+      };
+      const leads = Array.isArray(data.leads) ? data.leads : [];
+      const existing = getOutreachSnapshot().prospects;
+      const existingKeys = new Set<string>();
+      for (const p of existing) {
+        const phoneKey = p.phone.replace(/\D/g, '');
+        if (phoneKey.length >= 7) existingKeys.add(`ph:${phoneKey}`);
+        const lowPhone = p.phone.trim().toLowerCase();
+        if (lowPhone) existingKeys.add(`raw:${lowPhone}`);
+        if (p.notes) {
+          const m = p.notes.match(/tg_(\d+)/);
+          if (m) existingKeys.add(`tg:${m[1]}`);
+        }
+      }
+
+      let added = 0;
+      for (const lead of leads) {
+        const sid = String(lead.senderId || '').trim();
+        const phoneDigits = String(lead.phone || '').replace(/\D/g, '');
+        const cleanUser = String(lead.username || '').replace(/^@+/, '').trim();
+        const contactValue = lead.phone
+          ? lead.phone.trim()
+          : cleanUser
+            ? `@${cleanUser}`
+            : sid
+              ? `tg:${sid}`
+              : '';
+        if (!contactValue) continue;
+        if (
+          (sid && existingKeys.has(`tg:${sid}`)) ||
+          (phoneDigits.length >= 7 && existingKeys.has(`ph:${phoneDigits}`)) ||
+          existingKeys.has(`raw:${contactValue.toLowerCase()}`)
+        ) {
+          continue;
+        }
+        addProspect({
+          name: (lead.firstName || (cleanUser ? `@${cleanUser}` : 'عميل تليغرام')).slice(0, 120),
+          shopName: lead.source && lead.source !== 'telegram_direct' ? lead.source : 'تليغرام',
+          phone: contactValue.slice(0, 120),
+          governorate: 'تونس',
+          specialtyBrands: 'Toutes marques',
+          category: 'buyer',
+          source: lead.source || 'telegram',
+          notes: `مسجّل تلقائياً عبر بوت ${lead.roleBot || 'diag'}${cleanUser ? ` (@${cleanUser})` : ''}${sid ? ` [tg_${sid}]` : ''}`,
+        });
+        if (sid) existingKeys.add(`tg:${sid}`);
+        if (phoneDigits.length >= 7) existingKeys.add(`ph:${phoneDigits}`);
+        existingKeys.add(`raw:${contactValue.toLowerCase()}`);
+        added += 1;
+      }
+
+      flashCrmNotice(
+        added > 0
+          ? lang === 'ar'
+            ? `تم سحب ${added} عميل جديد مسجّل تلقائياً من تليغرام.`
+            : `${added} nouveau(x) inscrit(s) Telegram importé(s).`
+          : leads.length === 0
+            ? lang === 'ar'
+              ? 'لا يوجد مسجّلون جدد عبر بوت تليغرام بعد.'
+              : 'Aucun inscrit Telegram pour le moment.'
+            : lang === 'ar'
+              ? `كل مسجّلي تليغرام (${leads.length}) موجودون مسبقاً في القائمة.`
+              : `Tous les inscrits Telegram (${leads.length}) sont déjà synchronisés.`
+      );
+    } catch {
+      flashCrmNotice(
+        lang === 'ar'
+          ? 'تعذّر سحب مسجّلي تليغرام الآن — تحقق من الاتصال أو جلسة الإدارة.'
+          : 'Impossible de synchroniser les inscrits Telegram.'
+      );
+    } finally {
+      setSyncingTgLeads(false);
+    }
   };
 
   const handleCopyFilteredPhones = () => {
@@ -1224,6 +1329,19 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
               >
                 <RefreshCw className="w-3.5 h-3.5 shrink-0" />
                 <span>{lang === 'ar' ? 'سحب من المنصة' : 'Sync plateforme'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSyncTelegramLeads()}
+                disabled={syncingTgLeads}
+                className="btn-crystal-soft !min-h-[34px] h-9 !px-3 text-xs disabled:opacity-60"
+              >
+                {syncingTgLeads ? (
+                  <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
+                ) : (
+                  <Send className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>{lang === 'ar' ? 'سحب مسجّلي تليغرام' : 'Leads Telegram'}</span>
               </button>
               <button
                 type="button"

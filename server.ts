@@ -71,6 +71,101 @@ interface PlatformDigestSnapshot {
   updatedAt: string;
 }
 const PLATFORM_DIGEST_FILE = path.join(process.cwd(), '.data', 'platform-digest.json');
+
+interface TelegramAutoLead {
+  id: string;
+  chatId: string;
+  senderId: string;
+  firstName: string;
+  username: string;
+  phone: string;
+  source: string;
+  roleBot: string;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  interactions: number;
+}
+const TELEGRAM_LEADS_FILE = path.join(process.cwd(), '.data', 'telegram-leads.json');
+
+function readTelegramLeads(): TelegramAutoLead[] {
+  try {
+    if (!fs.existsSync(TELEGRAM_LEADS_FILE)) return [];
+    const parsed = JSON.parse(fs.readFileSync(TELEGRAM_LEADS_FILE, 'utf8'));
+    return Array.isArray(parsed) ? (parsed as TelegramAutoLead[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeTelegramLeads(leads: TelegramAutoLead[]): void {
+  try {
+    const dir = path.dirname(TELEGRAM_LEADS_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(TELEGRAM_LEADS_FILE, JSON.stringify(leads.slice(0, 500), null, 2), 'utf8');
+  } catch {
+    // Non-fatal persistence error
+  }
+}
+
+function sanitizeStartSource(raw?: string): string {
+  const clean = (raw || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  return clean.length >= 2 ? clean : '';
+}
+
+function upsertTelegramLead(params: {
+  chatId: string;
+  senderId: string;
+  firstName?: string;
+  username?: string;
+  phone?: string;
+  source?: string;
+  roleBot: string;
+}): { lead: TelegramAutoLead; isNew: boolean; phoneAdded: boolean } {
+  const leads = readTelegramLeads();
+  const key = params.senderId || params.chatId;
+  const nowIso = new Date().toISOString();
+  const existingIdx = leads.findIndex((l) => (l.senderId || l.chatId) === key);
+  const cleanPhone = (params.phone || '').replace(/[^\d+]/g, '').slice(0, 20);
+  const cleanSource = sanitizeStartSource(params.source);
+
+  if (existingIdx >= 0) {
+    const cur = leads[existingIdx];
+    const phoneAdded = Boolean(cleanPhone && cleanPhone !== cur.phone);
+    const updated: TelegramAutoLead = {
+      ...cur,
+      chatId: params.chatId || cur.chatId,
+      firstName: (params.firstName || cur.firstName || '').slice(0, 80),
+      username: (params.username || cur.username || '').replace(/^@+/, '').slice(0, 64),
+      phone: cleanPhone || cur.phone || '',
+      source: cleanSource && (!cur.source || cur.source === 'telegram_direct') ? cleanSource : cur.source || cleanSource || 'telegram_direct',
+      roleBot: params.roleBot || cur.roleBot,
+      lastSeenAt: nowIso,
+      interactions: (cur.interactions || 1) + 1,
+    };
+    leads.splice(existingIdx, 1);
+    leads.unshift(updated);
+    writeTelegramLeads(leads);
+    return { lead: updated, isNew: false, phoneAdded };
+  }
+
+  const created: TelegramAutoLead = {
+    id: `tg_${key}`,
+    chatId: params.chatId,
+    senderId: params.senderId || params.chatId,
+    firstName: (params.firstName || '').slice(0, 80),
+    username: (params.username || '').replace(/^@+/, '').slice(0, 64),
+    phone: cleanPhone,
+    source: cleanSource || 'telegram_direct',
+    roleBot: params.roleBot,
+    firstSeenAt: nowIso,
+    lastSeenAt: nowIso,
+    interactions: 1,
+  };
+  leads.unshift(created);
+  writeTelegramLeads(leads);
+  return { lead: created, isNew: true, phoneAdded: Boolean(cleanPhone) };
+}
+
 function loadPersistedDigestSnapshot(): PlatformDigestSnapshot | null {
   try {
     if (!fs.existsSync(PLATFORM_DIGEST_FILE)) return null;
@@ -3295,6 +3390,147 @@ async function startServer() {
     });
   });
 
+  app.get('/api/telegram/leads', (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    const leads = readTelegramLeads();
+    res.json({
+      ok: true,
+      total: leads.length,
+      withPhone: leads.filter((l) => Boolean(l.phone)).length,
+      leads,
+    });
+  });
+
+  // ── Automatic Daily 9 AM (Africa/Tunis) Owner Reminder on Telegram ──
+  const DAILY_REMINDER_FILE = path.join(process.cwd(), '.data', 'daily-reminder-state.json');
+  interface DailyReminderState {
+    enabled: boolean;
+    hour: number;
+    lastSentDate: string;
+  }
+  function readDailyReminderState(): DailyReminderState {
+    try {
+      if (fs.existsSync(DAILY_REMINDER_FILE)) {
+        const raw = JSON.parse(fs.readFileSync(DAILY_REMINDER_FILE, 'utf8')) as Partial<DailyReminderState>;
+        return {
+          enabled: raw.enabled !== false,
+          hour: typeof raw.hour === 'number' && raw.hour >= 0 && raw.hour <= 23 ? raw.hour : 9,
+          lastSentDate: typeof raw.lastSentDate === 'string' ? raw.lastSentDate : '',
+        };
+      }
+    } catch {
+      // Fall through to default
+    }
+    return { enabled: true, hour: 9, lastSentDate: '' };
+  }
+  function writeDailyReminderState(state: DailyReminderState): void {
+    try {
+      const dir = path.dirname(DAILY_REMINDER_FILE);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(DAILY_REMINDER_FILE, JSON.stringify(state, null, 2), 'utf8');
+    } catch {
+      // Non-fatal
+    }
+  }
+  function getTunisNowParts(): { dateStr: string; hour: number } {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Tunis',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      hour12: false,
+    }).formatToParts(new Date());
+    const map: Record<string, string> = {};
+    for (const p of parts) map[p.type] = p.value;
+    const hourNum = Number(map.hour);
+    return {
+      dateStr: `${map.year || '2026'}-${map.month || '01'}-${map.day || '01'}`,
+      hour: Number.isFinite(hourNum) ? hourNum % 24 : 9,
+    };
+  }
+  function buildDailyMorningReminderText(): string {
+    const snap = latestPlatformDigestSnapshot;
+    const tgLeads = readTelegramLeads().length;
+    const verifiedMerchants = snap?.verifiedMerchants ?? 0;
+    const mechanicsTotal = snap?.mechanicsTotal ?? 0;
+    const openReqs = snap?.openRequests ?? 0;
+    const pendingMerchants = snap?.pendingMerchants ?? 0;
+    const pendingMechanics = snap?.pendingMechanics ?? 0;
+    const pendingTotal = pendingMerchants + pendingMechanics;
+
+    const step2Line =
+      pendingTotal > 0
+        ? `2️⃣ وافق على ${pendingTotal} حساب معلّق (${pendingMerchants} فيراي · ${pendingMechanics} ورشة).`
+        : '2️⃣ ما فما حتى حساب معلّق توا ✓';
+
+    return `☀️ صباح الخير — ملخّص Texiar اليومي
+
+📊 أرقامك الآن:
+• تجار موثّقين: ${verifiedMerchants}
+• ورشات ميكانيك: ${mechanicsTotal}
+• طلبات مفتوحة: ${openReqs}
+• مسجّلي تليغرام: ${tgLeads}
+
+✅ 3 خطوات بسيطة لليوم:
+1️⃣ انشر في 3 مجموعات فيسبوك (العداد جاهز).
+${step2Line}
+3️⃣ اسحب مسجّلي تليغرام الجدد وابعث لـ 3 تجار عرض الـ 60 يوم مجاني.
+
+🔗 افتح مساحتك اليومية: ${PUBLIC_SHARE_ORIGIN}`;
+  }
+  async function maybeSendScheduledDailyReminder(): Promise<void> {
+    const state = readDailyReminderState();
+    if (!state.enabled) return;
+    const { dateStr, hour } = getTunisNowParts();
+    if (state.lastSentDate === dateStr || hour < state.hour) return;
+    const sent = await sendTelegramBotMessage(buildDailyMorningReminderText());
+    if (sent.ok) {
+      writeDailyReminderState({ ...state, lastSentDate: dateStr });
+    }
+  }
+  function startDailyOwnerReminderScheduler(): void {
+    // Check 30 seconds after boot, then every 5 minutes
+    setTimeout(() => {
+      void maybeSendScheduledDailyReminder();
+    }, 30 * 1000);
+    setInterval(() => {
+      void maybeSendScheduledDailyReminder();
+    }, 5 * 60 * 1000);
+  }
+
+  app.get('/api/owner/daily-reminder', (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    res.json({ ok: true, ...readDailyReminderState() });
+  });
+
+  app.post('/api/owner/daily-reminder', async (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    const current = readDailyReminderState();
+    const next: DailyReminderState = {
+      ...current,
+      enabled: typeof req.body?.enabled === 'boolean' ? req.body.enabled : current.enabled,
+      hour:
+        typeof req.body?.hour === 'number' && req.body.hour >= 0 && req.body.hour <= 23
+          ? Math.floor(req.body.hour)
+          : current.hour,
+    };
+    writeDailyReminderState(next);
+
+    if (req.body?.sendNow === true) {
+      const sent = await sendTelegramBotMessage(buildDailyMorningReminderText());
+      if (sent.ok) {
+        const { dateStr } = getTunisNowParts();
+        next.lastSentDate = dateStr;
+        writeDailyReminderState(next);
+      }
+      res.json({ ok: sent.ok, sentNow: true, error: sent.error, ...next });
+      return;
+    }
+
+    res.json({ ok: true, ...next });
+  });
+
   interface TelegramRoleSyncState {
     configured: boolean;
     dedicated: boolean;
@@ -3784,6 +4020,17 @@ async function startServer() {
 
     const senderName =
       typeof msg?.from?.first_name === 'string' ? msg.from.first_name.trim().slice(0, 60) : '';
+    const senderUsername =
+      typeof msg?.from?.username === 'string' ? msg.from.username.replace(/^@+/, '').trim().slice(0, 64) : '';
+    const sharedPhoneRaw =
+      typeof msg?.contact?.phone_number === 'string' ? msg.contact.phone_number.trim() : '';
+    const isOwnSharedContact =
+      Boolean(sharedPhoneRaw) &&
+      (!msg?.contact?.user_id || !msg?.from?.id || String(msg.contact.user_id) === String(msg.from.id));
+    const startPayload =
+      typeof text === 'string' && /^\/start(?:@[a-zA-Z0-9_]+)?\s+/i.test(text)
+        ? sanitizeStartSource(text.replace(/^\/start(?:@[a-zA-Z0-9_]+)?\s+/i, '').split(/\s+/)[0])
+        : '';
     const shortLink =
       externalShortCache.get(`${PUBLIC_SHARE_ORIGIN}/`) || DEFAULT_PLATFORM_SHORT_URL;
 
@@ -4102,7 +4349,53 @@ async function startServer() {
         /^(يومي)$/i.test(normalizedAr);
       const isHelpCmd = lowerCmd === '/help' || /^(مساعده|اوامر|الاوامر|شرح)$/i.test(normalizedAr);
 
-      if (isIdCmd) {
+      if (!isOwner) {
+        const upserted = upsertTelegramLead({
+          chatId: chatIdStr,
+          senderId: senderIdStr || chatIdStr,
+          firstName: senderName,
+          username: senderUsername,
+          phone: isOwnSharedContact ? sharedPhoneRaw : undefined,
+          source: startPayload || (isGroup ? 'telegram_group' : undefined),
+          roleBot: role,
+        });
+        if (upserted.isNew || upserted.phoneAdded) {
+          void pushUrgentOwnerAlert(
+            `tg-lead-${upserted.lead.senderId}`,
+            upserted.phoneAdded
+              ? '📱 عميل شارك رقم هاتفه تلقائياً على تليغرام'
+              : '⚡ تسجيل تلقائي جديد عبر تليغرام',
+            [
+              `${upserted.lead.firstName || 'زائر جديد'}${upserted.lead.username ? ` (@${upserted.lead.username})` : ''}`,
+              upserted.lead.phone ? `📞 ${upserted.lead.phone}` : null,
+              `📍 المصدر: ${upserted.lead.source}`,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+            { priority: 4, tags: ['sparkles', 'car'], cooldownMs: 10_000 }
+          );
+        }
+      }
+
+      if (isOwnSharedContact && !isOwner) {
+        const clubUrl = getEffectiveTelegramClubUrl();
+        await callRoleApi('sendMessage', {
+          chat_id: chatIdStr,
+          text: [
+            `✅ تم حفظ رقمك بنجاح يا ${senderName || 'صديقنا'}!`,
+            `حسابك الآن مسجّل ومفعّل بالكامل مع Texiar:`,
+            `• ابعثلي صورة القطعة أو تسجيل صوتي لصوت المحرك للتشخيص الفوري مجاناً.`,
+            `• أو ادخل مباشرة للمنصة من الزر بالأسفل.`,
+          ].join('\n'),
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: '🚗 فتح منصة Texiar الآن', url: `${PUBLIC_SHARE_ORIGIN}/` }],
+              ...(clubUrl ? [[{ text: '👥 دخول Groupe texiar', url: clubUrl }]] : []),
+            ],
+          },
+          disable_web_page_preview: true,
+        });
+      } else if (isIdCmd) {
         await replyMsg(`🆔 رقم محادثتك (TELEGRAM_CHAT_ID):\n${chatIdStr}`, chatIdStr);
       } else if (isStartCmd && !hasMedia) {
         if (isOwner) {
@@ -4118,40 +4411,40 @@ async function startServer() {
             ].join('\n'),
             chatIdStr
           );
-        } else if (role === 'diag') {
-          await replyMsg(
-            [
-              `🔧 أهلاً ${senderName ? `${senderName} ` : ''}في مشخّص Texiar الذكي!`,
-              `• ابعثلي مباشرة صورة القطعة أو لمبة الطبلون أو تسجيل صوتي لصوت المحرك وسأشخّص لك العطل مبدئياً.`,
-              `• لتفعيل كود رصيد التشخيص: /pass TXR-XXXX-XXXX`,
-              `• أو اطلب القطعة مباشرة من تجار 24 ولاية:`,
-              `🔗 ${shortLink}`,
-              `📩 للتواصل مع الإدارة: @Katounsi`,
-            ].join('\n'),
-            chatIdStr
-          );
-        } else if (role === 'club') {
-          await replyMsg(
-            [
-              `🚗 أهلاً ${senderName ? `${senderName} ` : ''}في بوت Texiar Club!`,
-              `• أضفني لمجموعة النادي للترحيب التلقائي بالأعضاء ونشر النصائح اليومية.`,
-              `• أو أرسل صورة/تسجيل صوتي للتشخيص الذكي الفوري.`,
-              `🔗 ${shortLink}`,
-              `📩 الإدارة: @Katounsi`,
-            ].join('\n'),
-            chatIdStr
-          );
         } else {
-          await replyMsg(
-            [
-              `👋 أهلاً ${senderName ? `${senderName} ` : ''}في منصة Texiar!`,
-              `• ابعثلي صورة قطعة أو لمبة الطبلون أو تسجيل صوتي لصوت المحرك وسأشخّص لك العطل مبدئياً مجاناً!`,
-              `• أو اطلب قطع غيار سيارتك من تجار وورشات تونس مباشرةً:`,
+          const trackedPlatformUrl = startPayload
+            ? `${PUBLIC_SHARE_ORIGIN}/?utm_source=${encodeURIComponent(startPayload)}&utm_medium=telegram_autoreg`
+            : `${PUBLIC_SHARE_ORIGIN}/`;
+          const clubUrl = getEffectiveTelegramClubUrl();
+          const roleIntro =
+            role === 'diag'
+              ? `🔧 تم تسجيلك تلقائياً يا ${senderName || 'صديقنا'} في مشخّص Texiar الذكي!`
+              : role === 'club'
+                ? `🚗 تم تسجيلك تلقائياً يا ${senderName || 'صديقنا'} في Texiar Club!`
+                : `👋 تم تسجيلك تلقائياً يا ${senderName || 'صديقنا'} في منصة Texiar!`;
+          await callRoleApi('sendMessage', {
+            chat_id: chatIdStr,
+            text: [
+              roleIntro,
+              `✅ بلا استمارة ولا كلمة سر — كل خدماتنا تشتغل معاك مباشرةً من الآن:`,
+              `• ابعثلي الآن صورة قطعة أو لمبة الطبلون أو تسجيل صوتي للمحرك لتشخيص فوري مجاني.`,
+              `• اضغط «شارك رقمك» بالأسفل إذا تحب توصلك عروض أسعار التجار مباشرة.`,
+              `• أو افتح المنصة بنقرة واحدة:`,
               `🔗 ${shortLink}`,
-              `📩 للتواصل مع الإدارة مباشرةً: @Katounsi`,
             ].join('\n'),
-            chatIdStr
-          );
+            reply_markup: {
+              inline_keyboard: [
+                [{ text: '🚗 افتح منصة Texiar', url: trackedPlatformUrl }],
+                ...(clubUrl ? [[{ text: '👥 دخول Groupe texiar', url: clubUrl }]] : []),
+              ],
+              keyboard: [
+                [{ text: '📱 شارك رقمك لتسجيل أسرع (اختياري)', request_contact: true }],
+              ],
+              resize_keyboard: true,
+              one_time_keyboard: true,
+            },
+            disable_web_page_preview: true,
+          });
         }
       } else if (isClubCmd && !hasMedia) {
         await replyMsg(
@@ -4766,6 +5059,7 @@ async function startServer() {
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Texiar server listening on http://0.0.0.0:${PORT}`);
     void autoEnsureTelegramWebhook();
+    startDailyOwnerReminderScheduler();
   });
 }
 

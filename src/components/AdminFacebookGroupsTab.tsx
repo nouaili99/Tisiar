@@ -20,6 +20,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
+import { TELEGRAM_DIAG_BOT_URL } from '../config/appConfig';
 import { getSafeTelegramGroupUrl, getTelegramUrl, useAppSettings } from '../context/SettingsContext';
 import { AdminFacebookDailyHub } from './AdminFacebookDailyHub';
 import { buildNtfySubscribeUrls, getStoredNtfyConfig } from '../lib/ntfy';
@@ -65,7 +66,7 @@ interface AdminFacebookGroupsTabProps {
 
 type GroupNiche = 'ferraille' | 'mechanics' | 'brands' | 'markets';
 
-interface CuratedGroupTarget {
+export interface CuratedGroupTarget {
   id: string;
   niche: GroupNiche;
   titleAr: string;
@@ -99,7 +100,7 @@ interface LiveAiStatusResponse {
   };
 }
 
-const CURATED_TUNISIA_FB_TARGETS: CuratedGroupTarget[] = [
+export const CURATED_TUNISIA_FB_TARGETS: CuratedGroupTarget[] = [
   // ── 1. Ferraille & Pièces Détachées (10) ──
   {
     id: 'fb_ferraille_grand_tunis',
@@ -759,7 +760,7 @@ const CURATED_TUNISIA_FB_TARGETS: CuratedGroupTarget[] = [
   },
 ];
 
-const FB_POSTED_STORAGE_KEY = 'texiar_fb_50_posted_v1';
+export const FB_POSTED_STORAGE_KEY = 'texiar_fb_50_posted_v1';
 
 function isSafeHttpsUrl(raw?: string): string | null {
   const trimmed = (raw || '').trim();
@@ -1033,10 +1034,15 @@ export const AdminFacebookGroupsTab: React.FC<AdminFacebookGroupsTabProps> = ({
     region: string;
     pitchGoal: 'merchants' | 'buyers' | 'mechanics' | 'mixed';
     shortUrl?: string;
+    utmSource?: string;
   }) => {
     const link = opts.shortUrl || baseShortUrl;
+    const autoRegUrl = opts.utmSource
+      ? `${TELEGRAM_DIAG_BOT_URL}?start=${encodeURIComponent(opts.utmSource)}`
+      : TELEGRAM_DIAG_BOT_URL;
+    const autoRegLine = `\n⚡ تسجيل تلقائي وتشخيص فوري بضغطة وحدة (بلا فورمولار): ${autoRegUrl}`;
     const clubUrl = getSafeTelegramGroupUrl(settings.telegram_group_url) || autoClubUrl;
-    const clubLine = clubUrl ? `\n👥 انضم لTexiar Club على تليغرام: ${clubUrl}` : '';
+    const clubLine = `${autoRegLine}${clubUrl ? `\n👥 انضم لTexiar Club على تليغرام: ${clubUrl}` : ''}`;
     const freeNoteAr = isFreeLaunch
       ? '✅ التسجيل والخدمة **مجانية 100%** الآن خلال فترة الإطلاق (60 يوم بلا أي اشتراك أو عمولة).'
       : '✅ مقارنة شفافة بين التجار الموثقين في 24 ولاية.';
@@ -1090,12 +1096,16 @@ ${freeNoteAr}
             ? 'دعوة أصحاب السيارات لطلب قطع غيارهم عبر المنصة ومقارنة الأسعار مجاناً'
             : 'جذب التجار والمشترين والميكانيكيين معاً بأسلوب طبيعي غير إعلاني مزعج';
 
+    const autoRegUrl = opts.utmSource
+      ? `${TELEGRAM_DIAG_BOT_URL}?start=${encodeURIComponent(opts.utmSource)}`
+      : TELEGRAM_DIAG_BOT_URL;
     const prompt = `اكتب منشوراً قصيراً، طبيعياً ومقنعاً بالدارجة التونسية الممزوجة ببعض المصطلحات الفرنسية المألوفة في قطاع السيارات لنشره في مجموعة فيسبوك بعنوان: "${opts.title}" (الجهة: ${opts.region}، الجمهور: ${opts.audience}).
 الهدف: ${goalPrompt}.
 الشروط:
 - 4 إلى 6 أسطر فقط، بدون إطالة أو مبالغة حتى لا يرفضه مديرو المجموعة.
 - أذكر أن المنصة ${isFreeLaunch ? 'مجانية 100% حالياً لمدة شهرين (60 يوم) بدون أي عمولة أو معاليم' : 'تساعد على مقارنة العروض الموثوقة في 24 ولاية'}.
-- اترك سطراً في النهاية يحتوي على الرابط المختصر ${baseShortUrl}.${clubUrl ? `\n- أضف سطراً للانضمام لTexiar Club على تليغرام: ${clubUrl}.` : ''}`;
+- اترك سطراً في النهاية يحتوي على الرابط المختصر ${baseShortUrl}.
+- أضف سطراً للتسجيل التلقائي الفوري بضغطة وحدة عبر بوت تليغرام: ${autoRegUrl}.${clubUrl ? `\n- أضف سطراً للانضمام لTexiar Club على تليغرام: ${clubUrl}.` : ''}`;
 
     const res = await askOutreachAiAssistant({
       question: prompt,
@@ -1103,10 +1113,13 @@ ${freeNoteAr}
       lang: lang === 'fr' ? 'fr' : 'ar',
     });
 
-    const finalPost =
-      clubUrl && !res.reply.includes(clubUrl)
-        ? `${res.reply.trim()}\n👥 Texiar Club (تليغرام): ${clubUrl}`
-        : res.reply;
+    let finalPost = res.reply.trim();
+    if (!finalPost.includes(autoRegUrl)) {
+      finalPost = `${finalPost}\n⚡ تسجيل تلقائي وتشخيص فوري بضغطة وحدة: ${autoRegUrl}`;
+    }
+    if (clubUrl && !finalPost.includes(clubUrl)) {
+      finalPost = `${finalPost}\n👥 Texiar Club (تليغرام): ${clubUrl}`;
+    }
 
     setComposerTitle(opts.title);
     setComposerFbUrl(opts.fbUrl);
@@ -1137,6 +1150,7 @@ ${freeNoteAr}
       groupName: opts.title,
       region: opts.region,
       pitchGoal: opts.pitchGoal,
+      utmSource: opts.utmSource,
     });
     setComposerTitle(opts.title);
     setComposerFbUrl(opts.fbUrl);
