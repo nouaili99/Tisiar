@@ -26,6 +26,7 @@ import { Language } from '../types/marketplace';
 import { AdminBiometricCard } from './AdminBiometricCard';
 import { AdminTelegramBotCard } from './AdminTelegramBotCard';
 import { AdminMetaKitCard } from './AdminMetaKitCard';
+import { AdminAutomationCard } from './AdminAutomationCard';
 
 interface AdminPlatformSettingsTabProps {
   lang: Language;
@@ -628,6 +629,7 @@ export const AdminPlatformSettingsTab: React.FC<AdminPlatformSettingsTabProps> =
         <AdminBiometricCard lang={lang} adminToken={adminToken} />
       </div>
       <AdminMetaKitCard lang={lang} adminToken={adminToken} />
+      <AdminAutomationCard lang={lang} adminToken={adminToken} />
     </form>
   );
 };

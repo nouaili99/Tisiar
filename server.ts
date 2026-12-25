@@ -3487,6 +3487,10 @@ ${step2Line}
     const sent = await sendTelegramBotMessage(buildDailyMorningReminderText());
     if (sent.ok) {
       writeDailyReminderState({ ...state, lastSentDate: dateStr });
+      void emitAutomationEvent('daily_morning_reminder', 'تم إرسال التذكير اليومي (9:00 ص) على تليغرام', {
+        date: dateStr,
+        leadsCount: readTelegramLeads().length,
+      });
     }
   }
   function startDailyOwnerReminderScheduler(): void {
@@ -3529,6 +3533,161 @@ ${step2Line}
     }
 
     res.json({ ok: true, ...next });
+  });
+
+  // ── Built-In Zero-Setup Automation Engine (with optional Make / n8n auto-relay) ──
+  const AUTOMATION_CONFIG_FILE = path.join(process.cwd(), '.data', 'automation-config.json');
+  const AUTOMATION_EVENTS_FILE = path.join(process.cwd(), '.data', 'automation-events.json');
+  interface AutomationConfig {
+    webhookUrl: string;
+    updatedAt?: string;
+  }
+  interface AutomationEventEntry {
+    id: string;
+    type: string;
+    summary: string;
+    createdAt: string;
+    webhookStatus: 'internal_only' | 'forwarded' | 'failed';
+    httpStatus?: number;
+  }
+  function readAutomationConfig(): AutomationConfig {
+    try {
+      if (fs.existsSync(AUTOMATION_CONFIG_FILE)) {
+        const raw = JSON.parse(fs.readFileSync(AUTOMATION_CONFIG_FILE, 'utf8')) as Partial<AutomationConfig>;
+        if (typeof raw.webhookUrl === 'string' && raw.webhookUrl.trim()) {
+          return { webhookUrl: raw.webhookUrl.trim(), updatedAt: raw.updatedAt };
+        }
+      }
+    } catch {
+      // Fall through to env fallback
+    }
+    const fromEnv = readEnvSmart('AUTOMATION_WEBHOOK_URL', 'MAKE_WEBHOOK_URL', 'N8N_WEBHOOK_URL');
+    return { webhookUrl: fromEnv || '' };
+  }
+  function writeAutomationConfig(cfg: AutomationConfig): void {
+    try {
+      const dir = path.dirname(AUTOMATION_CONFIG_FILE);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(AUTOMATION_CONFIG_FILE, JSON.stringify(cfg, null, 2), 'utf8');
+    } catch {
+      // Non-fatal
+    }
+  }
+  function readAutomationEvents(): AutomationEventEntry[] {
+    try {
+      if (!fs.existsSync(AUTOMATION_EVENTS_FILE)) return [];
+      const parsed = JSON.parse(fs.readFileSync(AUTOMATION_EVENTS_FILE, 'utf8'));
+      return Array.isArray(parsed) ? (parsed as AutomationEventEntry[]) : [];
+    } catch {
+      return [];
+    }
+  }
+  function writeAutomationEvents(events: AutomationEventEntry[]): void {
+    try {
+      const dir = path.dirname(AUTOMATION_EVENTS_FILE);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(AUTOMATION_EVENTS_FILE, JSON.stringify(events.slice(0, 100), null, 2), 'utf8');
+    } catch {
+      // Non-fatal
+    }
+  }
+  async function emitAutomationEvent(
+    type: string,
+    summary: string,
+    payload: Record<string, unknown>
+  ): Promise<AutomationEventEntry> {
+    const cfg = readAutomationConfig();
+    let webhookStatus: AutomationEventEntry['webhookStatus'] = 'internal_only';
+    let httpStatus: number | undefined;
+
+    if (cfg.webhookUrl) {
+      const check = isSafeHttpsWebhookUrl(cfg.webhookUrl);
+      if (check.safe && check.parsed) {
+        try {
+          const hookRes = await fetch(check.parsed.toString(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              platform: 'Texiar',
+              event: type,
+              summary,
+              timestamp: new Date().toISOString(),
+              origin: PUBLIC_SHARE_ORIGIN,
+              data: payload,
+            }),
+            redirect: 'manual',
+            signal: AbortSignal.timeout(7000),
+          });
+          httpStatus = hookRes.status;
+          webhookStatus = hookRes.ok || (hookRes.status >= 300 && hookRes.status < 400) ? 'forwarded' : 'failed';
+        } catch {
+          webhookStatus = 'failed';
+        }
+      } else {
+        webhookStatus = 'failed';
+      }
+    }
+
+    const entry: AutomationEventEntry = {
+      id: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      type,
+      summary: summary.slice(0, 200),
+      createdAt: new Date().toISOString(),
+      webhookStatus,
+      httpStatus,
+    };
+    const events = readAutomationEvents();
+    events.unshift(entry);
+    writeAutomationEvents(events);
+    return entry;
+  }
+
+  app.get('/api/automation/status', (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    const cfg = readAutomationConfig();
+    const events = readAutomationEvents();
+    let webhookHost = '';
+    if (cfg.webhookUrl) {
+      try {
+        webhookHost = new URL(cfg.webhookUrl).hostname;
+      } catch {
+        webhookHost = '';
+      }
+    }
+    res.json({
+      ok: true,
+      mode: cfg.webhookUrl ? 'internal_plus_webhook' : 'internal_only',
+      webhookConfigured: Boolean(cfg.webhookUrl),
+      webhookHost,
+      webhookUrl: cfg.webhookUrl,
+      totalEvents: events.length,
+      events: events.slice(0, 20),
+    });
+  });
+
+  app.post('/api/automation/config', (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    const raw = typeof req.body?.webhookUrl === 'string' ? req.body.webhookUrl.trim() : '';
+    if (raw) {
+      const check = isSafeHttpsWebhookUrl(raw);
+      if (!check.safe) {
+        res.status(400).json({ ok: false, error: check.reason || 'UNSAFE_WEBHOOK_URL' });
+        return;
+      }
+    }
+    const next: AutomationConfig = { webhookUrl: raw, updatedAt: new Date().toISOString() };
+    writeAutomationConfig(next);
+    res.json({ ok: true, webhookConfigured: Boolean(raw), webhookUrl: raw });
+  });
+
+  app.post('/api/automation/test', async (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    const entry = await emitAutomationEvent(
+      'automation_test',
+      'اختبار الأتمتة الداخلية من لوحة الإدارة',
+      { triggeredBy: 'admin_panel', leadsCount: readTelegramLeads().length }
+    );
+    res.json({ ok: true, entry });
   });
 
   interface TelegramRoleSyncState {
@@ -4360,6 +4519,20 @@ ${step2Line}
           roleBot: role,
         });
         if (upserted.isNew || upserted.phoneAdded) {
+          void emitAutomationEvent(
+            upserted.phoneAdded ? 'telegram_phone_shared' : 'telegram_lead_new',
+            `${upserted.lead.firstName || 'زائر جديد'} (${upserted.lead.source})${
+              upserted.lead.phone ? ` — ${upserted.lead.phone}` : ''
+            }`,
+            {
+              senderId: upserted.lead.senderId,
+              firstName: upserted.lead.firstName,
+              username: upserted.lead.username,
+              phone: upserted.lead.phone,
+              source: upserted.lead.source,
+              roleBot: upserted.lead.roleBot,
+            }
+          );
           void pushUrgentOwnerAlert(
             `tg-lead-${upserted.lead.senderId}`,
             upserted.phoneAdded
