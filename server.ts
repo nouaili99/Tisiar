@@ -1069,6 +1069,15 @@ async function startServer() {
       })
     : null;
 
+  // Dedicated v1beta client for TTS (gemini-3.8-flash-lite-tts requires v1beta)
+  const audioAi = geminiApiKey
+    ? new GoogleGenAI({
+        apiKey: geminiApiKey,
+        apiVersion: 'v1beta',
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      })
+    : null;
+
   app.post('/api/outreach-ai', async (req, res) => {
     const question =
       typeof req.body?.question === 'string' ? req.body.question.trim().slice(0, 1200) : '';
@@ -1111,6 +1120,84 @@ async function startServer() {
         fallback: true,
         error: err instanceof Error ? err.message : String(err),
       });
+    }
+  });
+
+  // Server-side AI Promo Voice Note Generator (WAV via gemini-3.8-flash-lite-tts on v1beta)
+  const ALLOWED_TTS_VOICES = new Set(['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr']);
+
+  app.post('/api/outreach-voice', async (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+
+    const rawScript = typeof req.body?.script === 'string' ? req.body.script.trim() : '';
+    const script = rawScript.slice(0, 700);
+    const langParam = req.body?.lang === 'fr' ? 'fr' : 'ar';
+    const requestedVoice = typeof req.body?.voice === 'string' ? req.body.voice.trim() : '';
+    const voice = ALLOWED_TTS_VOICES.has(requestedVoice)
+      ? requestedVoice
+      : langParam === 'fr'
+        ? 'Kore'
+        : 'Charon';
+
+    if (script.length < 8) {
+      res.status(400).json({ ok: false, error: 'SCRIPT_TOO_SHORT' });
+      return;
+    }
+
+    if (!audioAi) {
+      res.status(503).json({ ok: false, error: 'GEMINI_NOT_CONFIGURED' });
+      return;
+    }
+
+    const style =
+      langParam === 'fr'
+        ? 'Warm, trustworthy, natural Tunisian business voice speaking clear French for a short WhatsApp voice note'
+        : 'Warm, friendly, confident Tunisian Arabic merchant voice speaking naturally for a short WhatsApp voice note, clear pace';
+
+    try {
+      const interaction = await audioAi.interactions.create({
+        model: 'gemini-3.8-flash-lite-tts',
+        input: [
+          {
+            type: 'text',
+            text: script,
+            annotations: [
+              {
+                type: 'speech_metadata',
+                style,
+              },
+            ],
+          },
+        ],
+        response_format: { type: 'audio' },
+        generation_config: {
+          speech_config: [
+            {
+              language: langParam === 'fr' ? 'fr-FR' : 'ar-TN',
+              voice,
+            },
+          ],
+        },
+        store: false,
+      });
+
+      const audio = interaction.output_audio;
+      if (!audio?.data) {
+        res.status(502).json({ ok: false, error: 'EMPTY_AUDIO_OUTPUT' });
+        return;
+      }
+
+      aiAcquisitionMetrics.aiDraftsGenerated += 1;
+      res.json({
+        ok: true,
+        mimeType: audio.mime_type || 'audio/wav',
+        audioBase64: audio.data,
+        voice,
+        model: 'gemini-3.8-flash-lite-tts',
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(502).json({ ok: false, error: msg });
     }
   });
 

@@ -100,11 +100,12 @@ interface LiveAiStatusResponse {
 }
 
 const CURATED_TUNISIA_FB_TARGETS: CuratedGroupTarget[] = [
+  // ── 1. Ferraille & Pièces Détachées (10) ──
   {
     id: 'fb_ferraille_grand_tunis',
     niche: 'ferraille',
-    titleAr: 'مجموعات فيراي تونس الكبرى وبن عروس (اليهودية / المروج)',
-    titleFr: 'Groupes Ferraille Grand Tunis & Ben Arous',
+    titleAr: 'فيراي تونس الكبرى وبن عروس (اليهودية / المروج)',
+    titleFr: 'Ferraille Grand Tunis & Ben Arous',
     searchQuery: 'فيراي وقطع غيار السيارات تونس بن عروس',
     regionLabelAr: 'تونس الكبرى وبن عروس',
     regionLabelFr: 'Grand Tunis & Ben Arous',
@@ -140,11 +141,11 @@ const CURATED_TUNISIA_FB_TARGETS: CuratedGroupTarget[] = [
     utmSource: 'fb_sahel_sfax',
   },
   {
-    id: 'fb_pièces_neuves_tn',
+    id: 'fb_pieces_neuves_tn',
     niche: 'ferraille',
     titleAr: 'مستوردي وبائعي قطع الغيار الجديدة (OEM & Aftermarket)',
     titleFr: 'Pièces Auto Neuves Tunisie (Importateurs & Boutiques)',
-    searchQuery: 'pièces auto tunisie neuf',
+    searchQuery: 'pieces auto tunisie neuf',
     regionLabelAr: 'تونس · أريانة · نابل',
     regionLabelFr: 'Tunis · Ariana · Nabeul',
     audienceTargetAr: 'محلات القطع الجديدة وقطع التبديل السريع',
@@ -152,6 +153,86 @@ const CURATED_TUNISIA_FB_TARGETS: CuratedGroupTarget[] = [
     pitchGoal: 'merchants',
     utmSource: 'fb_dealers_new',
   },
+  {
+    id: 'fb_ferraille_ariana_manouba',
+    niche: 'ferraille',
+    titleAr: 'فيراي وقطع غيار أريانة ومنوبة ورواد',
+    titleFr: 'Ferraille & Pièces Ariana / Manouba / Raoued',
+    searchQuery: 'فيراي قطع غيار أريانة منوبة',
+    regionLabelAr: 'أريانة · منوبة',
+    regionLabelFr: 'Ariana · Manouba',
+    audienceTargetAr: 'تجار الكاس والقطع المستعملة شمال العاصمة',
+    audienceTargetFr: 'Casses auto et vendeurs nord de Tunis',
+    pitchGoal: 'merchants',
+    utmSource: 'fb_ferraille_ariana',
+  },
+  {
+    id: 'fb_ferraille_nabeul_capbon',
+    niche: 'ferraille',
+    titleAr: 'فيراي وقطع غيار نابل والوطن القبلي (الحمامات / قربة)',
+    titleFr: 'Ferraille & Pièces Nabeul / Cap Bon',
+    searchQuery: 'قطع غيار سيارات نابل الحمامات فيراي',
+    regionLabelAr: 'نابل · الوطن القبلي',
+    regionLabelFr: 'Nabeul · Cap Bon',
+    audienceTargetAr: 'محلات قطع الغيار والورشات بالوطن القبلي',
+    audienceTargetFr: 'Magasins et garages du Cap Bon',
+    pitchGoal: 'merchants',
+    utmSource: 'fb_ferraille_nabeul',
+  },
+  {
+    id: 'fb_ferraille_bizerte',
+    niche: 'ferraille',
+    titleAr: 'فيراي وقطع غيار بنزرت ومنزل بورقيبة',
+    titleFr: 'Ferraille & Pièces Bizerte',
+    searchQuery: 'قطع غيار سيارات بنزرت فيراي',
+    regionLabelAr: 'بنزرت',
+    regionLabelFr: 'Bizerte',
+    audienceTargetAr: 'تجار القطع والفيراي بالشمال',
+    audienceTargetFr: 'Commerçants de pièces du Nord',
+    pitchGoal: 'merchants',
+    utmSource: 'fb_ferraille_bizerte',
+  },
+  {
+    id: 'fb_ferraille_kairouan_kasserine',
+    niche: 'ferraille',
+    titleAr: 'فيراي وقطع غيار القيروان والقصرين وسيدي بوزيد',
+    titleFr: 'Ferraille & Pièces Kairouan / Kasserine / Sidi Bouzid',
+    searchQuery: 'قطع غيار سيارات القيروان القصرين فيراي',
+    regionLabelAr: 'الوسط الغربي',
+    regionLabelFr: 'Centre-Ouest',
+    audienceTargetAr: 'تجار الوسط وطلبات شحن القطع من العاصمة',
+    audienceTargetFr: 'Vendeurs Centre-Ouest et commandes livrées',
+    pitchGoal: 'mixed',
+    utmSource: 'fb_ferraille_centre',
+  },
+  {
+    id: 'fb_ferraille_gabes_medenine',
+    niche: 'ferraille',
+    titleAr: 'فيراي وقطع غيار قابس ومدنين وجربة وتطاوين',
+    titleFr: 'Ferraille & Pièces Gabès / Médenine / Djerba',
+    searchQuery: 'قطع غيار سيارات قابس مدنين جربة',
+    regionLabelAr: 'الجنوب الشرقي',
+    regionLabelFr: 'Sud-Est',
+    audienceTargetAr: 'طلب قوي على القطع المستوردة والمستعملة بالجنوب',
+    audienceTargetFr: 'Forte demande pièces neuves et occasion Sud',
+    pitchGoal: 'merchants',
+    utmSource: 'fb_ferraille_sud',
+  },
+  {
+    id: 'fb_moteurs_boites_tn',
+    niche: 'ferraille',
+    titleAr: 'بيع وشراء المحركات وعلب السرعة (Moteurs & Boîtes)',
+    titleFr: 'Moteurs, Boîtes de Vitesses & Culasses Tunisie',
+    searchQuery: 'moteur boite vitesse occasion tunisie',
+    regionLabelAr: 'كامل الجمهورية',
+    regionLabelFr: 'National',
+    audienceTargetAr: 'قطع ثقيلة مرتفعة القيمة (موتورات، بواط فيتاس، كيلاس)',
+    audienceTargetFr: 'Pièces majeures à fort panier (moteurs, boîtes)',
+    pitchGoal: 'merchants',
+    utmSource: 'fb_moteurs_tn',
+  },
+
+  // ── 2. Mécanique, Électricité, Diagnostic & Services (8) ──
   {
     id: 'fb_mechanics_tn',
     niche: 'mechanics',
@@ -192,50 +273,221 @@ const CURATED_TUNISIA_FB_TARGETS: CuratedGroupTarget[] = [
     utmSource: 'fb_sos_tn',
   },
   {
-    id: 'fb_peugeot_citroen',
-    niche: 'brands',
-    titleAr: 'نوادي بيجو وسيتروين في تونس (206 / 208 / Partner / Berlingo)',
-    titleFr: 'Clubs Peugeot & Citroën Tunisie',
-    searchQuery: 'Club Peugeot Citroen Tunisie pieces',
-    regionLabelAr: 'كل الولايات',
-    regionLabelFr: 'Toutes régions',
-    audienceTargetAr: 'أكثر الماركات طلباً لقطع المحرك والهيكل في تونس',
-    audienceTargetFr: 'Marques françaises les plus demandées en Tunisie',
-    pitchGoal: 'buyers',
-    utmSource: 'fb_club_psa',
+    id: 'fb_tolerie_peinture_tn',
+    niche: 'mechanics',
+    titleAr: 'طولي ودهن السيارات (Tôlerie & Peinture)',
+    titleFr: 'Tôlerie, Peinture & Carrosserie Tunisie',
+    searchQuery: 'tolerie peinture voiture tunisie',
+    regionLabelAr: '24 ولاية',
+    regionLabelFr: '24 gouvernorats',
+    audienceTargetAr: 'حرفيو الكاروسري الباحثون عن بارشوكات وأبواب وفوانيس',
+    audienceTargetFr: 'Carrossiers cherchant pare-chocs, ailes et portes',
+    pitchGoal: 'mechanics',
+    utmSource: 'fb_tolerie_tn',
   },
   {
-    id: 'fb_renault_dacia',
+    id: 'fb_climatisation_auto_tn',
+    niche: 'mechanics',
+    titleAr: 'تكييف السيارات والرادياتور (Climatisation Auto)',
+    titleFr: 'Climatisation Auto & Radiateurs Tunisie',
+    searchQuery: 'climatisation voiture tunisie',
+    regionLabelAr: 'وطني (موسمي وقوي)',
+    regionLabelFr: 'National',
+    audienceTargetAr: 'مختصو التبريد والكمبريسور والكوندونسور',
+    audienceTargetFr: 'Spécialistes clim, compresseurs et radiateurs',
+    pitchGoal: 'mechanics',
+    utmSource: 'fb_clim_tn',
+  },
+  {
+    id: 'fb_turbo_injecteurs_tn',
+    niche: 'mechanics',
+    titleAr: 'مختصو التيربو والانجكتور والديازل (Turbo & Injecteurs)',
+    titleFr: 'Turbo, Injecteurs & Pompes Diesel Tunisie',
+    searchQuery: 'turbo injecteur diesel tunisie',
+    regionLabelAr: 'وطني',
+    regionLabelFr: 'National',
+    audienceTargetAr: 'ورشات الديازل ذات الطلب العالي على القطع الدقيقة',
+    audienceTargetFr: 'Ateliers diesel demandant des pièces techniques',
+    pitchGoal: 'mechanics',
+    utmSource: 'fb_diesel_tn',
+  },
+  {
+    id: 'fb_pneus_suspension_tn',
+    niche: 'mechanics',
+    titleAr: 'العجلات والجانط والتعليق (Pneus, Jantes & Suspension)',
+    titleFr: 'Pneus, Jantes, Parallélisme & Suspension Tunisie',
+    searchQuery: 'pneus jantes occasion tunisie',
+    regionLabelAr: 'كامل الجمهورية',
+    regionLabelFr: 'National',
+    audienceTargetAr: 'محلات البنوات وقطع أفان تران (أمورتيسور، تريانغل)',
+    audienceTargetFr: 'Vendeurs pneus/jantes et pièces train avant',
+    pitchGoal: 'mixed',
+    utmSource: 'fb_pneus_tn',
+  },
+  {
+    id: 'fb_parebrise_optiques_tn',
+    niche: 'mechanics',
+    titleAr: 'بلّار السيارات والباربريز والأضواء (Pare-brise & Optiques)',
+    titleFr: 'Pare-brise, Rétroviseurs & Optiques Tunisie',
+    searchQuery: 'pare brise phare optique voiture tunisie',
+    regionLabelAr: 'كامل الجمهورية',
+    regionLabelFr: 'National',
+    audienceTargetAr: 'محلات الزجاج والفوانيس والمرايا الخارجية',
+    audienceTargetFr: 'Spécialistes vitrage auto et optiques',
+    pitchGoal: 'merchants',
+    utmSource: 'fb_optiques_tn',
+  },
+
+  // ── 3. Clubs Marques & Modèles Populaires en Tunisie (18) ──
+  {
+    id: 'fb_peugeot_citroen',
     niche: 'brands',
-    titleAr: 'نوادي رينو وداسيا في تونس (Clio / Symbol / Duster / Sandero)',
-    titleFr: 'Clubs Renault & Dacia Tunisie',
-    searchQuery: 'Renault Clio Symbol Dacia Tunisie',
+    titleAr: 'نوادي بيجو تونس (206 / 207 / 208 / 301 / 308)',
+    titleFr: 'Clubs Peugeot Tunisie (206 / 208 / 301 / 308)',
+    searchQuery: 'Club Peugeot Tunisie pieces',
     regionLabelAr: 'كل الولايات',
     regionLabelFr: 'Toutes régions',
-    audienceTargetAr: 'آلاف المالكين الباحثين عن قطع سيمبول وكليو بأسعار معقولة',
-    audienceTargetFr: 'Propriétaires Symbol, Clio et Dacia très actifs',
+    audienceTargetAr: 'أكثر ماركة طلباً لقطع المحرك والهيكل في تونس',
+    audienceTargetFr: 'Marque la plus demandée en pièces en Tunisie',
     pitchGoal: 'buyers',
-    utmSource: 'fb_club_renault',
+    utmSource: 'fb_club_peugeot',
+  },
+  {
+    id: 'fb_citroen_berlingo',
+    niche: 'brands',
+    titleAr: 'نوادي سيتروين تونس (C3 / C4 / C-Élysée / Berlingo)',
+    titleFr: 'Clubs Citroën Tunisie (C3 / C4 / Berlingo)',
+    searchQuery: 'Club Citroen Tunisie C3 C4 Berlingo',
+    regionLabelAr: 'كل الولايات',
+    regionLabelFr: 'Toutes régions',
+    audienceTargetAr: 'أصحاب سيارات سيتروين الباحثين عن قطع موثوقة',
+    audienceTargetFr: 'Propriétaires Citroën actifs',
+    pitchGoal: 'buyers',
+    utmSource: 'fb_club_citroen',
+  },
+  {
+    id: 'fb_partner_utilitaires',
+    niche: 'brands',
+    titleAr: 'أصحاب بيجو بارتنر وبرلينغو (السيارات النفعية)',
+    titleFr: 'Peugeot Partner & Berlingo Utilitaires Tunisie',
+    searchQuery: 'Peugeot Partner Berlingo Tunisie pieces',
+    regionLabelAr: 'كل الولايات',
+    regionLabelFr: 'Toutes régions',
+    audienceTargetAr: 'سيارات عمل يومية تحتاج صيانة وقطعاً باستمرار',
+    audienceTargetFr: 'Véhicules pros à forte rotation de pièces',
+    pitchGoal: 'buyers',
+    utmSource: 'fb_club_partner',
+  },
+  {
+    id: 'fb_renault_clio',
+    niche: 'brands',
+    titleAr: 'نوادي رينو كليو تونس (Clio 2 / 3 / 4 / 5)',
+    titleFr: 'Club Renault Clio Tunisie (Clio 2/3/4/5)',
+    searchQuery: 'Renault Clio Tunisie pieces',
+    regionLabelAr: 'كل الولايات',
+    regionLabelFr: 'Toutes régions',
+    audienceTargetAr: 'من أكبر مجتمعات السيارات في تونس وأكثرها تفاعلاً',
+    audienceTargetFr: 'Une des plus grandes communautés auto en Tunisie',
+    pitchGoal: 'buyers',
+    utmSource: 'fb_club_clio',
+  },
+  {
+    id: 'fb_renault_symbol_megane',
+    niche: 'brands',
+    titleAr: 'نوادي رينو سيمبول وميغان (Symbol / Mégane / Scenic)',
+    titleFr: 'Renault Symbol / Mégane / Scenic Tunisie',
+    searchQuery: 'Renault Symbol Megane Tunisie pieces',
+    regionLabelAr: 'كل الولايات',
+    regionLabelFr: 'Toutes régions',
+    audienceTargetAr: 'آلاف المالكين وأصحاب التاكسي الباحثين عن قطع رينو',
+    audienceTargetFr: 'Très forte demande pièces Symbol et Mégane',
+    pitchGoal: 'buyers',
+    utmSource: 'fb_club_symbol',
+  },
+  {
+    id: 'fb_dacia_tn',
+    niche: 'brands',
+    titleAr: 'نوادي داسيا تونس (Logan / Sandero / Duster / Dokker)',
+    titleFr: 'Club Dacia Tunisie (Logan / Sandero / Duster)',
+    searchQuery: 'Dacia Logan Sandero Duster Tunisie',
+    regionLabelAr: 'كل الولايات',
+    regionLabelFr: 'Toutes régions',
+    audienceTargetAr: 'طلب مرتفع يومياً على قطع داسيا الشعبية والنفعية',
+    audienceTargetFr: 'Forte communauté Dacia Logan et Dokker',
+    pitchGoal: 'buyers',
+    utmSource: 'fb_club_dacia',
   },
   {
     id: 'fb_vag_golf_polo',
     niche: 'brands',
-    titleAr: 'نوادي فولكسفاغن وأودي وسيات (Golf / Polo / Passat / Ibiza)',
-    titleFr: 'Clubs VW Golf / Polo / Audi / Seat Tunisie',
-    searchQuery: 'Golf Polo Volkswagen Tunisie',
+    titleAr: 'نوادي فولكسفاغن غولف تونس (Golf 4 / 5 / 6 / 7 / 8)',
+    titleFr: 'VW Golf Club Tunisie (Golf 4/5/6/7/8)',
+    searchQuery: 'VW Golf Tunisie club pieces',
     regionLabelAr: 'تونس · الساحل · صفاقس',
     regionLabelFr: 'Tunis · Sahel · Sfax',
-    audienceTargetAr: 'مالكون يبحثون عن قطع أصلية ومضاعفة الطلب على القطع الدقيقة',
-    audienceTargetFr: 'Passionnés VAG à fort panier moyen',
+    audienceTargetAr: 'شباب يبحثون عن قطع أصلية وإكسسوارات غولف',
+    audienceTargetFr: 'Passionnés Golf à fort panier moyen',
     pitchGoal: 'buyers',
-    utmSource: 'fb_club_vag',
+    utmSource: 'fb_club_golf',
+  },
+  {
+    id: 'fb_vw_polo_passat',
+    niche: 'brands',
+    titleAr: 'نوادي بولو وباسات وكادي (VW Polo / Passat / Caddy)',
+    titleFr: 'VW Polo / Passat / Caddy Tunisie',
+    searchQuery: 'Volkswagen Polo Passat Caddy Tunisie',
+    regionLabelAr: 'كل الولايات',
+    regionLabelFr: 'Toutes régions',
+    audienceTargetAr: 'سيارات ألمانية مطلوبة جداً لدى التجار والمشترين',
+    audienceTargetFr: 'Modèles allemands très répandus en Tunisie',
+    pitchGoal: 'buyers',
+    utmSource: 'fb_club_polo',
+  },
+  {
+    id: 'fb_seat_skoda_tn',
+    niche: 'brands',
+    titleAr: 'نوادي سيات وسكودا تونس (Ibiza / Leon / Octavia / Fabia)',
+    titleFr: 'Clubs Seat & Skoda Tunisie',
+    searchQuery: 'Seat Ibiza Leon Skoda Tunisie',
+    regionLabelAr: 'تونس · سوسة · صفاقس',
+    regionLabelFr: 'Tunis · Sousse · Sfax',
+    audienceTargetAr: 'مجموعة VAG — بحث متواصل عن قطع بديلة وأصلية',
+    audienceTargetFr: 'Groupe VAG à forte recherche de pièces',
+    pitchGoal: 'buyers',
+    utmSource: 'fb_club_seat_skoda',
+  },
+  {
+    id: 'fb_audi_bmw_tn',
+    niche: 'brands',
+    titleAr: 'نوادي أودي وبي إم دبليو تونس (Audi / BMW)',
+    titleFr: 'Clubs Audi & BMW Tunisie',
+    searchQuery: 'Audi BMW Tunisie pieces club',
+    regionLabelAr: 'تونس · الساحل · صفاقس',
+    regionLabelFr: 'Tunis · Sahel · Sfax',
+    audienceTargetAr: 'قطع فاخرة ذات هامش ربح عالٍ للتجار المختصين',
+    audienceTargetFr: 'Pièces premium à forte valeur ajoutée',
+    pitchGoal: 'mixed',
+    utmSource: 'fb_club_audi_bmw',
+  },
+  {
+    id: 'fb_mercedes_tn',
+    niche: 'brands',
+    titleAr: 'نوادي مرسيدس تونس (Mercedes-Benz / Sprinter)',
+    titleFr: 'Club Mercedes-Benz Tunisie',
+    searchQuery: 'Mercedes Tunisie club pieces',
+    regionLabelAr: 'وطني',
+    regionLabelFr: 'National',
+    audienceTargetAr: 'أصحاب المرسيدس والسيارات التجارية سبرينتر',
+    audienceTargetFr: 'Propriétaires Mercedes et utilitaires Sprinter',
+    pitchGoal: 'buyers',
+    utmSource: 'fb_club_mercedes',
   },
   {
     id: 'fb_fiat_alfa',
     niche: 'brands',
-    titleAr: 'نوادي فيات وإيفيكو (Punto / Fiorino / Doblo / 500)',
+    titleAr: 'نوادي فيات تونس (Punto / Palio / 500 / Doblo / Fiorino)',
     titleFr: 'Clubs Fiat Punto / Doblo / Fiorino Tunisie',
-    searchQuery: 'Fiat Punto Doblo Tunisie',
+    searchQuery: 'Fiat Punto Doblo Fiorino Tunisie',
     regionLabelAr: 'كامل الجمهورية',
     regionLabelFr: 'National',
     audienceTargetAr: 'أصحاب السيارات النفعية والشعبية في تونس',
@@ -244,24 +496,50 @@ const CURATED_TUNISIA_FB_TARGETS: CuratedGroupTarget[] = [
     utmSource: 'fb_club_fiat',
   },
   {
-    id: 'fb_hyundai_kia',
+    id: 'fb_hyundai_tn',
     niche: 'brands',
-    titleAr: 'نوادي هيونداي وكيا (i10 / i20 / Tucson / Rio / Picanto)',
-    titleFr: 'Clubs Hyundai & Kia Tunisie',
-    searchQuery: 'Hyundai Kia Tunisie i10 i20 Rio',
+    titleAr: 'نوادي هيونداي تونس (i10 / Grand i10 / i20 / Tucson)',
+    titleFr: 'Club Hyundai Tunisie (i10 / i20 / Tucson)',
+    searchQuery: 'Hyundai i10 i20 Tucson Tunisie pieces',
     regionLabelAr: 'تونس · نابل · بنزرت · سوسة',
     regionLabelFr: 'Tunis · Nabeul · Bizerte · Sousse',
-    audienceTargetAr: 'طلب مرتفع على قطع التبريد والفوانيس والقطع الكورية',
-    audienceTargetFr: 'Forte demande carrosserie et pièces coréennes',
+    audienceTargetAr: 'طلب مرتفع على قطع التبريد والفوانيس والهيكل الكوري',
+    audienceTargetFr: 'Forte demande pièces et carrosserie Hyundai',
     pitchGoal: 'buyers',
-    utmSource: 'fb_club_korean',
+    utmSource: 'fb_club_hyundai',
+  },
+  {
+    id: 'fb_kia_tn',
+    niche: 'brands',
+    titleAr: 'نوادي كيا تونس (Picanto / Rio / Cerato / Sportage)',
+    titleFr: 'Club Kia Tunisie (Picanto / Rio / Sportage)',
+    searchQuery: 'Kia Picanto Rio Sportage Tunisie',
+    regionLabelAr: 'كل الولايات',
+    regionLabelFr: 'Toutes régions',
+    audienceTargetAr: 'مالكو كيا الباحثون عن قطع أصلية ومطابقة للـ VIN',
+    audienceTargetFr: 'Propriétaires Kia très actifs sur Facebook',
+    pitchGoal: 'buyers',
+    utmSource: 'fb_club_kia',
+  },
+  {
+    id: 'fb_toyota_tn',
+    niche: 'brands',
+    titleAr: 'نوادي تويوتا تونس (Yaris / Corolla / Hilux / Prado)',
+    titleFr: 'Club Toyota Tunisie (Yaris / Corolla / Hilux)',
+    searchQuery: 'Toyota Yaris Corolla Hilux Tunisie',
+    regionLabelAr: 'كل الولايات',
+    regionLabelFr: 'Toutes régions',
+    audienceTargetAr: 'طلب كبير على قطع تويوتا الأصلية في تونس والجنوب',
+    audienceTargetFr: 'Forte demande pièces Toyota d’origine',
+    pitchGoal: 'buyers',
+    utmSource: 'fb_club_toyota',
   },
   {
     id: 'fb_isuzu_utility',
     niche: 'brands',
-    titleAr: 'نوادي الشاحنات الخفيفة وإيسوزو (Isuzu D-Max / Toyota Hilux)',
-    titleFr: 'Pick-up & Utilitaires Isuzu / Hilux Tunisie',
-    searchQuery: 'Isuzu D-Max Hilux Tunisie pieces',
+    titleAr: 'نوادي إيسوزو وبيك آب (Isuzu D-Max / Mazda / Mitsubishi L200)',
+    titleFr: 'Pick-up Isuzu D-Max / L200 / Navara Tunisie',
+    searchQuery: 'Isuzu D-Max Tunisie pieces',
     regionLabelAr: 'الوسط · الشمال الغربي · الجنوب',
     regionLabelFr: 'Centre · Nord-Ouest · Sud',
     audienceTargetAr: 'فلاحون وحرفيون يحتاجون قطعاً عاجلة بين الولايات',
@@ -270,6 +548,34 @@ const CURATED_TUNISIA_FB_TARGETS: CuratedGroupTarget[] = [
     utmSource: 'fb_club_pickup',
   },
   {
+    id: 'fb_ford_opel_tn',
+    niche: 'brands',
+    titleAr: 'نوادي فورد وأوبل تونس (Fiesta / Focus / Corsa / Astra)',
+    titleFr: 'Clubs Ford & Opel Tunisie',
+    searchQuery: 'Ford Fiesta Focus Opel Corsa Tunisie',
+    regionLabelAr: 'كل الولايات',
+    regionLabelFr: 'Toutes régions',
+    audienceTargetAr: 'أصحاب سيارات تبحث عن قطع نادرة بأسعار معقولة',
+    audienceTargetFr: 'Propriétaires cherchant pièces rares au juste prix',
+    pitchGoal: 'buyers',
+    utmSource: 'fb_club_ford_opel',
+  },
+  {
+    id: 'fb_chinese_cars_tn',
+    niche: 'brands',
+    titleAr: 'السيارات الصينية في تونس (Chery / MG / Geely / Haval / BYD)',
+    titleFr: 'Clubs Voitures Chinoises Tunisie (Chery / MG / Geely)',
+    searchQuery: 'Chery MG Geely Haval Tunisie pieces',
+    regionLabelAr: 'تونس · سوسة · صفاقس',
+    regionLabelFr: 'Tunis · Sousse · Sfax',
+    audienceTargetAr: 'سوق متنامية جداً تحتاج قطعاً يصعب العثور عليها محلياً',
+    audienceTargetFr: 'Marché en plein essor où les pièces sont rares',
+    pitchGoal: 'buyers',
+    utmSource: 'fb_club_chinese',
+  },
+
+  // ── 4. Souks Régions & Communautés Pros (14) ──
+  {
     id: 'fb_market_tunis',
     niche: 'markets',
     titleAr: 'سوق السيارات المستعملة في تونس الكبرى والوطن القبلي',
@@ -277,7 +583,7 @@ const CURATED_TUNISIA_FB_TARGETS: CuratedGroupTarget[] = [
     searchQuery: 'سوق السيارات تونس نابل',
     regionLabelAr: 'تونس · أريانة · بن عروس · منوبة · نابل',
     regionLabelFr: 'Grand Tunis & Nabeul',
-    audienceTargetAr: 'مشترون يفحصون السيارات ويحتاجون إصلاحات وقطعاً قبل/بعد الشراء',
+    audienceTargetAr: 'مشترون يفحصون السيارات ويحتاجون إصلاحات وقطعاً',
     audienceTargetFr: 'Acheteurs/vendeurs ayant besoin de révision et pièces',
     pitchGoal: 'mixed',
     utmSource: 'fb_souk_nord',
@@ -285,11 +591,11 @@ const CURATED_TUNISIA_FB_TARGETS: CuratedGroupTarget[] = [
   {
     id: 'fb_market_sahel',
     niche: 'markets',
-    titleAr: 'سوق السيارات بالوسط والساحل (سوسة، القيروان، المهدية، المنستير)',
-    titleFr: 'Souk Auto Sahel & Centre Tunisie',
-    searchQuery: 'سوق السيارات سوسة المنستير القيروان',
-    regionLabelAr: 'الساحل والوسط',
-    regionLabelFr: 'Sahel & Centre',
+    titleAr: 'سوق السيارات بالساحل (سوسة، المنستير، المهدية)',
+    titleFr: 'Souk Auto Sahel (Sousse, Monastir, Mahdia)',
+    searchQuery: 'سوق السيارات سوسة المنستير المهدية',
+    regionLabelAr: 'الساحل التونسي',
+    regionLabelFr: 'Sahel Tunisien',
     audienceTargetAr: 'جمهور واسع من أصحاب السيارات والورشات المحلية',
     audienceTargetFr: 'Large audience propriétaires et ateliers',
     pitchGoal: 'mixed',
@@ -298,17 +604,162 @@ const CURATED_TUNISIA_FB_TARGETS: CuratedGroupTarget[] = [
   {
     id: 'fb_market_south',
     niche: 'markets',
-    titleAr: 'سوق السيارات بالجنوب التونسي (صفاقس، قابس، قفصة، مدنين، جربة)',
-    titleFr: 'Souk Auto Sud Tunisien (Sfax, Gabès, Gafsa, Médenine)',
-    searchQuery: 'بيع وشراء السيارات صفاقس قابس مدنين قفصة',
-    regionLabelAr: 'صفاقس والجنوب',
-    regionLabelFr: 'Sfax & Sud Tunisien',
-    audienceTargetAr: 'بحث كبير عن قطع غير متوفرة محلياً وتُشحن من تونس وصفاقس',
+    titleAr: 'سوق السيارات بصفاقس والجنوب (صفاقس، قابس، مدنين)',
+    titleFr: 'Souk Auto Sfax & Sud Tunisien',
+    searchQuery: 'بيع وشراء السيارات صفاقس قابس مدنين',
+    regionLabelAr: 'صفاقس · قابس · مدنين',
+    regionLabelFr: 'Sfax · Gabès · Médenine',
+    audienceTargetAr: 'بحث كبير عن قطع غير متوفرة محلياً وتُشحن من تونس',
     audienceTargetFr: 'Forte demande de pièces expédiées depuis Tunis/Sfax',
     pitchGoal: 'buyers',
     utmSource: 'fb_souk_sud',
   },
+  {
+    id: 'fb_market_bizerte_beja',
+    niche: 'markets',
+    titleAr: 'سوق السيارات ببنزرت وباجة (الشمال)',
+    titleFr: 'Souk Auto Bizerte & Béja',
+    searchQuery: 'سوق السيارات بنزرت باجة',
+    regionLabelAr: 'بنزرت · باجة',
+    regionLabelFr: 'Bizerte · Béja',
+    audienceTargetAr: 'بيع وشراء سيارات وطلبات قطع غيار يومية بالشمال',
+    audienceTargetFr: 'Annonces auto et pièces dans le Nord',
+    pitchGoal: 'mixed',
+    utmSource: 'fb_souk_bizerte',
+  },
+  {
+    id: 'fb_market_nord_ouest',
+    niche: 'markets',
+    titleAr: 'سوق السيارات بالشمال الغربي (جندوبة، الكاف، سليانة)',
+    titleFr: 'Souk Auto Nord-Ouest (Jendouba, Le Kef, Siliana)',
+    searchQuery: 'بيع وشراء السيارات جندوبة الكاف سليانة',
+    regionLabelAr: 'الشمال الغربي',
+    regionLabelFr: 'Nord-Ouest',
+    audienceTargetAr: 'جهات تعتمد كثيراً على الشحن السريع للقطع',
+    audienceTargetFr: 'Régions très demandeuses de livraison de pièces',
+    pitchGoal: 'buyers',
+    utmSource: 'fb_souk_no',
+  },
+  {
+    id: 'fb_market_kairouan_centre',
+    niche: 'markets',
+    titleAr: 'سوق السيارات بالوسط (القيروان، القصرين، سيدي بوزيد)',
+    titleFr: 'Souk Auto Kairouan / Kasserine / Sidi Bouzid',
+    searchQuery: 'سوق السيارات القيروان القصرين سيدي بوزيد',
+    regionLabelAr: 'الوسط التونسي',
+    regionLabelFr: 'Centre Tunisien',
+    audienceTargetAr: 'مشترون وتجار قطع غيار بالولايات الداخلية',
+    audienceTargetFr: 'Acheteurs et revendeurs du Centre',
+    pitchGoal: 'mixed',
+    utmSource: 'fb_souk_centre',
+  },
+  {
+    id: 'fb_market_gafsa_tozeur',
+    niche: 'markets',
+    titleAr: 'سوق السيارات بالجنوب الغربي (قفصة، توزر، قبلي)',
+    titleFr: 'Souk Auto Gafsa / Tozeur / Kébili',
+    searchQuery: 'بيع وشراء السيارات قفصة توزر قبلي',
+    regionLabelAr: 'قفصة · توزر · قبلي',
+    regionLabelFr: 'Gafsa · Tozeur · Kébili',
+    audienceTargetAr: 'أصحاب بيك آب وسيارات عمل في الجنوب الغربي',
+    audienceTargetFr: 'Pick-up et véhicules particuliers Sud-Ouest',
+    pitchGoal: 'buyers',
+    utmSource: 'fb_souk_so',
+  },
+  {
+    id: 'fb_market_djerba_zarzis',
+    niche: 'markets',
+    titleAr: 'سوق السيارات جربة وجرجيس وتطاوين',
+    titleFr: 'Souk Auto Djerba / Zarzis / Tataouine',
+    searchQuery: 'سوق السيارات جربة جرجيس تطاوين',
+    regionLabelAr: 'جربة · جرجيس · تطاوين',
+    regionLabelFr: 'Djerba · Zarzis · Tataouine',
+    audienceTargetAr: 'سيارات سياحية وتجارية تطلب قطعاً مضمونة بسرعة',
+    audienceTargetFr: 'Flottes locales et particuliers à Djerba/Zarzis',
+    pitchGoal: 'buyers',
+    utmSource: 'fb_souk_djerba',
+  },
+  {
+    id: 'fb_accidentees_epaves_tn',
+    niche: 'markets',
+    titleAr: 'سيارات مصدومة وأباف (Voitures Accidentées / Épaves)',
+    titleFr: 'Voitures Accidentées & Épaves Tunisie',
+    searchQuery: 'voiture accidentee epave tunisie',
+    regionLabelAr: 'كامل الجمهورية',
+    regionLabelFr: 'National',
+    audienceTargetAr: 'تجار الكاس والطولي الذين يشترون ويفكّكون القطع',
+    audienceTargetFr: 'Ferrailles et acheteurs de pièces carrosserie/moteur',
+    pitchGoal: 'merchants',
+    utmSource: 'fb_epaves_tn',
+  },
+  {
+    id: 'fb_taxi_louage_tn',
+    niche: 'markets',
+    titleAr: 'مجموعات التاكسي واللواج في تونس (مستهلكون يوميون للقطع)',
+    titleFr: 'Taxis & Louages Tunisie (Gros acheteurs pièces)',
+    searchQuery: 'تاكسي لواج تونس سيارات',
+    regionLabelAr: 'كامل الولايات',
+    regionLabelFr: 'Toutes régions',
+    audienceTargetAr: 'أكثر فئة تشتري قطع غيار وصيانة أسبوعياً في تونس',
+    audienceTargetFr: 'Acheteurs récurrents à très haute fréquence',
+    pitchGoal: 'buyers',
+    utmSource: 'fb_taxi_louage',
+  },
+  {
+    id: 'fb_location_voiture_tn',
+    niche: 'markets',
+    titleAr: 'وكالات كراء السيارات (Location de Voitures / Flottes)',
+    titleFr: 'Agences Location de Voitures Tunisie',
+    searchQuery: 'location de voiture tunisie agence',
+    regionLabelAr: 'تونس · الساحل · جربة',
+    regionLabelFr: 'Tunis · Sahel · Djerba',
+    audienceTargetAr: 'أصحاب أساطيل يبحثون عن أسعار جملة وقطع سريعة',
+    audienceTargetFr: 'Flottes cherchant prix pro et disponibilité rapide',
+    pitchGoal: 'mixed',
+    utmSource: 'fb_location_tn',
+  },
+  {
+    id: 'fb_moto_scooter_tn',
+    niche: 'markets',
+    titleAr: 'بيع وشراء الدراجات النارية وقطعها (Moto & Scooter TN)',
+    titleFr: 'Moto, Scooter & Pièces Détachées Tunisie',
+    searchQuery: 'moto scooter pieces tunisie',
+    regionLabelAr: 'كامل الجمهورية',
+    regionLabelFr: 'National',
+    audienceTargetAr: 'مجتمع نشط جداً من الشباب وأصحاب محلات الدراجات',
+    audienceTargetFr: 'Communauté jeune très active',
+    pitchGoal: 'buyers',
+    utmSource: 'fb_moto_tn',
+  },
+  {
+    id: 'fb_poids_lourd_camion_tn',
+    niche: 'markets',
+    titleAr: 'الشاحنات الثقيلة والنقل البري (Camions & Poids Lourds)',
+    titleFr: 'Camions, Poids Lourds & Pièces Tunisie',
+    searchQuery: 'camion poids lourd pieces tunisie',
+    regionLabelAr: 'وطني',
+    regionLabelFr: 'National',
+    audienceTargetAr: 'أصحاب شاحنات وورشات نقل بضائع بصفقات عالية القيمة',
+    audienceTargetFr: 'Transporteurs et garages poids lourds',
+    pitchGoal: 'mixed',
+    utmSource: 'fb_poids_lourd',
+  },
+  {
+    id: 'fb_tuning_accessoires_tn',
+    niche: 'markets',
+    titleAr: 'إكسسوارات السيارات والتعديل (Tuning & Accessoires LED)',
+    titleFr: 'Accessoires Auto, LED & Tuning Tunisie',
+    searchQuery: 'accessoires voiture tuning tunisie',
+    regionLabelAr: 'كامل الجمهورية',
+    regionLabelFr: 'National',
+    audienceTargetAr: 'شباب مهتمون بتجهيز السيارة واستخدام تطبيق التشخيص الذكي',
+    audienceTargetFr: 'Passionnés réceptifs au diagnostic IA sur mobile',
+    pitchGoal: 'buyers',
+    utmSource: 'fb_tuning_tn',
+  },
 ];
+
+const FB_POSTED_STORAGE_KEY = 'texiar_fb_50_posted_v1';
 
 function isSafeHttpsUrl(raw?: string): string | null {
   const trimmed = (raw || '').trim();
@@ -387,9 +838,50 @@ export const AdminFacebookGroupsTab: React.FC<AdminFacebookGroupsTabProps> = ({
     }
   }, [isFirebaseAdmin]);
 
-  // Curated library filter
+  // Curated library filter + persistent posted tracking
   const [nicheFilter, setNicheFilter] = useState<'all' | GroupNiche>('all');
+  const [postedFilter, setPostedFilter] = useState<'all' | 'unposted' | 'posted'>('all');
   const [curatedSearch, setCuratedSearch] = useState('');
+  const [postedTargets, setPostedTargets] = useState<Record<string, string>>(() => {
+    if (typeof window === 'undefined') return {};
+    try {
+      const raw = window.localStorage.getItem(FB_POSTED_STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as Record<string, string>) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const persistPostedTargets = (next: Record<string, string>) => {
+    setPostedTargets(next);
+    try {
+      window.localStorage.setItem(FB_POSTED_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
+  const toggleTargetPosted = (id: string, forcePosted?: boolean) => {
+    const currentlyPosted = Boolean(postedTargets[id]);
+    const shouldPost = forcePosted ?? !currentlyPosted;
+    const next = { ...postedTargets };
+    if (shouldPost) {
+      next[id] = new Date().toISOString().slice(0, 10);
+    } else {
+      delete next[id];
+    }
+    persistPostedTargets(next);
+  };
+
+  const handleResetPostedTargets = () => {
+    persistPostedTargets({});
+    flashNotice(
+      lang === 'ar'
+        ? 'تم تصفير عداد النشر — جاهز لحملة جديدة على الـ 50 مجموعة.'
+        : 'Compteur réinitialisé pour une nouvelle campagne.',
+      true
+    );
+  };
 
   // Saved Facebook Groups (stored in outreach_prospects with category: 'facebook_group')
   const savedGroups = useMemo(
@@ -491,17 +983,33 @@ export const AdminFacebookGroupsTab: React.FC<AdminFacebookGroupsTabProps> = ({
     };
   }, [merchants, mechanics, requests, outreachSnap.prospects, savedGroups, adCampaigns, liveStatus]);
 
+  const nicheCounts = useMemo(() => {
+    const counts = { all: CURATED_TUNISIA_FB_TARGETS.length, ferraille: 0, mechanics: 0, brands: 0, markets: 0 };
+    for (const item of CURATED_TUNISIA_FB_TARGETS) {
+      counts[item.niche] += 1;
+    }
+    return counts;
+  }, []);
+
+  const postedTargetsCount = useMemo(
+    () => CURATED_TUNISIA_FB_TARGETS.filter((item) => Boolean(postedTargets[item.id])).length,
+    [postedTargets]
+  );
+
   const filteredCuratedTargets = useMemo(() => {
     const q = curatedSearch.trim().toLowerCase();
     return CURATED_TUNISIA_FB_TARGETS.filter((item) => {
       if (nicheFilter !== 'all' && item.niche !== nicheFilter) return false;
+      const isPosted = Boolean(postedTargets[item.id]);
+      if (postedFilter === 'posted' && !isPosted) return false;
+      if (postedFilter === 'unposted' && isPosted) return false;
       if (q) {
         const hay = `${item.titleAr} ${item.titleFr} ${item.regionLabelAr} ${item.audienceTargetAr} ${item.searchQuery}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [nicheFilter, curatedSearch]);
+  }, [nicheFilter, postedFilter, postedTargets, curatedSearch]);
 
   const filteredSavedGroups = useMemo(() => {
     const q = savedSearch.trim().toLowerCase();
@@ -1551,14 +2059,14 @@ ${freeNoteAr}
               <Users className="w-5 h-5 text-[#1877F2]" />
               <span>
                 {lang === 'ar'
-                  ? 'خريطة مجموعات فيسبوك التونسية ذات الصلة بالمنصة (16 فئة مستهدفة)'
-                  : 'Annuaire des groupes Facebook ciblés en Tunisie (16 niches)'}
+                  ? `خريطة الـ ${nicheCounts.all} مجموعة فيسبوك التونسية للإشهار الذكي`
+                  : `Annuaire des ${nicheCounts.all} groupes Facebook ciblés en Tunisie`}
               </span>
             </h2>
             <p className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3]">
               {lang === 'ar'
-                ? 'افتح أي مسار مباشرة على فيسبوك للوصول إلى مجموعات المشترين والتجار والميكانيكيين، أو اطلب من الذكاء الاصطناعي صياغة منشور مخصص لها.'
-                : 'Ouvrez chaque recherche directement sur Facebook pour atteindre vendeurs, garages et acheteurs, avec rédaction IA en 1 clic.'}
+                ? 'فيسبوك يمنع الروابط المباشرة التلقائية لمحركات البحث؛ كل زر هنا يفتح لك البحث المباشر للمجموعات الحقيقية مع نسخ إعلان مخصّص وتتبع ما نشرته.'
+                : 'Chaque cible ouvre la recherche exacte des groupes réels sur Facebook, copie un post adapté et suit votre progression.'}
             </p>
           </div>
 
@@ -1568,9 +2076,69 @@ ${freeNoteAr}
               type="text"
               value={curatedSearch}
               onChange={(e) => setCuratedSearch(e.target.value)}
-              placeholder={lang === 'ar' ? 'ابحث عن ولاية أو ماركة...' : 'Chercher région ou marque...'}
+              placeholder={lang === 'ar' ? 'ابحث عن ولاية أو ماركة أو فئة...' : 'Chercher région, marque...'}
               className="w-full h-9 ps-9 pe-3 text-xs rounded-lg border border-[#D4DBE4] dark:border-white/[0.12] bg-white dark:bg-[#242424]"
             />
+          </div>
+        </div>
+
+        {/* Progress Bar & Posted Tracker */}
+        <div className="p-3.5 rounded-xl border border-[#1877F2]/20 bg-[#1877F2]/[0.04] dark:bg-[#1877F2]/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex-1 space-y-1.5 min-w-0">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-[#1B1B1B] dark:text-white flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0" />
+                <span>
+                  {lang === 'ar'
+                    ? `تقدّم حملة الإشهار: ${postedTargetsCount} / ${nicheCounts.all} مجموعة`
+                    : `Progression : ${postedTargetsCount} / ${nicheCounts.all} groupes`}
+                </span>
+              </span>
+              <span className="font-mono-tabular font-bold text-[#1877F2] dark:text-[#60A5FA]">
+                {Math.round((postedTargetsCount / Math.max(1, nicheCounts.all)) * 100)}%
+              </span>
+            </div>
+            <div className="h-2 rounded-full bg-black/[0.08] dark:bg-white/[0.12] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#16A34A] transition-all duration-300"
+                style={{
+                  width: `${Math.min(100, Math.round((postedTargetsCount / Math.max(1, nicheCounts.all)) * 100))}%`,
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            {(
+              [
+                { id: 'all', ar: 'الكل', fr: 'Tous' },
+                { id: 'unposted', ar: `متبقّية (${nicheCounts.all - postedTargetsCount})`, fr: `Restants (${nicheCounts.all - postedTargetsCount})` },
+                { id: 'posted', ar: `تم النشر (${postedTargetsCount})`, fr: `Publiés (${postedTargetsCount})` },
+              ] as const
+            ).map((pf) => (
+              <button
+                key={pf.id}
+                type="button"
+                onClick={() => setPostedFilter(pf.id)}
+                className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold cursor-pointer border transition-colors ${
+                  postedFilter === pf.id
+                    ? 'bg-[#1877F2] text-white border-[#1877F2]'
+                    : 'bg-white dark:bg-[#242424] border-[#D4DBE4] dark:border-white/[0.12] text-[#475569] dark:text-[#CBD5E1]'
+                }`}
+              >
+                {lang === 'ar' ? pf.ar : pf.fr}
+              </button>
+            ))}
+            {postedTargetsCount > 0 && (
+              <button
+                type="button"
+                onClick={handleResetPostedTargets}
+                className="h-7 px-2 rounded-lg text-[11px] font-semibold text-[#B91C1C] dark:text-[#FCA5A5] hover:bg-[#DC2626]/10 cursor-pointer"
+                title={lang === 'ar' ? 'تصفير لبدء موجة إشهار جديدة' : 'Réinitialiser la vague'}
+              >
+                {lang === 'ar' ? 'تصفير' : 'Reset'}
+              </button>
+            )}
           </div>
         </div>
 
@@ -1578,11 +2146,11 @@ ${freeNoteAr}
         <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-black/[0.04] dark:bg-white/[0.05] w-fit max-w-full">
           {(
             [
-              { id: 'all', ar: 'الكل (16)', fr: 'Tous (16)' },
-              { id: 'ferraille', ar: 'فيراي وقطع غيار', fr: 'Ferraille & Pièces' },
-              { id: 'mechanics', ar: 'ميكانيك وديانوستيك', fr: 'Mécanique & Diag' },
-              { id: 'brands', ar: 'نوادي الماركات', fr: 'Clubs Marques' },
-              { id: 'markets', ar: 'أسواق الولايات', fr: 'Souks Régions' },
+              { id: 'all', ar: `الكل (${nicheCounts.all})`, fr: `Tous (${nicheCounts.all})` },
+              { id: 'ferraille', ar: `فيراي وقطع (${nicheCounts.ferraille})`, fr: `Ferraille (${nicheCounts.ferraille})` },
+              { id: 'mechanics', ar: `ميكانيك وديانوستيك (${nicheCounts.mechanics})`, fr: `Mécanique (${nicheCounts.mechanics})` },
+              { id: 'brands', ar: `نوادي الماركات (${nicheCounts.brands})`, fr: `Marques (${nicheCounts.brands})` },
+              { id: 'markets', ar: `أسواق والمهن (${nicheCounts.markets})`, fr: `Souks & Pros (${nicheCounts.markets})` },
             ] as const
           ).map((tab) => (
             <button
@@ -1600,117 +2168,146 @@ ${freeNoteAr}
           ))}
         </div>
 
-        {/* Grid of Curated Targets */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          {filteredCuratedTargets.map((item) => {
-            const fbSearchUrl = `https://www.facebook.com/search/groups/?q=${encodeURIComponent(item.searchQuery)}`;
-            const goalLabel =
-              lang === 'ar'
-                ? item.pitchGoal === 'merchants'
-                  ? 'استهداف: تجار الفيراي والقطع'
-                  : item.pitchGoal === 'mechanics'
-                    ? 'استهداف: ورشات الميكانيك'
-                    : item.pitchGoal === 'buyers'
-                      ? 'استهداف: أصحاب السيارات'
-                      : 'استهداف: تجار ومشترين'
-                : item.pitchGoal === 'merchants'
-                  ? 'Cible : Vendeurs'
-                  : item.pitchGoal === 'mechanics'
-                    ? 'Cible : Garages'
-                    : item.pitchGoal === 'buyers'
-                      ? 'Cible : Acheteurs'
-                      : 'Cible : Mixte';
+        {/* Grid of 50 Curated Targets */}
+        {filteredCuratedTargets.length === 0 ? (
+          <div className="py-8 px-4 text-center rounded-xl border border-dashed border-[#CBD5E1] dark:border-white/[0.15] text-xs text-[#5C5C5C] dark:text-[#A3A3A3]">
+            {lang === 'ar' ? 'لا توجد مجموعات مطابقة للتصفية الحالية.' : 'Aucun groupe ne correspond au filtre.'}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            {filteredCuratedTargets.map((item) => {
+              const fbSearchUrl = `https://www.facebook.com/search/groups/?q=${encodeURIComponent(item.searchQuery)}`;
+              const globalIdx = CURATED_TUNISIA_FB_TARGETS.findIndex((t) => t.id === item.id) + 1;
+              const postedDate = postedTargets[item.id];
+              const isPosted = Boolean(postedDate);
+              const goalLabel =
+                lang === 'ar'
+                  ? item.pitchGoal === 'merchants'
+                    ? 'تجار'
+                    : item.pitchGoal === 'mechanics'
+                      ? 'ورشات'
+                      : item.pitchGoal === 'buyers'
+                        ? 'أصحاب سيارات'
+                        : 'مختلط'
+                  : item.pitchGoal === 'merchants'
+                    ? 'Vendeurs'
+                    : item.pitchGoal === 'mechanics'
+                      ? 'Garages'
+                      : item.pitchGoal === 'buyers'
+                        ? 'Acheteurs'
+                        : 'Mixte';
 
-            return (
-              <div
-                key={item.id}
-                className="p-4 rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] bg-white/75 dark:bg-white/[0.02] flex flex-col justify-between gap-3"
-              >
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-medium text-[#5C5C5C] dark:text-[#A3A3A3] flex flex-wrap items-center gap-1.5">
-                    <span>{lang === 'ar' ? item.regionLabelAr : item.regionLabelFr}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="text-[#0067C0] dark:text-[#4CC2FF] font-semibold">
-                      {goalLabel}
-                    </span>
+              return (
+                <div
+                  key={item.id}
+                  className={`p-3.5 rounded-xl border flex flex-col justify-between gap-2.5 transition-colors ${
+                    isPosted
+                      ? 'border-[#16A34A]/45 bg-[#16A34A]/[0.05] dark:bg-[#16A34A]/[0.08]'
+                      : 'border-[#E2E8F0] dark:border-white/[0.08] bg-white/75 dark:bg-white/[0.02]'
+                  }`}
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-[#5C5C5C] dark:text-[#A3A3A3]">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-mono-tabular text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/[0.05] dark:bg-white/[0.08] shrink-0">
+                          #{String(globalIdx).padStart(2, '0')}
+                        </span>
+                        <span className="truncate">{lang === 'ar' ? item.regionLabelAr : item.regionLabelFr}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleTargetPosted(item.id)}
+                        className={`shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded cursor-pointer border transition-colors ${
+                          isPosted
+                            ? 'border-[#16A34A]/40 bg-[#16A34A]/15 text-[#0F7B0F] dark:text-[#6CCB5F]'
+                            : 'border-[#D4DBE4] dark:border-white/[0.12] text-[#64748B] hover:border-[#16A34A]/40'
+                        }`}
+                        title={
+                          isPosted
+                            ? lang === 'ar'
+                              ? `تم النشر بتاريخ ${postedDate} — اضغط لإلغاء التحديد`
+                              : `Publié le ${postedDate}`
+                            : lang === 'ar'
+                              ? 'تحديد كـ «تم النشر»'
+                              : 'Marquer comme publié'
+                        }
+                      >
+                        {isPosted ? '✓ منشور' : lang === 'ar' ? goalLabel : goalLabel}
+                      </button>
+                    </div>
+                    <h3 className="text-[13px] font-bold text-[#1B1B1B] dark:text-[#F5F5F5] leading-snug">
+                      {lang === 'ar' ? item.titleAr : item.titleFr}
+                    </h3>
+                    <p className="text-[11px] text-[#5C5C5C] dark:text-[#A3A3A3] line-clamp-2">
+                      {lang === 'ar' ? item.audienceTargetAr : item.audienceTargetFr}
+                    </p>
                   </div>
-                  <h3 className="text-sm font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
-                    {lang === 'ar' ? item.titleAr : item.titleFr}
-                  </h3>
-                  <p className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3]">
-                    {lang === 'ar' ? item.audienceTargetAr : item.audienceTargetFr}
-                  </p>
+
+                  <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#E2E8F0] dark:border-white/[0.06]">
+                    <a
+                      href={fbSearchUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        handleOpenTemplateInComposer({
+                          title: lang === 'ar' ? item.titleAr : item.titleFr,
+                          region: lang === 'ar' ? item.regionLabelAr : item.regionLabelFr,
+                          pitchGoal: item.pitchGoal,
+                          fbUrl: fbSearchUrl,
+                          utmSource: item.utmSource,
+                        });
+                        toggleTargetPosted(item.id, true);
+                      }}
+                      className="flex-1 min-w-[115px] h-8 px-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg text-[11px] font-bold bg-[#1877F2] hover:bg-[#166FE5] text-white transition-colors whitespace-nowrap"
+                      title={
+                        lang === 'ar'
+                          ? 'ينسخ إعلان مخصّص للمجموعة + يفتح البحث على فيسبوك + يعلّمها كمنشورة'
+                          : 'Copie le post + ouvre Facebook + marque publié'
+                      }
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                      <span>{lang === 'ar' ? 'نسخ وفتح فيسبوك' : 'Copier + Ouvrir FB'}</span>
+                    </a>
+
+                    <button
+                      type="button"
+                      disabled={aiGeneratingId === item.id}
+                      onClick={() =>
+                        void handleGenerateAiPost({
+                          id: item.id,
+                          title: lang === 'ar' ? item.titleAr : item.titleFr,
+                          region: lang === 'ar' ? item.regionLabelAr : item.regionLabelFr,
+                          audience: lang === 'ar' ? item.audienceTargetAr : item.audienceTargetFr,
+                          pitchGoal: item.pitchGoal,
+                          fbUrl: fbSearchUrl,
+                          utmSource: item.utmSource,
+                        })
+                      }
+                      className="h-8 px-2 inline-flex items-center gap-1 rounded-lg text-[11px] font-semibold border border-[#0067C0]/35 text-[#0067C0] dark:border-[#4CC2FF]/35 dark:text-[#4CC2FF] hover:bg-[#0067C0]/10 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60"
+                      title={lang === 'ar' ? 'توليد منشور حصري بالذكاء الاصطناعي' : 'Post IA unique'}
+                    >
+                      {aiGeneratingId === item.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-3.5 h-3.5" />
+                      )}
+                      <span>AI</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handlePreFillFromCurated(item)}
+                      className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-[#0F7B0F] dark:text-[#6CCB5F] border border-[#0F7B0F]/30 hover:bg-[#0F7B0F]/10 cursor-pointer"
+                      title={lang === 'ar' ? 'حفظ رابط مجموعة منضَمّ لها' : 'Enregistrer un lien exact'}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
-
-                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E2E8F0] dark:border-white/[0.06]">
-                  <a
-                    href={fbSearchUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold bg-[#1877F2] hover:bg-[#166FE5] text-white transition-colors whitespace-nowrap"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'بحث على فيسبوك' : 'Chercher sur FB'}</span>
-                  </a>
-
-                  <button
-                    type="button"
-                    disabled={aiGeneratingId === item.id}
-                    onClick={() =>
-                      void handleGenerateAiPost({
-                        id: item.id,
-                        title: lang === 'ar' ? item.titleAr : item.titleFr,
-                        region: lang === 'ar' ? item.regionLabelAr : item.regionLabelFr,
-                        audience: lang === 'ar' ? item.audienceTargetAr : item.audienceTargetFr,
-                        pitchGoal: item.pitchGoal,
-                        fbUrl: fbSearchUrl,
-                        utmSource: item.utmSource,
-                      })
-                    }
-                    className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold border border-[#0067C0]/35 text-[#0067C0] dark:border-[#4CC2FF]/35 dark:text-[#4CC2FF] hover:bg-[#0067C0]/10 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60"
-                  >
-                    {aiGeneratingId === item.id ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Sparkles className="w-3.5 h-3.5" />
-                    )}
-                    <span>{lang === 'ar' ? 'منشور بالذكاء الاصطناعي' : 'Post IA'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleOpenTemplateInComposer({
-                        title: lang === 'ar' ? item.titleAr : item.titleFr,
-                        region: lang === 'ar' ? item.regionLabelAr : item.regionLabelFr,
-                        pitchGoal: item.pitchGoal,
-                        fbUrl: fbSearchUrl,
-                        utmSource: item.utmSource,
-                      })
-                    }
-                    className="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg text-xs font-medium border border-[#E2E8F0] dark:border-white/[0.12] hover:bg-black/[0.04] dark:hover:bg-white/[0.05] whitespace-nowrap cursor-pointer"
-                  >
-                    {copiedId === `composer_quick_${item.utmSource}` ? (
-                      <Check className="w-3.5 h-3.5 text-[#0F7B0F]" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5" />
-                    )}
-                    <span>{lang === 'ar' ? 'نسخ قالب' : 'Copier'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handlePreFillFromCurated(item)}
-                    className="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg text-xs font-medium text-[#0F7B0F] dark:text-[#6CCB5F] hover:bg-[#0F7B0F]/10 whitespace-nowrap cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'حفظ رابط مجموعة' : 'Enregistrer'}</span>
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* SECTION 4: Saved Facebook Groups Library (Persisted in Firestore) */}

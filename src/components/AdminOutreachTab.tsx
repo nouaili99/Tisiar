@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Bot,
   CalendarClock,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -17,6 +18,7 @@ import {
   Loader2,
   MessageCircle,
   MessageSquareText,
+  Mic,
   Phone,
   Plus,
   QrCode,
@@ -25,13 +27,16 @@ import {
   Save,
   Search,
   Send,
+  Share2,
   ShieldBan,
   Shuffle,
   Sparkles,
   Trash2,
   Upload,
   Users,
+  Volume2,
   Webhook,
+  X,
 } from 'lucide-react';
 import { OUTREACH_AI_SYSTEM_PROMPT } from '../config/appConfig';
 import { getTelegramUrl, useAppSettings } from '../context/SettingsContext';
@@ -116,6 +121,124 @@ const CATEGORY_OPTIONS: ProspectCategory[] = [
   'facebook_group',
 ];
 
+const normalizeSmsPhone = (raw: string): string => {
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('00')) return `+${digits.slice(2)}`;
+  if (digits.length === 8) return `+216${digits}`;
+  if (digits.startsWith('216') && digits.length === 11) return `+${digits}`;
+  return `+${digits}`;
+};
+
+const isIosDevice = (): boolean => {
+  if (typeof navigator === 'undefined') return false;
+  return (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+};
+
+const buildSmsHref = (target: string, body?: string): string => {
+  if (!target) return '#';
+  if (!body) return `sms:${target}`;
+  const sep = isIosDevice() ? '&' : '?';
+  return `sms:${target}${sep}body=${encodeURIComponent(body)}`;
+};
+
+const countSmsSegments = (text: string): { chars: number; parts: number; isUnicode: boolean } => {
+  const chars = text.length;
+  const isUnicode = /[^\x00-\x7F]/.test(text);
+  if (chars === 0) return { chars: 0, parts: 0, isUnicode };
+  if (isUnicode) {
+    return { chars, parts: chars <= 70 ? 1 : Math.ceil(chars / 67), isUnicode };
+  }
+  return { chars, parts: chars <= 160 ? 1 : Math.ceil(chars / 153), isUnicode };
+};
+
+const copyTextSafe = async (text: string): Promise<boolean> => {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fallback for iframes / restricted mobile webviews
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+};
+
+type TtsVoiceOption = 'Charon' | 'Kore' | 'Puck' | 'Zephyr' | 'Fenrir';
+
+const TTS_VOICE_OPTIONS: Array<{ id: TtsVoiceOption; ar: string; fr: string }> = [
+  { id: 'Charon', ar: 'Charon (رجالي واثق)', fr: 'Charon (voix posée)' },
+  { id: 'Puck', ar: 'Puck (شبابي نشيط)', fr: 'Puck (dynamique)' },
+  { id: 'Kore', ar: 'Kore (نسائي ودود)', fr: 'Kore (chaleureuse)' },
+  { id: 'Zephyr', ar: 'Zephyr (هادئ)', fr: 'Zephyr (calme)' },
+  { id: 'Fenrir', ar: 'Fenrir (عميق)', fr: 'Fenrir (grave)' },
+];
+
+const buildOutreachVoiceScript = (
+  category: ProspectCategory,
+  name: string,
+  shopName: string,
+  governorate: string,
+  scriptLang: 'ar' | 'fr'
+): string => {
+  const first = name.trim().split(/\s+/)[0] || '';
+  const shop = shopName.trim();
+  const gov = governorate.trim();
+  if (scriptLang === 'fr') {
+    const greet = first ? `Bonjour ${first}` : 'Bonjour';
+    switch (category) {
+      case 'ferraille':
+        return `${greet}, je vous appelle pour Texiar, la plateforme tunisienne des pièces auto. Vos clients envoient photo ou numéro de châssis${gov ? ` à ${gov}` : ''}, et vous recevez des demandes directes. Inscription gratuite pendant 2 mois pour ${shop || 'votre parc'}. Je vous envoie le lien sur WhatsApp ?`;
+      case 'dealer':
+        return `${greet}, c'est Texiar pour les vendeurs de pièces neuves en Tunisie. Recevez chaque jour des demandes qualifiées par marque et châssis, sans intermédiaire. Offre de lancement gratuite pendant 2 mois. Je vous envoie le lien d'inscription par message ?`;
+      case 'mechanic':
+        return `${greet}, sur Texiar les conducteurs diagnostiquent leur panne par photo ou vocal et vous trouvent facilement${gov ? ` à ${gov}` : ''}. L'inscription de votre atelier est gratuite pendant 2 mois. Je vous partage le lien sur WhatsApp ?`;
+      case 'buyer':
+        return `${greet}, si vous cherchez une pièce auto en Tunisie, envoyez juste une photo ou la panne sur Texiar et comparez les offres de vendeurs vérifiés. C'est 100 % gratuit pour les clients. Je vous envoie le lien ?`;
+      case 'facebook_group':
+        return `${greet}, nous lançons Texiar en Tunisie pour relier propriétaires de voitures, mécaniciens et vendeurs de pièces avec diagnostic IA gratuit. Puis-je partager le lien dans votre communauté ?`;
+    }
+  }
+  const greet = first ? `عسلامة خويا ${first}` : 'عسلامة';
+  switch (category) {
+    case 'ferraille':
+      return `${greet}، نكلمك على منصة تاكسيار لقطع الغيار في تونس. الحرفاء يبعثولك تصويرة القطعة ولا رقم الشاسي${gov ? ` في ${gov}` : ''} وتوصلك الطلبات ديريكت لتاليفونك. التسجيل مجاني شهرين${shop ? ` لمحل ${shop}` : ''}. نبعثلك الرابط على الواتساب تشوفو؟`;
+    case 'dealer':
+      return `${greet}، عندك منصة تاكسيار توصللك طلبات حقيقية متاع قطع غيار جديدة مصفّاة حسب الماركة والموديل في كامل تونس، بلا وسطاء. العرض مجاني شهرين في فترة الإطلاق. نبعثلك الرابط في ميساج؟`;
+    case 'mechanic':
+      return `${greet}، على منصة تاكسيار الحرفاء يشخصوا عطب الكرهبة بتصويرة ولا فوكال ويلقاو ورشتك${gov ? ` في ${gov}` : ''} بسهولة، وتنجم تزيد زباينك. التسجيل مجاني شهرين. نبعثلك الرابط على الواتساب؟`;
+    case 'buyer':
+      return `${greet}، كان تحب قطعة غيار لكرهبتك بلا تعب، ابعث تصويرة ولا وصف العطب على تاكسيار وتوصلك عروض من تجار موثقين في تونس. الاستعمال مجاني 100% للحرفاء. نبعثلك الرابط؟`;
+    case 'facebook_group':
+      return `${greet}، عملنا منصة تاكسيار في تونس تعطي تشخيص ذكي لأعطاب الكراهب وتربط الناس بتجار القطع والميكانيكيين. يعجبك نشاركو الرابط مع أعضاء الجروب؟`;
+  }
+};
+
+const base64ToBlob = (base64: string, mimeType: string): Blob => {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mimeType || 'audio/wav' });
+};
+
 export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
   lang,
   merchants = [],
@@ -160,6 +283,49 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
   const [importSource, setImportSource] = useState('');
   const [crmNotice, setCrmNotice] = useState<{ ok?: boolean; text: string } | null>(null);
   const [copiedRowId, setCopiedRowId] = useState<string | null>(null);
+  const [smsModal, setSmsModal] = useState<{
+    prospectId: string;
+    prospectStatus: ProspectStatus;
+    name: string;
+    phone: string;
+    body: string;
+    copiedField: 'none' | 'body' | 'phone' | 'both';
+    inIframe: boolean;
+  } | null>(null);
+  const [voiceModal, setVoiceModal] = useState<{
+    prospectId: string;
+    prospectStatus: ProspectStatus;
+    category: ProspectCategory;
+    name: string;
+    shopName: string;
+    governorate: string;
+    phone: string;
+    scriptLang: 'ar' | 'fr';
+    voice: TtsVoiceOption;
+    script: string;
+    generating: boolean;
+    error: string | null;
+    audioUrl: string | null;
+    audioBlob: Blob | null;
+    mimeType: string;
+    copiedScript: boolean;
+  } | null>(null);
+  const voiceAudioUrlRef = useRef<string | null>(null);
+  useEffect(() => {
+    const prev = voiceAudioUrlRef.current;
+    const next = voiceModal?.audioUrl ?? null;
+    if (prev && prev !== next) {
+      URL.revokeObjectURL(prev);
+    }
+    voiceAudioUrlRef.current = next;
+  }, [voiceModal?.audioUrl]);
+  useEffect(() => {
+    return () => {
+      if (voiceAudioUrlRef.current) {
+        URL.revokeObjectURL(voiceAudioUrlRef.current);
+      }
+    };
+  }, []);
   const [notesDrafts, setNotesDrafts] = useState<Record<string, string>>({});
   const [sourceDrafts, setSourceDrafts] = useState<Record<string, string>>({});
 
@@ -1377,14 +1543,16 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
                   const waHref = buildProspectWhatsAppUrl(p, activeCatTemplate);
                   const tgHref = getTelegramUrl(liveSettings.telegram_handle, personalizedMsg);
                   const cleanDigits = p.phone.replace(/\D/g, '');
-                  const canCall = cleanDigits.length >= 8;
-                  const smsTarget =
-                    cleanDigits.length === 8 ? `+216${cleanDigits}` : `+${cleanDigits}`;
-                  const smsBody =
-                    lang === 'ar'
-                      ? `مرحبا ${p.name || p.shopName}، أدعوك لتسجيل محلك مجاناً لمدة شهرين على Texiar (تشخيص وطلب قطع غيار في تونس): https://is.gd/HWcfFd`
-                      : `Bonjour ${p.name || p.shopName}, inscrivez-vous gratuitement 2 mois sur Texiar (pièces auto & diagnostic en Tunisie) : https://is.gd/HWcfFd`;
-                  const smsHref = `sms:${smsTarget}?body=${encodeURIComponent(smsBody)}`;
+                  const smsTarget = normalizeSmsPhone(p.phone);
+                  const canCall = cleanDigits.length >= 8 && smsTarget.length >= 9;
+                  const shortPromoUrl = getPlatformShortUrl(liveSettings.custom_promo_url);
+                  const displayName = (p.name || p.shopName || '').trim().split(/\s+/)[0] || '';
+                  const smsDefaultAr = displayName
+                    ? `مرحبا ${displayName}، سجّل مجاناً على Texiar: ${shortPromoUrl}`
+                    : `مرحبا، سجّل مجاناً على منصة Texiar لقطع الغيار: ${shortPromoUrl}`;
+                  const smsDefaultFr = displayName
+                    ? `Bonjour ${displayName}, inscrivez-vous gratuitement sur Texiar (pieces auto TN) : ${shortPromoUrl}`
+                    : `Bonjour, inscrivez-vous gratuitement sur Texiar (pieces auto TN) : ${shortPromoUrl}`;
                   const isOptOut = p.status === 'do_not_contact';
                   const isDue = isDueFollowUp(p);
                   const noteVal = notesDrafts[p.id] ?? p.notes ?? '';
@@ -1561,26 +1729,90 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
                                 <span>{copiedRowId === p.id ? '✓' : lang === 'ar' ? 'نسخ' : 'Copier'}</span>
                               </button>
                               {canCall && (
-                                <a
-                                  href={smsHref}
+                                <button
+                                  type="button"
                                   onClick={() => {
-                                    trackManualSend();
-                                    if (p.status === 'new') updateProspectStatus(p.id, 'invited');
+                                    const initialBody = lang === 'ar' ? smsDefaultAr : smsDefaultFr;
+                                    const inIframe = (() => {
+                                      try {
+                                        return window.self !== window.top;
+                                      } catch {
+                                        return true;
+                                      }
+                                    })();
+                                    setSmsModal({
+                                      prospectId: p.id,
+                                      prospectStatus: p.status,
+                                      name: p.name || p.shopName || smsTarget,
+                                      phone: smsTarget,
+                                      body: initialBody,
+                                      copiedField: 'none',
+                                      inIframe,
+                                    });
+                                    void copyTextSafe(initialBody).then((ok) => {
+                                      if (!ok) return;
+                                      setSmsModal((prev) =>
+                                        prev && prev.prospectId === p.id
+                                          ? { ...prev, copiedField: 'body' }
+                                          : prev
+                                      );
+                                    });
                                   }}
                                   title={
                                     lang === 'ar'
-                                      ? 'إرسال SMS مباشر من شريحة هاتفك (بلا API)'
-                                      : 'Envoyer un SMS depuis votre téléphone'
+                                      ? 'إرسال SMS مباشر من شريحة هاتفك أو نسخه'
+                                      : 'Envoyer un SMS depuis votre téléphone ou copier'
                                   }
-                                  className="h-7 px-2 inline-flex items-center gap-1 rounded-lg text-[11px] font-bold border border-[#0284C7]/40 bg-[#0284C7]/10 text-[#0284C7] dark:text-[#7DD3FC] hover:bg-[#0284C7]/20"
+                                  className="h-7 px-2 inline-flex items-center gap-1 rounded-lg text-[11px] font-bold border border-[#0284C7]/40 bg-[#0284C7]/10 text-[#0284C7] dark:text-[#7DD3FC] hover:bg-[#0284C7]/20 cursor-pointer"
                                 >
                                   <MessageSquareText className="w-3 h-3" />
                                   <span>SMS</span>
-                                </a>
+                                </button>
+                              )}
+                              {canCall && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const initLang: 'ar' | 'fr' = lang === 'fr' ? 'fr' : 'ar';
+                                    setVoiceModal({
+                                      prospectId: p.id,
+                                      prospectStatus: p.status,
+                                      category: pCat,
+                                      name: p.name || p.shopName || smsTarget,
+                                      shopName: p.shopName || '',
+                                      governorate: p.governorate || '',
+                                      phone: smsTarget,
+                                      scriptLang: initLang,
+                                      voice: initLang === 'fr' ? 'Kore' : 'Charon',
+                                      script: buildOutreachVoiceScript(
+                                        pCat,
+                                        p.name || '',
+                                        p.shopName || '',
+                                        p.governorate || '',
+                                        initLang
+                                      ),
+                                      generating: false,
+                                      error: null,
+                                      audioUrl: null,
+                                      audioBlob: null,
+                                      mimeType: 'audio/wav',
+                                      copiedScript: false,
+                                    });
+                                  }}
+                                  title={
+                                    lang === 'ar'
+                                      ? 'توليد فوكال دعائي بالذكاء الاصطناعي + سيناريو مكالمة'
+                                      : "Générer une note vocale IA + script d'appel"
+                                  }
+                                  className="h-7 w-7 inline-flex items-center justify-center rounded-lg border border-[#7C3AED]/40 bg-[#7C3AED]/10 text-[#7C3AED] dark:text-[#C4B5FD] hover:bg-[#7C3AED]/20 cursor-pointer"
+                                >
+                                  <Mic className="w-3 h-3" />
+                                </button>
                               )}
                               {canCall && (
                                 <a
-                                  href={`tel:${p.phone.replace(/\s+/g, '')}`}
+                                  href={`tel:${smsTarget}`}
+                                  target="_top"
                                   title={lang === 'ar' ? 'اتصال مباشر' : 'Appeler'}
                                   className="h-7 w-7 inline-flex items-center justify-center rounded-lg border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#242424] text-[#0067C0] dark:text-[#4CC2FF]"
                                 >
@@ -2068,6 +2300,579 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
           )}
         </div>
       </section>
+
+      {smsModal && (() => {
+        const stats = countSmsSegments(smsModal.body);
+        const shortPromoUrl = getPlatformShortUrl(liveSettings.custom_promo_url);
+        const firstWord = smsModal.name.trim().split(/\s+/)[0] || '';
+        const presetAr = firstWord
+          ? `مرحبا ${firstWord}، سجّل مجاناً على Texiar: ${shortPromoUrl}`
+          : `مرحبا، سجّل مجاناً على منصة Texiar: ${shortPromoUrl}`;
+        const presetFr = firstWord
+          ? `Bonjour ${firstWord}, inscrivez-vous gratuitement sur Texiar : ${shortPromoUrl}`
+          : `Bonjour, inscrivez-vous gratuitement sur Texiar : ${shortPromoUrl}`;
+        const markSmsSent = () => {
+          trackManualSend();
+          if (smsModal.prospectStatus === 'new') {
+            updateProspectStatus(smsModal.prospectId, 'invited');
+            setSmsModal((prev) => (prev ? { ...prev, prospectStatus: 'invited' } : prev));
+          }
+        };
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
+            onClick={() => setSmsModal(null)}
+          >
+            <div
+              className="w-full max-w-md rounded-2xl border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#1E1E20] shadow-2xl p-5 space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#0284C7]/12 text-[#0284C7] dark:text-[#7DD3FC] flex items-center justify-center shrink-0">
+                    <MessageSquareText className="w-4.5 h-4.5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-[#1B1B1B] dark:text-white truncate">
+                      {lang === 'ar' ? `إرسال SMS إلى ${smsModal.name}` : `SMS à ${smsModal.name}`}
+                    </h3>
+                    <div
+                      dir="ltr"
+                      className="text-xs font-mono-tabular font-semibold text-[#5C5C5C] dark:text-[#A3A3A3]"
+                    >
+                      {smsModal.phone}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSmsModal(null)}
+                  aria-label={lang === 'ar' ? 'إغلاق' : 'Fermer'}
+                  className="h-8 w-8 rounded-lg inline-flex items-center justify-center text-[#5C5C5C] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {smsModal.inIframe && (
+                <div className="p-2.5 rounded-xl border border-[#D97706]/30 bg-[#FEF3C7]/70 dark:bg-[#D97706]/15 text-[11px] text-[#92400E] dark:text-[#FCD34D] flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>
+                    {lang === 'ar'
+                      ? 'نافذة المعاينة قد تمنع فتح تطبيق الرسائل تلقائياً. تم نسخ النص لك — افتح الرابط المباشر على هاتفك أو الصق الرسالة في تطبيق Messages.'
+                      : "L'aperçu peut bloquer l'ouverture de l'application SMS. Le texte est copié : ouvrez le site sur votre téléphone ou collez-le dans Messages."}
+                  </span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-[#E2E8F0] dark:border-white/[0.1] bg-black/[0.02] dark:bg-white/[0.03]">
+                <span
+                  dir="ltr"
+                  className="text-xs font-mono-tabular font-bold text-[#1B1B1B] dark:text-white"
+                >
+                  {smsModal.phone}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void copyTextSafe(smsModal.phone).then((ok) => {
+                      if (!ok) return;
+                      setSmsModal((prev) => (prev ? { ...prev, copiedField: 'phone' } : prev));
+                    });
+                  }}
+                  className="h-7 px-2.5 rounded-lg text-[11px] font-semibold border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#2A2A2D] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  {smsModal.copiedField === 'phone' ? (
+                    <Check className="w-3 h-3 text-[#16A34A]" />
+                  ) : (
+                    <Copy className="w-3 h-3" />
+                  )}
+                  <span>
+                    {smsModal.copiedField === 'phone'
+                      ? lang === 'ar'
+                        ? 'تم النسخ'
+                        : 'Copié'
+                      : lang === 'ar'
+                        ? 'نسخ الرقم'
+                        : 'Copier n°'}
+                  </span>
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSmsModal((prev) => (prev ? { ...prev, body: presetAr } : prev))}
+                      className="h-6 px-2 rounded-md text-[10px] font-bold border border-[#D4DBE4] dark:border-white/[0.14] hover:bg-[#0284C7]/10 cursor-pointer"
+                    >
+                      {lang === 'ar' ? 'عربي (SMS واحد)' : 'AR (1 SMS)'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSmsModal((prev) => (prev ? { ...prev, body: presetFr } : prev))}
+                      className="h-6 px-2 rounded-md text-[10px] font-bold border border-[#D4DBE4] dark:border-white/[0.14] hover:bg-[#0284C7]/10 cursor-pointer"
+                    >
+                      Français
+                    </button>
+                  </div>
+                  <span
+                    className={`text-[10px] font-mono-tabular font-semibold ${
+                      stats.parts > 1
+                        ? 'text-[#B45309] dark:text-[#FBBF24]'
+                        : 'text-[#0F7B0F] dark:text-[#6CCB5F]'
+                    }`}
+                  >
+                    {stats.chars} {lang === 'ar' ? 'حرف' : 'car.'} · {stats.parts} SMS
+                  </span>
+                </div>
+                <textarea
+                  rows={3}
+                  value={smsModal.body}
+                  onChange={(e) =>
+                    setSmsModal((prev) =>
+                      prev ? { ...prev, body: e.target.value, copiedField: 'none' } : prev
+                    )
+                  }
+                  className="w-full p-2.5 text-xs rounded-xl border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#141416] text-[#1B1B1B] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0284C7]"
+                />
+                {smsModal.copiedField === 'body' && (
+                  <div className="text-[11px] font-semibold text-[#0F7B0F] dark:text-[#6CCB5F] flex items-center gap-1">
+                    <Check className="w-3.5 h-3.5" />
+                    <span>
+                      {lang === 'ar'
+                        ? 'تم نسخ نص الرسالة تلقائياً — جاهز للصق.'
+                        : 'Texte copié automatiquement — prêt à coller.'}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <a
+                  href={buildSmsHref(smsModal.phone, smsModal.body)}
+                  target="_top"
+                  onClick={() => {
+                    void copyTextSafe(smsModal.body);
+                    markSmsSent();
+                  }}
+                  className="h-9 px-3 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                >
+                  <MessageSquareText className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'فتح تطبيق الرسائل' : 'Ouvrir SMS'}</span>
+                </a>
+                <a
+                  href={buildSmsHref(smsModal.phone)}
+                  target="_top"
+                  onClick={() => {
+                    void copyTextSafe(smsModal.body);
+                    markSmsSent();
+                  }}
+                  className="h-9 px-3 rounded-xl border border-[#0284C7]/40 bg-[#0284C7]/10 text-[#0284C7] dark:text-[#7DD3FC] text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                >
+                  <Phone className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'فتح الرقم فقط (+نسخ النص)' : 'Ouvrir n° seul'}</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void copyTextSafe(smsModal.body).then((ok) => {
+                      if (!ok) return;
+                      markSmsSent();
+                      setSmsModal((prev) => (prev ? { ...prev, copiedField: 'body' } : prev));
+                    });
+                  }}
+                  className="h-9 px-3 rounded-xl border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#2A2A2D] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'نسخ الرسالة' : 'Copier message'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void copyTextSafe(`${smsModal.phone}\n${smsModal.body}`).then((ok) => {
+                      if (!ok) return;
+                      markSmsSent();
+                      setSmsModal((prev) => (prev ? { ...prev, copiedField: 'both' } : prev));
+                    });
+                  }}
+                  className="h-9 px-3 rounded-xl border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#2A2A2D] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  {smsModal.copiedField === 'both' ? (
+                    <Check className="w-3.5 h-3.5 text-[#16A34A]" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {smsModal.copiedField === 'both'
+                      ? lang === 'ar'
+                        ? 'تم نسخ الكل'
+                        : 'Tout copié'
+                      : lang === 'ar'
+                        ? 'نسخ الرقم + الرسالة'
+                        : 'Copier n° + msg'}
+                  </span>
+                </button>
+              </div>
+
+              <div className="text-[11px] text-[#5C5C5C] dark:text-[#A3A3A3] leading-relaxed">
+                {lang === 'ar'
+                  ? 'إذا ما تحلش تطبيق Messages على الحاسوب أو داخل المعاينة، استعمل زر WA أو تيليغرام أو افتح الموقع مباشرة على تاليفونك (qit-a-tn.ai.studio).'
+                  : "Si Messages ne s'ouvre pas sur PC ou dans l'aperçu, utilisez WhatsApp/Telegram ou ouvrez qit-a-tn.ai.studio directement sur votre téléphone."}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {voiceModal && (() => {
+        const wordCount = voiceModal.script.trim() ? voiceModal.script.trim().split(/\s+/).length : 0;
+        const estSeconds = Math.max(5, Math.round(wordCount / 2.2));
+        const markVoiceSent = () => {
+          trackManualSend();
+          if (voiceModal.prospectStatus === 'new') {
+            updateProspectStatus(voiceModal.prospectId, 'invited');
+            setVoiceModal((prev) => (prev ? { ...prev, prospectStatus: 'invited' } : prev));
+          }
+        };
+        const handleGenerateVoice = async () => {
+          if (!adminToken) {
+            setVoiceModal((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    error:
+                      lang === 'ar'
+                        ? 'يرجى تسجيل دخول الإدارة أولاً لتوليد الفوكال الصوتي.'
+                        : "Connectez-vous en tant qu'admin pour générer la note vocale.",
+                  }
+                : prev
+            );
+            return;
+          }
+          setVoiceModal((prev) =>
+            prev
+              ? { ...prev, generating: true, error: null, audioUrl: null, audioBlob: null }
+              : prev
+          );
+          try {
+            const resp = await fetch('/api/outreach-voice', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${adminToken}`,
+              },
+              body: JSON.stringify({
+                script: voiceModal.script,
+                lang: voiceModal.scriptLang,
+                voice: voiceModal.voice,
+              }),
+            });
+            const data = (await resp.json()) as {
+              ok?: boolean;
+              audioBase64?: string;
+              mimeType?: string;
+              error?: string;
+            };
+            if (!resp.ok || !data.ok || !data.audioBase64) {
+              const errMsg =
+                data.error === 'GEMINI_NOT_CONFIGURED'
+                  ? lang === 'ar'
+                    ? 'خدمة توليد الصوت غير مفعلة على الخادم حالياً.'
+                    : 'Service TTS non configuré.'
+                  : data.error === 'ADMIN_AUTH_REQUIRED'
+                    ? lang === 'ar'
+                      ? 'انتهت جلسة الإدارة — يرجى إعادة تسجيل الدخول.'
+                      : 'Session admin expirée — reconnectez-vous.'
+                    : data.error === 'SCRIPT_TOO_SHORT'
+                      ? lang === 'ar'
+                        ? 'النص قصير جداً.'
+                        : 'Texte trop court.'
+                      : data.error || (lang === 'ar' ? 'تعذر توليد الصوت.' : 'Échec de génération.');
+              setVoiceModal((prev) =>
+                prev ? { ...prev, generating: false, error: errMsg } : prev
+              );
+              return;
+            }
+            const mime = data.mimeType || 'audio/wav';
+            const blob = base64ToBlob(data.audioBase64, mime);
+            const url = URL.createObjectURL(blob);
+            setVoiceModal((prev) =>
+              prev && prev.prospectId === voiceModal.prospectId
+                ? { ...prev, generating: false, audioUrl: url, audioBlob: blob, mimeType: mime, error: null }
+                : prev
+            );
+          } catch (err) {
+            setVoiceModal((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    generating: false,
+                    error:
+                      err instanceof Error
+                        ? err.message
+                        : lang === 'ar'
+                          ? 'خطأ في الاتصال بالخادم.'
+                          : 'Erreur réseau.',
+                  }
+                : prev
+            );
+          }
+        };
+        const handleShareVoice = async () => {
+          if (!voiceModal.audioBlob) return;
+          const fileName = `texiar-voice-${voiceModal.prospectId.slice(0, 8)}.wav`;
+          const file = new File([voiceModal.audioBlob], fileName, {
+            type: voiceModal.mimeType || 'audio/wav',
+          });
+          if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
+            try {
+              await navigator.share({
+                files: [file],
+                title: `Texiar — ${voiceModal.name}`,
+              });
+              markVoiceSent();
+              return;
+            } catch {
+              // User cancelled or share unsupported
+            }
+          }
+          // Fallback: trigger download
+          if (voiceModal.audioUrl) {
+            const a = document.createElement('a');
+            a.href = voiceModal.audioUrl;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            markVoiceSent();
+          }
+        };
+        const switchScriptLang = (nextLang: 'ar' | 'fr') => {
+          setVoiceModal((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  scriptLang: nextLang,
+                  voice: nextLang === 'fr' ? 'Kore' : 'Charon',
+                  script: buildOutreachVoiceScript(
+                    prev.category,
+                    prev.name,
+                    prev.shopName,
+                    prev.governorate,
+                    nextLang
+                  ),
+                  error: null,
+                }
+              : prev
+          );
+        };
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
+            onClick={() => setVoiceModal(null)}
+          >
+            <div
+              className="w-full max-w-lg rounded-2xl border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#1E1E20] shadow-2xl p-5 space-y-4 max-h-[92vh] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#7C3AED]/12 text-[#7C3AED] dark:text-[#C4B5FD] flex items-center justify-center shrink-0">
+                    <Volume2 className="w-4.5 h-4.5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-[#1B1B1B] dark:text-white truncate">
+                      {lang === 'ar'
+                        ? `فوكال دعائي وسيناريو مكالمة — ${voiceModal.name}`
+                        : `Note vocale IA & script — ${voiceModal.name}`}
+                    </h3>
+                    <div
+                      dir="ltr"
+                      className="text-xs font-mono-tabular font-semibold text-[#5C5C5C] dark:text-[#A3A3A3]"
+                    >
+                      {voiceModal.phone}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setVoiceModal(null)}
+                  aria-label={lang === 'ar' ? 'إغلاق' : 'Fermer'}
+                  className="h-8 w-8 rounded-lg inline-flex items-center justify-center text-[#5C5C5C] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => switchScriptLang('ar')}
+                    className={`h-7 px-2.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                      voiceModal.scriptLang === 'ar'
+                        ? 'bg-[#7C3AED] text-white border-[#7C3AED]'
+                        : 'border-[#D4DBE4] dark:border-white/[0.14] text-[#475569] dark:text-[#CBD5E1]'
+                    }`}
+                  >
+                    {lang === 'ar' ? 'دارجة تونسية' : 'Arabe TN'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchScriptLang('fr')}
+                    className={`h-7 px-2.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                      voiceModal.scriptLang === 'fr'
+                        ? 'bg-[#7C3AED] text-white border-[#7C3AED]'
+                        : 'border-[#D4DBE4] dark:border-white/[0.14] text-[#475569] dark:text-[#CBD5E1]'
+                    }`}
+                  >
+                    Français
+                  </button>
+                </div>
+                <select
+                  value={voiceModal.voice}
+                  onChange={(e) =>
+                    setVoiceModal((prev) =>
+                      prev ? { ...prev, voice: e.target.value as TtsVoiceOption } : prev
+                    )
+                  }
+                  aria-label={lang === 'ar' ? 'اختيار الصوت' : 'Voix'}
+                  className="h-7 px-2 rounded-lg border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#141416] text-[11px] font-semibold"
+                >
+                  {TTS_VOICE_OPTIONS.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {lang === 'ar' ? v.ar : v.fr}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] text-[#5C5C5C] dark:text-[#A3A3A3]">
+                  <span className="font-semibold">
+                    {lang === 'ar' ? 'سيناريو جاهز (مكالمة أو فوكال):' : "Script d'appel / note vocale :"}
+                  </span>
+                  <span className="font-mono-tabular">
+                    ~{estSeconds}s · {voiceModal.script.length}/700
+                  </span>
+                </div>
+                <textarea
+                  rows={4}
+                  maxLength={700}
+                  dir={voiceModal.scriptLang === 'ar' ? 'rtl' : 'ltr'}
+                  value={voiceModal.script}
+                  onChange={(e) =>
+                    setVoiceModal((prev) =>
+                      prev ? { ...prev, script: e.target.value, copiedScript: false } : prev
+                    )
+                  }
+                  className="w-full p-3 text-xs leading-relaxed rounded-xl border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#141416] text-[#1B1B1B] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7C3AED]"
+                />
+              </div>
+
+              {voiceModal.error && (
+                <div className="p-2.5 rounded-xl border border-[#DC2626]/30 bg-[#DC2626]/10 text-[11px] font-semibold text-[#B91C1C] dark:text-[#FCA5A5] flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{voiceModal.error}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  disabled={voiceModal.generating}
+                  onClick={() => void handleGenerateVoice()}
+                  className="sm:col-span-2 h-9 px-3 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-60 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  {voiceModal.generating ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {voiceModal.generating
+                      ? lang === 'ar'
+                        ? 'جارٍ توليد الصوت...'
+                        : 'Génération...'
+                      : lang === 'ar'
+                        ? 'توليد الفوكال بالذكاء الاصطناعي'
+                        : 'Générer note vocale IA'}
+                  </span>
+                </button>
+                <a
+                  href={`tel:${voiceModal.phone}`}
+                  target="_top"
+                  onClick={() => markVoiceSent()}
+                  className="h-9 px-3 rounded-xl border border-[#0067C0]/40 bg-[#0067C0]/10 text-[#0067C0] dark:text-[#4CC2FF] text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                >
+                  <Phone className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'اتصال الآن' : 'Appeler'}</span>
+                </a>
+              </div>
+
+              {voiceModal.audioUrl && (
+                <div className="p-3 rounded-xl border border-[#7C3AED]/25 bg-[#7C3AED]/[0.06] space-y-2.5">
+                  <audio controls src={voiceModal.audioUrl} className="w-full h-9" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleShareVoice()}
+                      className="flex-1 min-w-[130px] h-8 px-3 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Share2 className="w-3.5 h-3.5" />
+                      <span>
+                        {lang === 'ar' ? 'مشاركة لواتساب / تيليغرام' : 'Partager (WA / TG)'}
+                      </span>
+                    </button>
+                    <a
+                      href={voiceModal.audioUrl}
+                      download={`texiar-voice-${voiceModal.prospectId.slice(0, 8)}.wav`}
+                      onClick={() => markVoiceSent()}
+                      className="h-8 px-3 rounded-lg border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#2A2A2D] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>{lang === 'ar' ? 'تحميل WAV' : 'Télécharger'}</span>
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void copyTextSafe(voiceModal.script).then((ok) => {
+                      if (!ok) return;
+                      setVoiceModal((prev) => (prev ? { ...prev, copiedScript: true } : prev));
+                    });
+                  }}
+                  className="text-[11px] font-semibold text-[#0067C0] dark:text-[#4CC2FF] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                >
+                  {voiceModal.copiedScript ? (
+                    <Check className="w-3 h-3 text-[#16A34A]" />
+                  ) : (
+                    <Copy className="w-3 h-3" />
+                  )}
+                  <span>
+                    {voiceModal.copiedScript
+                      ? lang === 'ar'
+                        ? 'تم نسخ السيناريو'
+                        : 'Script copié'
+                      : lang === 'ar'
+                        ? 'نسخ نص السيناريو'
+                        : 'Copier le script'}
+                  </span>
+                </button>
+                <span className="text-[10px] text-[#5C5C5C] dark:text-[#A3A3A3]">
+                  {lang === 'ar' ? 'بلاش مصروف اتصالات (0 دينار)' : '0 DT de télécom'}
+                </span>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       <QrInviteCardModal open={showQrModal} onClose={() => setShowQrModal(false)} lang={lang} />
     </div>
