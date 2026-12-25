@@ -891,6 +891,11 @@ export const AdminFacebookGroupsTab: React.FC<AdminFacebookGroupsTabProps> = ({
 
   const [savedSearch, setSavedSearch] = useState('');
   const [savedStatusFilter, setSavedStatusFilter] = useState<'all' | ProspectStatus>('all');
+  useEffect(() => {
+    const onFocusUnposted = () => setSavedStatusFilter('new');
+    window.addEventListener('texiar:focus-fb-unposted', onFocusUnposted);
+    return () => window.removeEventListener('texiar:focus-fb-unposted', onFocusUnposted);
+  }, []);
   const [showAddForm, setShowAddForm] = useState(false);
   const [groupName, setGroupName] = useState('');
   const [groupUrl, setGroupUrl] = useState('');
@@ -2052,7 +2057,7 @@ ${freeNoteAr}
       )}
 
       {/* SECTION 3: Curated Tunisian Facebook Groups Discovery Map */}
-      <section className="fluent-card rounded-2xl p-5 sm:p-6 space-y-4">
+      <section id="admin-fb-50-map" className="fluent-card rounded-2xl p-5 sm:p-6 space-y-4 scroll-mt-24">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[#E2E8F0] dark:border-white/[0.08] pb-4">
           <div className="space-y-1">
             <h2 className="text-base sm:text-lg font-bold text-[#1B1B1B] dark:text-[#F5F5F5] flex items-center gap-2">
@@ -2311,7 +2316,7 @@ ${freeNoteAr}
       </section>
 
       {/* SECTION 4: Saved Facebook Groups Library (Persisted in Firestore) */}
-      <section className="fluent-card rounded-2xl p-5 sm:p-6 space-y-4">
+      <section id="admin-fb-saved-groups" className="fluent-card rounded-2xl p-5 sm:p-6 space-y-4 scroll-mt-24">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[#E2E8F0] dark:border-white/[0.08] pb-4">
           <div className="space-y-1">
             <h2 className="text-base sm:text-lg font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">

@@ -265,6 +265,11 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
 
   // Filters & Quick Add
   const [statusFilter, setStatusFilter] = useState<'all' | 'due_today' | ProspectStatus>('all');
+  useEffect(() => {
+    const onFocusNew = () => setStatusFilter('new');
+    window.addEventListener('texiar:focus-outreach-new', onFocusNew);
+    return () => window.removeEventListener('texiar:focus-outreach-new', onFocusNew);
+  }, []);
   const [categoryFilter, setCategoryFilter] = useState<'all' | ProspectCategory>('all');
   const [govFilter, setGovFilter] = useState<string>('all');
   const [sourceFilter, setSourceFilter] = useState<string>('all');
@@ -1192,7 +1197,7 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
       )}
 
       {/* Section 1: Prospects Table + Bulk Import */}
-      <section className="fluent-card rounded-2xl overflow-hidden">
+      <section id="admin-outreach-table" className="fluent-card rounded-2xl overflow-hidden scroll-mt-24">
         <div className="p-5 border-b border-[#E2E8F0] dark:border-white/[0.08] space-y-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5 min-w-0">

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -345,10 +345,94 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
     settingsActionCount +
     advancedActionCount;
 
+  const spotlightTimerRef = useRef<number | null>(null);
+  const spotlightElRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (spotlightTimerRef.current) window.clearTimeout(spotlightTimerRef.current);
+      spotlightElRef.current?.classList.remove('admin-spotlight');
+    };
+  }, []);
+
+  const scrollAndSpotlight = (anchorId: string) => {
+    window.setTimeout(() => {
+      const el = document.getElementById(anchorId);
+      if (!el) return;
+      if (spotlightTimerRef.current) window.clearTimeout(spotlightTimerRef.current);
+      spotlightElRef.current?.classList.remove('admin-spotlight');
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // Re-trigger animation cleanly even if clicking the same target again
+      void el.offsetWidth;
+      el.classList.add('admin-spotlight');
+      spotlightElRef.current = el;
+      spotlightTimerRef.current = window.setTimeout(() => {
+        el.classList.remove('admin-spotlight');
+        if (spotlightElRef.current === el) spotlightElRef.current = null;
+      }, 3600);
+    }, 120);
+  };
+
+  const focusTabUrgentTarget = (tabId: typeof adminTab) => {
+    if (['billing_d17', 'escrow_sales', 'campaigns'].includes(tabId)) {
+      setShowAdvancedTabs(true);
+    }
+    selectAdminTab(tabId);
+    let anchorId = 'admin-owner-hub-section';
+    switch (tabId) {
+      case 'ferraille':
+        if (pendingMerchantsCount > 0) setStatusFilter('pending');
+        anchorId = 'admin-ferraille-section';
+        break;
+      case 'mechanics':
+        if (pendingMechanicsCount > 0) setMechStatusFilter('pending');
+        anchorId = 'admin-mechanics-section';
+        break;
+      case 'outreach_ai':
+        if (outreachNewCount > 0) {
+          window.setTimeout(() => {
+            window.dispatchEvent(new CustomEvent('texiar:focus-outreach-new'));
+          }, 80);
+        }
+        anchorId = 'admin-outreach-table';
+        break;
+      case 'fb_groups':
+        if (fbGroupsUnpostedCount > 0) {
+          window.setTimeout(() => {
+            window.dispatchEvent(new CustomEvent('texiar:focus-fb-unposted'));
+          }, 80);
+          anchorId = 'admin-fb-saved-groups';
+        } else {
+          anchorId = 'admin-fb-50-map';
+        }
+        break;
+      case 'platform_settings':
+        if (settingsHealth.telegramWebhookDisconnected) {
+          anchorId = 'admin-settings-telegram';
+        } else if (settingsHealth.biometricMissing) {
+          anchorId = 'admin-settings-biometric';
+        } else {
+          anchorId = 'admin-settings-telegram';
+        }
+        break;
+      case 'billing_d17':
+        anchorId = 'admin-billing-section';
+        break;
+      case 'escrow_sales':
+        anchorId = 'admin-escrow-section';
+        break;
+      default:
+        anchorId = 'admin-owner-hub-section';
+        break;
+    }
+    scrollAndSpotlight(anchorId);
+  };
+
   const interventionTargets = useMemo(() => {
     const list: Array<{
       id: typeof adminTab;
       label: string;
+      hint: string;
       count: number;
       onClick: () => void;
     }> = [];
@@ -356,76 +440,96 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
       list.push({
         id: 'owner_hub',
         label: lang === 'ar' ? 'القيادة والطلبات' : 'Pilotage',
+        hint:
+          lang === 'ar'
+            ? `عندك ${ownerHubActionCount} عناصر في القيادة (طلبات مفتوحة بلا عروض أو منشورات مبرمجة).`
+            : `${ownerHubActionCount} action(s) dans Pilotage & Auto-Promo.`,
         count: ownerHubActionCount,
-        onClick: () => selectAdminTab('owner_hub'),
+        onClick: () => focusTabUrgentTarget('owner_hub'),
       });
     }
     if (pendingMerchantsCount > 0) {
       list.push({
         id: 'ferraille',
         label: lang === 'ar' ? 'فيراي قيد المراجعة' : 'Ferrailles',
+        hint:
+          lang === 'ar'
+            ? `يوجد ${pendingMerchantsCount} محل فيراي بانتظار القبول أو الرفض (صفّينا الجدول على «قيد المراجعة» تلقائياً).`
+            : `${pendingMerchantsCount} ferraille(s) en attente de validation.`,
         count: pendingMerchantsCount,
-        onClick: () => {
-          setStatusFilter('pending');
-          selectAdminTab('ferraille');
-        },
+        onClick: () => focusTabUrgentTarget('ferraille'),
       });
     }
     if (pendingMechanicsCount > 0) {
       list.push({
         id: 'mechanics',
         label: lang === 'ar' ? 'ورشات قيد المراجعة' : 'Mécaniciens',
+        hint:
+          lang === 'ar'
+            ? `يوجد ${pendingMechanicsCount} ورشة ميكانيك بانتظار الموافقة (صفّينا الجدول تلقائياً).`
+            : `${pendingMechanicsCount} atelier(s) en attente de validation.`,
         count: pendingMechanicsCount,
-        onClick: () => {
-          setMechStatusFilter('pending');
-          selectAdminTab('mechanics');
-        },
+        onClick: () => focusTabUrgentTarget('mechanics'),
       });
     }
     if (outreachNewCount > 0) {
       list.push({
         id: 'outreach_ai',
         label: lang === 'ar' ? 'الاستقطاب' : 'Outreach',
+        hint:
+          lang === 'ar'
+            ? `يوجد ${outreachNewCount} جهة اتصال جديدة بانتظار مراسلتها (واتساب / SMS / فوكال).`
+            : `${outreachNewCount} contact(s) nouveau(x) à contacter.`,
         count: outreachNewCount,
-        onClick: () => selectAdminTab('outreach_ai'),
+        onClick: () => focusTabUrgentTarget('outreach_ai'),
       });
     }
     if (fbGroupsUnpostedCount > 0) {
       list.push({
         id: 'fb_groups',
         label: lang === 'ar' ? 'مجموعات فيسبوك' : 'Groupes FB',
+        hint:
+          lang === 'ar'
+            ? `عندك ${fbGroupsUnpostedCount} مجموعة محفوظة لم تنشر فيها بعد.`
+            : `${fbGroupsUnpostedCount} groupe(s) enregistré(s) non publié(s).`,
         count: fbGroupsUnpostedCount,
-        onClick: () => selectAdminTab('fb_groups'),
+        onClick: () => focusTabUrgentTarget('fb_groups'),
       });
     }
     if (settingsActionCount > 0) {
       list.push({
         id: 'platform_settings',
         label: lang === 'ar' ? 'الإعدادات' : 'Paramètres',
+        hint:
+          lang === 'ar'
+            ? `المطلوب الآن: ${settingsActionItems.map((i) => i.label).join(' · ')}.`
+            : `Action requise : ${settingsActionItems.map((i) => i.label).join(' · ')}.`,
         count: settingsActionCount,
-        onClick: () => selectAdminTab('platform_settings'),
+        onClick: () => focusTabUrgentTarget('platform_settings'),
       });
     }
     if (pendingD17Count > 0) {
       list.push({
         id: 'billing_d17',
         label: lang === 'ar' ? 'تأكيد D17' : 'D17',
+        hint:
+          lang === 'ar'
+            ? `يوجد ${pendingD17Count} عملية دفع D17 بانتظار التأكيد.`
+            : `${pendingD17Count} paiement(s) D17 à confirmer.`,
         count: pendingD17Count,
-        onClick: () => {
-          setShowAdvancedTabs(true);
-          selectAdminTab('billing_d17');
-        },
+        onClick: () => focusTabUrgentTarget('billing_d17'),
       });
     }
     if (escrowActiveCount > 0) {
       list.push({
         id: 'escrow_sales',
         label: lang === 'ar' ? 'الوساطة' : 'Escrow',
+        hint:
+          lang === 'ar'
+            ? `يوجد ${escrowActiveCount} طلب وساطة (Escrow) قيد المتابعة.`
+            : `${escrowActiveCount} commande(s) Escrow active(s).`,
         count: escrowActiveCount,
-        onClick: () => {
-          setShowAdvancedTabs(true);
-          selectAdminTab('escrow_sales');
-        },
+        onClick: () => focusTabUrgentTarget('escrow_sales'),
       });
     }
     return list;
@@ -436,10 +540,18 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
     outreachNewCount,
     fbGroupsUnpostedCount,
     settingsActionCount,
+    settingsActionItems,
     pendingD17Count,
     escrowActiveCount,
+    settingsHealth.telegramWebhookDisconnected,
+    settingsHealth.biometricMissing,
     lang,
   ]);
+
+  const activeTabUrgentInfo = useMemo(
+    () => interventionTargets.find((item) => item.id === adminTab) || null,
+    [interventionTargets, adminTab]
+  );
 
   const renderUrgentBadge = (count: number) =>
     count > 0 ? (
@@ -872,17 +984,21 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                 : 'Éléments nécessitant votre attention :'}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {interventionTargets.slice(0, 4).map((item) => (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            {interventionTargets.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={item.onClick}
-                className="font-semibold text-[#1B1B1B] dark:text-[#F5F5F5] hover:text-[#0067C0] dark:hover:text-[#4CC2FF] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                className="font-semibold text-[#1B1B1B] dark:text-[#F5F5F5] hover:text-[#D13438] dark:hover:text-[#FF99A4] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                title={item.hint}
               >
                 <span>{item.label}</span>
-                <span className="font-mono-tabular text-[#D13438] dark:text-[#FF99A4]">
+                <span className="font-mono-tabular text-[#D13438] dark:text-[#FF99A4] font-bold">
                   ({item.count})
+                </span>
+                <span aria-hidden="true" className="text-[11px] opacity-70">
+                  {lang === 'ar' ? '↙' : '↘'}
                 </span>
               </button>
             ))}
@@ -943,7 +1059,11 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => selectAdminTab(tab.id as typeof adminTab)}
+                onClick={() =>
+                  tab.urgentCount > 0
+                    ? focusTabUrgentTarget(tab.id as typeof adminTab)
+                    : selectAdminTab(tab.id as typeof adminTab)
+                }
                 className={`min-h-[38px] px-3 py-1.5 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold max-w-full text-center transition-colors cursor-pointer ${
                   isActive
                     ? 'bg-[#0067C0] text-white dark:bg-[#4CC2FF] dark:text-[#0B192C] shadow-xs'
@@ -1061,7 +1181,11 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => selectAdminTab(tab.id as typeof adminTab)}
+                  onClick={() =>
+                    tab.urgentCount > 0
+                      ? focusTabUrgentTarget(tab.id as typeof adminTab)
+                      : selectAdminTab(tab.id as typeof adminTab)
+                  }
                   className={`min-h-[36px] px-3 py-1.5 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold max-w-full text-center transition-colors cursor-pointer ${
                     isActive
                       ? 'bg-[#0067C0] text-white dark:bg-[#4CC2FF] dark:text-[#0B192C]'
@@ -1089,6 +1213,25 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
           </div>
         )}
       </div>
+
+      {/* Inline Active-Tab Urgent Spotlight Guide */}
+      {activeTabUrgentInfo && (
+        <div className="rounded-xl border border-[#D13438]/30 bg-[#D13438]/[0.06] dark:bg-[#D13438]/[0.12] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 text-[#A4262C] dark:text-[#FF99A4] font-semibold">
+            <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#D13438] text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums shrink-0">
+              {activeTabUrgentInfo.count}
+            </span>
+            <span>{activeTabUrgentInfo.hint}</span>
+          </div>
+          <button
+            type="button"
+            onClick={activeTabUrgentInfo.onClick}
+            className="h-7 px-3 rounded-lg bg-[#D13438] hover:bg-[#B4272B] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+          >
+            <span>{lang === 'ar' ? 'خذني للمكان مباشرة ↓' : 'Aller directement ↓'}</span>
+          </button>
+        </div>
+      )}
 
       {/* Executive KPI Strip */}
       {(adminTab === 'all' || adminTab === 'kpis') && (
@@ -1221,7 +1364,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
 
       {/* Merchant Verification Management Table (Ferraille & Parts Shops Directory) */}
       {(adminTab === 'all' || adminTab === 'ferraille') && (
-      <section className="fluent-card rounded-xl overflow-hidden">
+      <section id="admin-ferraille-section" className="fluent-card rounded-xl overflow-hidden scroll-mt-24">
         <div className="p-5 border-b border-[#E2E8F0] dark:border-white/[0.08] space-y-3.5">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -1626,7 +1769,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
 
       {/* Mechanics & Garages Verification Table */}
       {(adminTab === 'all' || adminTab === 'mechanics') && (
-      <section className="fluent-card rounded-xl overflow-hidden">
+      <section id="admin-mechanics-section" className="fluent-card rounded-xl overflow-hidden scroll-mt-24">
         <div className="p-5 border-b border-[#E2E8F0] dark:border-white/[0.08] space-y-3.5">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -2375,17 +2518,21 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
 
       {/* Tab A: D17 Subscriptions & Manual Approvals */}
       {(adminTab === 'all' || adminTab === 'billing_d17') && (
-        <AdminSubscriptionsTab
-          lang={lang}
-          merchants={merchants}
-          adminEmail={adminEmail}
-          adminToken={adminToken}
-        />
+        <div id="admin-billing-section" className="scroll-mt-24 rounded-2xl">
+          <AdminSubscriptionsTab
+            lang={lang}
+            merchants={merchants}
+            adminEmail={adminEmail}
+            adminToken={adminToken}
+          />
+        </div>
       )}
 
       {/* Tab B: Safe Sales Escrow & Commissions */}
       {(adminTab === 'all' || adminTab === 'escrow_sales') && (
-        <AdminEscrowTab lang={lang} />
+        <div id="admin-escrow-section" className="scroll-mt-24 rounded-2xl">
+          <AdminEscrowTab lang={lang} />
+        </div>
       )}
 
       {/* Tab C: Auto-Outreach & AI Bot */}
@@ -2418,6 +2565,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
 
       {/* Owner Personal Command & Autonomous Targeted Advertising Hub */}
       {(adminTab === 'all' || adminTab === 'owner_hub') && (
+        <div id="admin-owner-hub-section" className="scroll-mt-24 rounded-2xl">
         <AdminAutoPromoTab
           lang={lang}
           merchants={merchants}
@@ -2433,6 +2581,7 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
             selectAdminTab(target);
           }}
         />
+        </div>
       )}
 
       {/* Platform Settings Tab */}
