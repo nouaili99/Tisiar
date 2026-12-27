@@ -124,10 +124,25 @@ const CATEGORY_OPTIONS: ProspectCategory[] = [
 const normalizeSmsPhone = (raw: string): string => {
   const digits = raw.replace(/\D/g, '');
   if (!digits) return '';
+  if (digits.startsWith('00216') && digits.length === 13) return digits.slice(5);
+  if (digits.startsWith('216') && digits.length === 11) return digits.slice(3);
+  if (digits.length === 8) return digits;
   if (digits.startsWith('00')) return `+${digits.slice(2)}`;
-  if (digits.length === 8) return `+216${digits}`;
-  if (digits.startsWith('216') && digits.length === 11) return `+${digits}`;
   return `+${digits}`;
+};
+
+const stripSmsProtocol = (url: string): string =>
+  url.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+
+const isTunisianLandline = (phone: string): boolean => {
+  const digits = phone.replace(/\D/g, '');
+  const local =
+    digits.startsWith('00216') && digits.length === 13
+      ? digits.slice(5)
+      : digits.startsWith('216') && digits.length === 11
+        ? digits.slice(3)
+        : digits;
+  return local.length === 8 && local.startsWith('7');
 };
 
 const isIosDevice = (): boolean => {
@@ -1667,12 +1682,14 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
                   const tgHref = getTelegramUrl(liveSettings.telegram_handle, personalizedMsg);
                   const cleanDigits = p.phone.replace(/\D/g, '');
                   const smsTarget = normalizeSmsPhone(p.phone);
-                  const canCall = cleanDigits.length >= 8 && smsTarget.length >= 9;
-                  const shortPromoUrl = getPlatformShortUrl(liveSettings.custom_promo_url);
+                  const canCall = cleanDigits.length >= 8 && smsTarget.length >= 8;
+                  const shortPromoUrl = stripSmsProtocol(
+                    getPlatformShortUrl(liveSettings.custom_promo_url)
+                  );
                   const displayName = (p.name || p.shopName || '').trim().split(/\s+/)[0] || '';
                   const smsDefaultAr = displayName
                     ? `مرحبا ${displayName}، سجّل مجاناً على Texiar: ${shortPromoUrl}`
-                    : `مرحبا، سجّل مجاناً على منصة Texiar لقطع الغيار: ${shortPromoUrl}`;
+                    : `مرحبا، سجّل مجاناً على Texiar لقطع الغيار: ${shortPromoUrl}`;
                   const smsDefaultFr = displayName
                     ? `Bonjour ${displayName}, inscrivez-vous gratuitement sur Texiar (pieces auto TN) : ${shortPromoUrl}`
                     : `Bonjour, inscrivez-vous gratuitement sur Texiar (pieces auto TN) : ${shortPromoUrl}`;
@@ -1805,9 +1822,9 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
                         </select>
                       </td>
                       <td className="py-3 px-4">
-                        <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                           {isOptOut ? (
-                            <span className="h-7 px-2 inline-flex items-center gap-1 rounded-lg text-[10px] font-bold border border-[#DC2626]/35 bg-[#DC2626]/10 text-[#B91C1C] dark:text-[#FCA5A5]">
+                            <span className="h-7 px-2 inline-flex items-center gap-1 rounded-full text-[10px] font-bold border border-[#DC2626]/35 bg-[#DC2626]/10 text-[#B91C1C] dark:text-[#FCA5A5]">
                               <ShieldBan className="w-3 h-3" />
                               <span>{lang === 'ar' ? 'محظور مراسلة' : 'Opt-out'}</span>
                             </span>
@@ -1822,11 +1839,11 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
                                     trackManualSend();
                                     if (p.status === 'new') updateProspectStatus(p.id, 'invited');
                                   }}
+                                  aria-label={lang === 'ar' ? 'واتساب' : 'WhatsApp'}
                                   title={lang === 'ar' ? 'إرسال رسالة مخصّصة للفئة عبر واتساب' : 'Envoyer via WhatsApp'}
-                                  className="h-7 px-2 inline-flex items-center gap-1 rounded-lg text-[11px] font-bold bg-[#16A34A] hover:bg-[#15803D] text-white shadow-xs"
+                                  className="h-7 w-7 inline-flex items-center justify-center rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white shadow-xs transition-transform hover:scale-105"
                                 >
-                                  <MessageCircle className="w-3 h-3" />
-                                  <span>WA</span>
+                                  <MessageCircle className="w-3.5 h-3.5" />
                                 </a>
                               )}
                               <button
@@ -1845,17 +1862,21 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
                                     1500
                                   );
                                 }}
+                                aria-label={lang === 'ar' ? 'نسخ الرسالة' : 'Copier'}
                                 title={lang === 'ar' ? 'نسخ نص مخصّص ومنوّع للفئة' : 'Copier le message personnalisé'}
-                                className="h-7 px-2 inline-flex items-center gap-1 rounded-lg text-[11px] font-semibold border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#242424] text-[#1B1B1B] dark:text-white cursor-pointer"
+                                className="h-7 w-7 inline-flex items-center justify-center rounded-full border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#242424] text-[#1B1B1B] dark:text-white cursor-pointer transition-transform hover:scale-105"
                               >
-                                <Copy className="w-3 h-3" />
-                                <span>{copiedRowId === p.id ? '✓' : lang === 'ar' ? 'نسخ' : 'Copier'}</span>
+                                {copiedRowId === p.id ? (
+                                  <Check className="w-3.5 h-3.5 text-[#16A34A]" />
+                                ) : (
+                                  <Copy className="w-3.5 h-3.5" />
+                                )}
                               </button>
                               {canCall && (
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    const initialBody = lang === 'ar' ? smsDefaultAr : smsDefaultFr;
+                                    const initialBody = smsDefaultFr;
                                     const inIframe = (() => {
                                       try {
                                         return window.self !== window.top;
@@ -1881,15 +1902,15 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
                                       );
                                     });
                                   }}
+                                  aria-label="SMS"
                                   title={
                                     lang === 'ar'
                                       ? 'إرسال SMS مباشر من شريحة هاتفك أو نسخه'
                                       : 'Envoyer un SMS depuis votre téléphone ou copier'
                                   }
-                                  className="h-7 px-2 inline-flex items-center gap-1 rounded-lg text-[11px] font-bold border border-[#0284C7]/40 bg-[#0284C7]/10 text-[#0284C7] dark:text-[#7DD3FC] hover:bg-[#0284C7]/20 cursor-pointer"
+                                  className="h-7 w-7 inline-flex items-center justify-center rounded-full border border-[#0284C7]/40 bg-[#0284C7]/10 text-[#0284C7] dark:text-[#7DD3FC] hover:bg-[#0284C7]/20 cursor-pointer transition-transform hover:scale-105"
                                 >
-                                  <MessageSquareText className="w-3 h-3" />
-                                  <span>SMS</span>
+                                  <MessageSquareText className="w-3.5 h-3.5" />
                                 </button>
                               )}
                               {canCall && (
@@ -1922,24 +1943,26 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
                                       copiedScript: false,
                                     });
                                   }}
+                                  aria-label={lang === 'ar' ? 'رسالة صوتية' : 'Note vocale'}
                                   title={
                                     lang === 'ar'
                                       ? 'توليد فوكال دعائي بالذكاء الاصطناعي + سيناريو مكالمة'
                                       : "Générer une note vocale IA + script d'appel"
                                   }
-                                  className="h-7 w-7 inline-flex items-center justify-center rounded-lg border border-[#7C3AED]/40 bg-[#7C3AED]/10 text-[#7C3AED] dark:text-[#C4B5FD] hover:bg-[#7C3AED]/20 cursor-pointer"
+                                  className="h-7 w-7 inline-flex items-center justify-center rounded-full border border-[#7C3AED]/40 bg-[#7C3AED]/10 text-[#7C3AED] dark:text-[#C4B5FD] hover:bg-[#7C3AED]/20 cursor-pointer transition-transform hover:scale-105"
                                 >
-                                  <Mic className="w-3 h-3" />
+                                  <Mic className="w-3.5 h-3.5" />
                                 </button>
                               )}
                               {canCall && (
                                 <a
                                   href={`tel:${smsTarget}`}
                                   target="_top"
+                                  aria-label={lang === 'ar' ? 'اتصال مباشر' : 'Appeler'}
                                   title={lang === 'ar' ? 'اتصال مباشر' : 'Appeler'}
-                                  className="h-7 w-7 inline-flex items-center justify-center rounded-lg border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#242424] text-[#0067C0] dark:text-[#4CC2FF]"
+                                  className="h-7 w-7 inline-flex items-center justify-center rounded-full border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#242424] text-[#0067C0] dark:text-[#4CC2FF] transition-transform hover:scale-105"
                                 >
-                                  <Phone className="w-3 h-3" />
+                                  <Phone className="w-3.5 h-3.5" />
                                 </a>
                               )}
                               <a
@@ -1950,10 +1973,11 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
                                   trackManualSend();
                                   if (p.status === 'new') updateProspectStatus(p.id, 'invited');
                                 }}
+                                aria-label="Telegram"
                                 title={`Telegram ${liveSettings.telegram_handle}`}
-                                className="h-7 w-7 inline-flex items-center justify-center rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-white"
+                                className="h-7 w-7 inline-flex items-center justify-center rounded-full bg-[#0284C7] hover:bg-[#0369A1] text-white transition-transform hover:scale-105"
                               >
-                                <Send className="w-3 h-3" />
+                                <Send className="w-3.5 h-3.5" />
                               </a>
                             </>
                           )}
@@ -1961,7 +1985,8 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
                             type="button"
                             onClick={() => deleteProspect(p.id)}
                             aria-label={lang === 'ar' ? 'حذف' : 'Supprimer'}
-                            className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-[#B91C1C] dark:text-[#F87171] hover:bg-[#DC2626]/10 cursor-pointer"
+                            title={lang === 'ar' ? 'حذف' : 'Supprimer'}
+                            className="h-7 w-7 inline-flex items-center justify-center rounded-full text-[#B91C1C] dark:text-[#F87171] hover:bg-[#DC2626]/10 cursor-pointer transition-transform hover:scale-105"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -2426,11 +2451,14 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
 
       {smsModal && (() => {
         const stats = countSmsSegments(smsModal.body);
-        const shortPromoUrl = getPlatformShortUrl(liveSettings.custom_promo_url);
+        const shortPromoUrl = stripSmsProtocol(
+          getPlatformShortUrl(liveSettings.custom_promo_url)
+        );
+        const landlineWarning = isTunisianLandline(smsModal.phone);
         const firstWord = smsModal.name.trim().split(/\s+/)[0] || '';
         const presetAr = firstWord
           ? `مرحبا ${firstWord}، سجّل مجاناً على Texiar: ${shortPromoUrl}`
-          : `مرحبا، سجّل مجاناً على منصة Texiar: ${shortPromoUrl}`;
+          : `مرحبا، سجّل مجاناً على Texiar: ${shortPromoUrl}`;
         const presetFr = firstWord
           ? `Bonjour ${firstWord}, inscrivez-vous gratuitement sur Texiar : ${shortPromoUrl}`
           : `Bonjour, inscrivez-vous gratuitement sur Texiar : ${shortPromoUrl}`;
@@ -2476,6 +2504,17 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
                   <X className="w-4 h-4" />
                 </button>
               </div>
+
+              {landlineWarning && (
+                <div className="p-2.5 rounded-xl border border-[#DC2626]/30 bg-[#FEE2E2]/80 dark:bg-[#DC2626]/15 text-[11px] text-[#991B1B] dark:text-[#FCA5A5] flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>
+                    {lang === 'ar'
+                      ? 'تنبيه: هذا رقم هاتف ثابت (Fixe) يبدأ بـ 7 ولا يستقبل SMS في تونس. استعمل الاتصال أو واتساب.'
+                      : 'Attention : numéro fixe tunisien (7X) qui ne reçoit pas les SMS. Utilisez l’appel ou WhatsApp.'}
+                  </span>
+                </div>
+              )}
 
               {smsModal.inIframe && (
                 <div className="p-2.5 rounded-xl border border-[#D97706]/30 bg-[#FEF3C7]/70 dark:bg-[#D97706]/15 text-[11px] text-[#92400E] dark:text-[#FCD34D] flex items-start gap-2">
