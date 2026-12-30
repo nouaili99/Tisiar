@@ -38,8 +38,10 @@ const SETTINGS_STORAGE_KEY = 'qita_tn_app_settings_v1';
 const SETTINGS_EVENT = 'qita_tn:settings-updated';
 
 export function cleanWhatsAppPhone(phone: string): string {
-  const digits = (phone || '').replace(/\D/g, '');
+  let digits = (phone || '').replace(/\D/g, '');
   if (!digits) return '';
+  // Convert 00-prefixed international format (e.g. 00216...) to plain E.164 digits
+  if (digits.startsWith('00')) digits = digits.slice(2);
   // Normalize 8-digit Tunisian numbers automatically if admin forgot 216 prefix
   if (digits.length === 8) return `216${digits}`;
   return digits;

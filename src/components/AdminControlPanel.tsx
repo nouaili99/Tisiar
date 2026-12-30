@@ -41,6 +41,7 @@ import {
   getBrandById,
   getGovernorateLabel,
 } from '../data/tunisiaCatalog';
+import { getWhatsAppUrl } from '../context/SettingsContext';
 import { TranslationBundle } from '../i18n/translations';
 import { isFirebaseConfigured } from '../lib/firebase';
 import {
@@ -1725,7 +1726,11 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                 filteredMerchants.map((m) => {
                   const isVerified = m.verificationStatus === 'verified';
                   const telHref = `tel:${m.phone.replace(/\s+/g, '')}`;
-                  const waHref = `https://wa.me/${m.whatsapp.replace(/\D/g, '')}`;
+                  const waInviteMsg =
+                    lang === 'ar'
+                      ? `عسلامة ${m.nameAr}، ندعوكم للتواصل عبر منصة تاكسيار لقطع الغيار في تونس.`
+                      : `Bonjour ${m.nameFr}, nous vous contactons via Texiar.`;
+                  const waHref = getWhatsAppUrl(m.whatsapp || m.phone, waInviteMsg);
                   return (
                     <tr
                       key={m.id}
@@ -2113,7 +2118,11 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
                 filteredMechanics.map((w) => {
                   const isVerified = w.verificationStatus === 'verified';
                   const telHref = `tel:${w.phone.replace(/\s+/g, '')}`;
-                  const waHref = `https://wa.me/${w.whatsapp.replace(/\D/g, '')}`;
+                  const waInviteMsg =
+                    lang === 'ar'
+                      ? `عسلامة ${w.workshopNameAr}، ندعوكم للتواصل عبر منصة تاكسيار لقطع الغيار في تونس.`
+                      : `Bonjour ${w.workshopNameFr}, nous vous contactons via Texiar.`;
+                  const waHref = getWhatsAppUrl(w.whatsapp || w.phone, waInviteMsg);
                   return (
                     <tr
                       key={w.id}

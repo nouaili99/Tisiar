@@ -39,7 +39,7 @@ import {
   X,
 } from 'lucide-react';
 import { OUTREACH_AI_SYSTEM_PROMPT } from '../config/appConfig';
-import { getTelegramUrl, useAppSettings } from '../context/SettingsContext';
+import { getTelegramUrl, getWhatsAppUrl, useAppSettings } from '../context/SettingsContext';
 import { TUNISIA_GOVERNORATES, getGovernorateLabel } from '../data/tunisiaCatalog';
 import {
   DEFAULT_CATEGORY_TEMPLATES,
@@ -212,11 +212,12 @@ const buildOutreachVoiceScript = (
   governorate: string,
   scriptLang: 'ar' | 'fr'
 ): string => {
-  const first = name.trim().split(/\s+/)[0] || '';
+  const rawFirst = name.trim().split(/\s+/)[0] || '';
   const shop = shopName.trim();
   const gov = governorate.trim();
+  const first = rawFirst && !/^[+\d()-]+$/.test(rawFirst) ? rawFirst : '';
   if (scriptLang === 'fr') {
-    const greet = first ? `Bonjour ${first}` : 'Bonjour';
+    const greet = first ? `Bonjour ${first}` : shop ? `Bonjour ${shop}` : 'Bonjour';
     switch (category) {
       case 'ferraille':
         return `${greet}, je vous appelle pour Texiar, la plateforme tunisienne des pièces auto. Vos clients envoient photo ou numéro de châssis${gov ? ` à ${gov}` : ''}, et vous recevez des demandes directes. Inscription gratuite pendant 2 mois pour ${shop || 'votre parc'}. Je vous envoie le lien sur WhatsApp ?`;
@@ -230,7 +231,7 @@ const buildOutreachVoiceScript = (
         return `${greet}, nous lançons Texiar en Tunisie pour relier propriétaires de voitures, mécaniciens et vendeurs de pièces avec diagnostic IA gratuit. Puis-je partager le lien dans votre communauté ?`;
     }
   }
-  const greet = first ? `عسلامة خويا ${first}` : 'عسلامة';
+  const greet = first ? `عسلامة خويا ${first}` : shop ? `عسلامة ${shop}` : 'عسلامة';
   switch (category) {
     case 'ferraille':
       return `${greet}، نكلمك على منصة تاكسيار لقطع الغيار في تونس. الحرفاء يبعثولك تصويرة القطعة ولا رقم الشاسي${gov ? ` في ${gov}` : ''} وتوصلك الطلبات ديريكت لتاليفونك. التسجيل مجاني شهرين${shop ? ` لمحل ${shop}` : ''}. نبعثلك الرابط على الواتساب تشوفو؟`;
@@ -347,6 +348,64 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
       }
     };
   }, []);
+  useEffect(() => {
+    const openVoiceForId = (prospectId: string) => {
+      const target = getOutreachSnapshot().prospects.find((item) => item.id === prospectId);
+      if (!target) return;
+      const digits = target.phone.replace(/\D/g, '');
+      const cleanPhone =
+        digits.length === 8
+          ? `216${digits}`
+          : digits.startsWith('00')
+            ? digits.slice(2)
+            : digits;
+      const pCat: ProspectCategory = target.category || 'ferraille';
+      const initLang: 'ar' | 'fr' = lang === 'fr' ? 'fr' : 'ar';
+      const phoneDisplay = cleanPhone ? `+${cleanPhone}` : target.phone;
+      setVoiceModal({
+        prospectId: target.id,
+        prospectStatus: target.status,
+        category: pCat,
+        name: target.name || target.shopName || phoneDisplay,
+        shopName: target.shopName || '',
+        governorate: target.governorate || '',
+        phone: phoneDisplay,
+        scriptLang: initLang,
+        voice: initLang === 'fr' ? 'Kore' : 'Charon',
+        script: buildOutreachVoiceScript(
+          pCat,
+          target.name || '',
+          target.shopName || '',
+          target.governorate || '',
+          initLang
+        ),
+        generating: false,
+        error: null,
+        audioUrl: null,
+        audioBlob: null,
+        mimeType: 'audio/wav',
+        copiedScript: false,
+      });
+    };
+    const pendingId = (() => {
+      try {
+        const id = window.sessionStorage.getItem('texiar_pending_voice_id');
+        if (id) window.sessionStorage.removeItem('texiar_pending_voice_id');
+        return id;
+      } catch {
+        return null;
+      }
+    })();
+    if (pendingId) {
+      openVoiceForId(pendingId);
+    }
+    const onOpenVoice = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ prospectId?: string }>).detail;
+      if (detail?.prospectId) openVoiceForId(detail.prospectId);
+    };
+    window.addEventListener('texiar:open-outreach-voice', onOpenVoice);
+    return () => window.removeEventListener('texiar:open-outreach-voice', onOpenVoice);
+  }, [lang]);
   const [notesDrafts, setNotesDrafts] = useState<Record<string, string>>({});
   const [sourceDrafts, setSourceDrafts] = useState<Record<string, string>>({});
 
@@ -2691,6 +2750,31 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
       {voiceModal && (() => {
         const wordCount = voiceModal.script.trim() ? voiceModal.script.trim().split(/\s+/).length : 0;
         const estSeconds = Math.max(5, Math.round(wordCount / 2.2));
+        const rawFirstName = voiceModal.name.trim().split(/\s+/)[0] || '';
+        const displayFirst =
+          rawFirstName && !/^[+\d()-]+$/.test(rawFirstName)
+            ? rawFirstName
+            : voiceModal.shopName.trim();
+        const safeNameSlug = (voiceModal.name || voiceModal.shopName || '')
+          .trim()
+          .replace(/[^\p{L}\p{N}_-]+/gu, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 32);
+        const voiceFileName = `texiar-${safeNameSlug || voiceModal.prospectId.slice(0, 8)}.wav`;
+        const waVoiceCaption =
+          voiceModal.scriptLang === 'fr'
+            ? `Bonjour${displayFirst ? ` ${displayFirst}` : ''}, je vous envoie une courte note vocale de la plateforme Texiar. Écoutez-la quand vous êtes libre.`
+            : `عسلامة${displayFirst ? ` ${displayFirst}` : ''}، بعثتلك رسالة صوتية قصيرة من منصة تاكسيار — اسمعها كي تكون مرتاح.`;
+        const waVoiceHref = getWhatsAppUrl(voiceModal.phone, waVoiceCaption);
+        const triggerVoiceDownload = () => {
+          if (!voiceModal.audioUrl) return;
+          const a = document.createElement('a');
+          a.href = voiceModal.audioUrl;
+          a.download = voiceFileName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        };
         const markVoiceSent = () => {
           trackManualSend();
           if (voiceModal.prospectStatus === 'new') {
@@ -2784,15 +2868,15 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
         };
         const handleShareVoice = async () => {
           if (!voiceModal.audioBlob) return;
-          const fileName = `texiar-voice-${voiceModal.prospectId.slice(0, 8)}.wav`;
-          const file = new File([voiceModal.audioBlob], fileName, {
+          const file = new File([voiceModal.audioBlob], voiceFileName, {
             type: voiceModal.mimeType || 'audio/wav',
           });
           if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
             try {
               await navigator.share({
                 files: [file],
-                title: `Texiar — ${voiceModal.name}`,
+                title: `Texiar — ${voiceModal.name || voiceModal.shopName}`,
+                text: waVoiceCaption,
               });
               markVoiceSent();
               return;
@@ -2802,12 +2886,7 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
           }
           // Fallback: trigger download
           if (voiceModal.audioUrl) {
-            const a = document.createElement('a');
-            a.href = voiceModal.audioUrl;
-            a.download = fileName;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
+            triggerVoiceDownload();
             markVoiceSent();
           }
         };
@@ -2976,28 +3055,53 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
 
               {voiceModal.audioUrl && (
                 <div className="p-3 rounded-xl border border-[#7C3AED]/25 bg-[#7C3AED]/[0.06] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-semibold text-[#5B21B6] dark:text-[#DDD6FE] truncate">
+                      {lang === 'ar' ? `ملف باسم العميل:` : `Fichier nommé :`} {voiceFileName}
+                    </span>
+                  </div>
                   <audio controls src={voiceModal.audioUrl} className="w-full h-9" />
                   <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href={waVoiceHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        triggerVoiceDownload();
+                        markVoiceSent();
+                      }}
+                      className="flex-1 min-w-[150px] h-8 px-3 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-[11px] font-bold inline-flex items-center justify-center gap-1.5"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>
+                        {lang === 'ar' ? 'فتح واتساب العميل' : 'Ouvrir WhatsApp client'}
+                      </span>
+                    </a>
                     <button
                       type="button"
                       onClick={() => void handleShareVoice()}
-                      className="flex-1 min-w-[130px] h-8 px-3 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="h-8 px-3 rounded-lg border border-[#16A34A]/40 bg-[#16A34A]/10 hover:bg-[#16A34A]/15 text-[#15803D] dark:text-[#86EFAC] text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Share2 className="w-3.5 h-3.5" />
                       <span>
-                        {lang === 'ar' ? 'مشاركة لواتساب / تيليغرام' : 'Partager (WA / TG)'}
+                        {lang === 'ar' ? 'مشاركة مباشرة' : 'Partager'}
                       </span>
                     </button>
                     <a
                       href={voiceModal.audioUrl}
-                      download={`texiar-voice-${voiceModal.prospectId.slice(0, 8)}.wav`}
+                      download={voiceFileName}
                       onClick={() => markVoiceSent()}
                       className="h-8 px-3 rounded-lg border border-[#D4DBE4] dark:border-white/[0.14] bg-white dark:bg-[#2A2A2D] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      <span>{lang === 'ar' ? 'تحميل WAV' : 'Télécharger'}</span>
+                      <span>{lang === 'ar' ? 'تحميل الملف' : 'Télécharger'}</span>
                     </a>
                   </div>
+                  <p className="text-[11px] leading-relaxed text-[#5C5C5C] dark:text-[#A3A3A3]">
+                    {lang === 'ar'
+                      ? 'الواتساب لا يسمح بإرفاق الملف الصوتي تلقائياً داخل الرابط: على الهاتف اضغط «مشاركة مباشرة»، أو اضغط «فتح واتساب العميل» وسيُحفظ الملف باسمه لتُرفقه مباشرة داخل المحادثة.'
+                      : 'WhatsApp ne permet pas de joindre un audio automatiquement via un lien : utilisez « Partager » sur mobile, ou « Ouvrir WhatsApp client » puis joignez le fichier téléchargé à son nom.'}
+                  </p>
                 </div>
               )}
 

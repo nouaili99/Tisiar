@@ -14,16 +14,32 @@ import {
   Megaphone,
   MessageCircle,
   MessageSquareText,
+  Mic,
+  Phone,
   RotateCcw,
   Send,
   Share2,
+  Shuffle,
   SlidersHorizontal,
+  Users,
   Wrench,
   Zap,
 } from 'lucide-react';
 import { TELEGRAM_DIAG_BOT_URL } from '../config/appConfig';
 import { getSafeTelegramGroupUrl, useAppSettings } from '../context/SettingsContext';
-import { addProspect, getOutreachSnapshot } from '../services/outreachService';
+import {
+  OutreachSnapshot,
+  ProspectCategory,
+  ProspectRecord,
+  addProspect,
+  buildProspectWhatsAppUrl,
+  getCategoryTemplateVariant,
+  getOutreachSnapshot,
+  incrementDailySendCount,
+  renderInviteTemplate,
+  subscribeOutreach,
+  updateProspectStatus,
+} from '../services/outreachService';
 import { getPlatformShortUrl } from '../services/shortLinkService';
 import { Language } from '../types/marketplace';
 import {
@@ -62,6 +78,8 @@ interface AdminSimpleDailyModeProps {
 }
 
 const DAILY_STORAGE_KEY = 'texiar_simple_daily_v2';
+const DAILY_FIVE_KEY = 'texiar_daily_five_v1';
+const DAILY_FIVE_GOAL = 5;
 const LAUNCH_START_KEY = 'texiar_launch_start_date_v1';
 const FREE_LAUNCH_DAYS = 60;
 const DAILY_FB_GOAL = 3;
@@ -74,8 +92,86 @@ interface DailyState {
   briefingSent: boolean;
 }
 
+interface DailyFiveState {
+  date: string;
+  ids: string[];
+  contactedIds: string[];
+  skippedIds: string[];
+}
+
 function getTodayKey(): string {
   return new Date().toISOString().slice(0, 10);
+}
+
+function isPreloadedLeadId(id: string): boolean {
+  return /^lead_(fer|mech)_/.test(id);
+}
+
+function hasCallablePhone(raw: string): boolean {
+  return (raw || '').replace(/\D/g, '').length >= 8;
+}
+
+function pickDailyFiveIds(
+  prospects: ProspectRecord[],
+  excludeIds: Set<string>,
+  needed: number
+): string[] {
+  const candidates = prospects.filter(
+    (p) => p.status === 'new' && hasCallablePhone(p.phone) && !excludeIds.has(p.id)
+  );
+  // Real/user-added/Telegram/platform prospects always come first
+  const realPool = candidates.filter((p) => !isPreloadedLeadId(p.id));
+  const starterPool = candidates.filter((p) => isPreloadedLeadId(p.id));
+  // Balance starter pool across merchants (ferraille/dealer) and mechanics
+  const starterMerchants = starterPool.filter((p) => p.category !== 'mechanic');
+  const starterMechanics = starterPool.filter((p) => p.category === 'mechanic');
+  const interleavedStarter: ProspectRecord[] = [];
+  const maxLen = Math.max(starterMerchants.length, starterMechanics.length);
+  for (let i = 0; i < maxLen; i += 1) {
+    if (starterMerchants[i]) interleavedStarter.push(starterMerchants[i]);
+    if (starterMechanics[i]) interleavedStarter.push(starterMechanics[i]);
+  }
+  return [...realPool, ...interleavedStarter].slice(0, Math.max(0, needed)).map((p) => p.id);
+}
+
+function readDailyFiveState(): DailyFiveState {
+  const today = getTodayKey();
+  if (typeof window === 'undefined') {
+    return { date: today, ids: [], contactedIds: [], skippedIds: [] };
+  }
+  try {
+    const raw = window.localStorage.getItem(DAILY_FIVE_KEY);
+    if (!raw) return { date: today, ids: [], contactedIds: [], skippedIds: [] };
+    const parsed = JSON.parse(raw) as Partial<DailyFiveState>;
+    const skippedIds = Array.isArray(parsed.skippedIds) ? parsed.skippedIds.map(String) : [];
+    if (parsed.date !== today) {
+      // Carry previous day's uncontacted ids into skippedIds? No, keep only already-skipped so new days always advance
+      return { date: today, ids: [], contactedIds: [], skippedIds };
+    }
+    return {
+      date: today,
+      ids: Array.isArray(parsed.ids) ? parsed.ids.map(String) : [],
+      contactedIds: Array.isArray(parsed.contactedIds) ? parsed.contactedIds.map(String) : [],
+      skippedIds,
+    };
+  } catch {
+    return { date: today, ids: [], contactedIds: [], skippedIds: [] };
+  }
+}
+
+function categoryBadgeLabel(cat: ProspectCategory | undefined, isAr: boolean): string {
+  switch (cat) {
+    case 'dealer':
+      return isAr ? 'محل قطع جديدة' : 'Pièces neuves';
+    case 'mechanic':
+      return isAr ? 'ورشة ميكانيك' : 'Atelier';
+    case 'buyer':
+      return isAr ? 'حريف' : 'Client';
+    case 'facebook_group':
+      return isAr ? 'مجموعة' : 'Groupe';
+    default:
+      return isAr ? 'محل فيراي' : 'Ferraille';
+  }
 }
 
 function readLaunchStartDate(): string {
@@ -191,6 +287,9 @@ export const AdminSimpleDailyMode: React.FC<AdminSimpleDailyModeProps> = ({
   const ArrowIcon = isAr ? ArrowLeft : ArrowRight;
 
   const [daily, setDaily] = useState<DailyState>(() => readDailyState());
+  const [outreachSnap, setOutreachSnap] = useState<OutreachSnapshot>(() => getOutreachSnapshot());
+  const [dailyFiveState, setDailyFiveState] = useState<DailyFiveState>(() => readDailyFiveState());
+  const [copiedDailyId, setCopiedDailyId] = useState<string | null>(null);
   const [postedMap, setPostedMap] = useState<Record<string, string>>(() => readPostedMap());
   const [launchStartDate, setLaunchStartDate] = useState<string>(() => readLaunchStartDate());
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
@@ -199,6 +298,197 @@ export const AdminSimpleDailyMode: React.FC<AdminSimpleDailyModeProps> = ({
   const [partnerType, setPartnerType] = useState<'merchant' | 'mechanic'>('merchant');
   const [reminderEnabled, setReminderEnabled] = useState<boolean>(true);
   const [savingReminder, setSavingReminder] = useState(false);
+
+  useEffect(() => subscribeOutreach(setOutreachSnap), []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(DAILY_FIVE_KEY, JSON.stringify(dailyFiveState));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [dailyFiveState]);
+
+  // Populate or refill today's 5 customers whenever the day changes or outreach list updates
+  useEffect(() => {
+    const today = getTodayKey();
+    const byId = new Map(outreachSnap.prospects.map((p) => [p.id, p]));
+    const isSameDay = dailyFiveState.date === today;
+    const keptIds = isSameDay
+      ? dailyFiveState.ids.filter((id) => {
+          const rec = byId.get(id);
+          return Boolean(rec);
+        })
+      : [];
+
+    if (isSameDay && keptIds.length >= DAILY_FIVE_GOAL) return;
+    if (isSameDay && keptIds.length === dailyFiveState.ids.length && keptIds.length > 0) {
+      // Check if there are still extra unpicked candidates to top up to 5
+      const exclude = new Set([
+        ...keptIds,
+        ...dailyFiveState.contactedIds,
+        ...dailyFiveState.skippedIds,
+      ]);
+      const extra = pickDailyFiveIds(outreachSnap.prospects, exclude, DAILY_FIVE_GOAL - keptIds.length);
+      if (extra.length === 0) return;
+      setDailyFiveState((prev) => ({
+        ...prev,
+        date: today,
+        ids: [...keptIds, ...extra].slice(0, DAILY_FIVE_GOAL),
+      }));
+      return;
+    }
+
+    const exclude = new Set([
+      ...keptIds,
+      ...(isSameDay ? dailyFiveState.contactedIds : []),
+      ...dailyFiveState.skippedIds,
+    ]);
+    let picked = pickDailyFiveIds(outreachSnap.prospects, exclude, DAILY_FIVE_GOAL - keptIds.length);
+    let nextSkipped = dailyFiveState.skippedIds;
+    if (keptIds.length === 0 && picked.length === 0) {
+      // Pool exhausted under skippedIds: reset skip history and pick fresh new prospects if any exist
+      const freshExclude = new Set(isSameDay ? dailyFiveState.contactedIds : []);
+      picked = pickDailyFiveIds(outreachSnap.prospects, freshExclude, DAILY_FIVE_GOAL);
+      nextSkipped = [];
+    }
+    const nextIds = [...keptIds, ...picked].slice(0, DAILY_FIVE_GOAL);
+    const changed =
+      !isSameDay ||
+      nextIds.length !== dailyFiveState.ids.length ||
+      nextIds.some((id, idx) => id !== dailyFiveState.ids[idx]) ||
+      nextSkipped !== dailyFiveState.skippedIds;
+    if (changed) {
+      setDailyFiveState({
+        date: today,
+        ids: nextIds,
+        contactedIds: isSameDay ? dailyFiveState.contactedIds : [],
+        skippedIds: nextSkipped,
+      });
+    }
+  }, [outreachSnap.prospects, dailyFiveState]);
+
+  const dailyFiveProspects = useMemo(() => {
+    const byId = new Map(outreachSnap.prospects.map((p) => [p.id, p]));
+    return dailyFiveState.ids
+      .map((id) => byId.get(id))
+      .filter((p): p is ProspectRecord => Boolean(p));
+  }, [outreachSnap.prospects, dailyFiveState.ids]);
+
+  const dailyFiveContactedSet = useMemo(() => {
+    const s = new Set(dailyFiveState.contactedIds);
+    for (const p of dailyFiveProspects) {
+      if (p.status !== 'new') s.add(p.id);
+    }
+    return s;
+  }, [dailyFiveState.contactedIds, dailyFiveProspects]);
+
+  const dailyFiveDoneCount = useMemo(
+    () => dailyFiveProspects.filter((p) => dailyFiveContactedSet.has(p.id)).length,
+    [dailyFiveProspects, dailyFiveContactedSet]
+  );
+
+  const dailyFiveHasPreloaded = useMemo(
+    () => dailyFiveProspects.some((p) => isPreloadedLeadId(p.id)),
+    [dailyFiveProspects]
+  );
+
+  const dailyFiveProgressPct =
+    dailyFiveProspects.length > 0
+      ? Math.round((dailyFiveDoneCount / dailyFiveProspects.length) * 100)
+      : 0;
+
+  useEffect(() => {
+    if (
+      dailyFiveProspects.length > 0 &&
+      dailyFiveDoneCount >= dailyFiveProspects.length &&
+      !daily.outreachDone
+    ) {
+      setDaily((prev) => ({ ...prev, date: getTodayKey(), outreachDone: true }));
+    }
+  }, [dailyFiveDoneCount, dailyFiveProspects.length, daily.outreachDone]);
+
+  const markDailyProspectContacted = (prospect: ProspectRecord, countAsSend = true) => {
+    if (prospect.status === 'new') {
+      updateProspectStatus(prospect.id, 'invited');
+    }
+    if (countAsSend && !dailyFiveContactedSet.has(prospect.id)) {
+      incrementDailySendCount(1);
+    }
+    setDailyFiveState((prev) => ({
+      ...prev,
+      date: getTodayKey(),
+      contactedIds: prev.contactedIds.includes(prospect.id)
+        ? prev.contactedIds
+        : [...prev.contactedIds, prospect.id],
+    }));
+  };
+
+  const handleRotateDailyFive = () => {
+    const today = getTodayKey();
+    const skippedSet = new Set([
+      ...dailyFiveState.skippedIds,
+      ...dailyFiveState.ids,
+    ]);
+    const contactedSet = new Set(dailyFiveState.contactedIds);
+    const exclude = new Set([...skippedSet, ...contactedSet]);
+    let nextIds = pickDailyFiveIds(outreachSnap.prospects, exclude, DAILY_FIVE_GOAL);
+    let nextSkipped = Array.from(skippedSet);
+    if (nextIds.length === 0) {
+      nextIds = pickDailyFiveIds(outreachSnap.prospects, contactedSet, DAILY_FIVE_GOAL);
+      nextSkipped = [];
+    }
+    if (nextIds.length === 0) {
+      flash(
+        isAr
+          ? 'ما فماش عملاء جدد آخرين توا — أضف أرقام أو اسحب مسجّلي تليغرام.'
+          : 'Aucun autre nouveau contact disponible pour le moment.',
+        false
+      );
+      return;
+    }
+    setDailyFiveState({
+      date: today,
+      ids: nextIds,
+      contactedIds: [],
+      skippedIds: nextSkipped,
+    });
+    flash(
+      isAr
+        ? `تم تحديث القائمة بـ ${nextIds.length} عملاء جدد لليوم.`
+        : `${nextIds.length} nouveaux clients sélectionnés.`
+    );
+  };
+
+  const handleOpenVoiceForDailyProspect = (prospectId: string) => {
+    try {
+      window.sessionStorage.setItem('texiar_pending_voice_id', prospectId);
+    } catch {
+      // Ignore storage errors
+    }
+    onJumpToTab('outreach_ai');
+    window.setTimeout(() => {
+      window.dispatchEvent(
+        new CustomEvent('texiar:open-outreach-voice', { detail: { prospectId } })
+      );
+    }, 80);
+  };
+
+  const handleCopyDailyMessage = async (prospect: ProspectRecord, idx: number) => {
+    const cat: ProspectCategory = prospect.category || 'ferraille';
+    const tpl = getCategoryTemplateVariant(outreachSnap, cat, idx);
+    const rendered = renderInviteTemplate(tpl, prospect);
+    const ok = await copyTextSafe(rendered);
+    if (ok) {
+      setCopiedDailyId(prospect.id);
+      window.setTimeout(() => setCopiedDailyId((cur) => (cur === prospect.id ? null : cur)), 2000);
+      flash(
+        isAr
+          ? `تم نسخ الرسالة المخصّصة لـ «${prospect.name}».`
+          : `Message personnalisé copié pour « ${prospect.name} ».`
+      );
+    }
+  };
 
   useEffect(() => {
     if (!adminToken) return;
@@ -675,6 +965,206 @@ export const AdminSimpleDailyMode: React.FC<AdminSimpleDailyModeProps> = ({
           </button>
         </div>
       )}
+
+      {/* Daily 5 New Customers to Contact */}
+      <section className="fluent-card rounded-2xl p-5 space-y-4 border border-[#0067C0]/20">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="inline-flex items-center gap-2 text-xs font-bold text-[#0067C0] dark:text-[#4CC2FF]">
+              <Users className="w-4 h-4 shrink-0" />
+              <span>
+                {isAr
+                  ? `عملاء اليوم (${dailyFiveDoneCount}/${dailyFiveProspects.length || DAILY_FIVE_GOAL})`
+                  : `Clients du jour (${dailyFiveDoneCount}/${dailyFiveProspects.length || DAILY_FIVE_GOAL})`}
+              </span>
+            </div>
+            <h3 className="text-base font-bold text-[#1B1B1B] dark:text-[#F5F5F5]">
+              {dailyFiveProspects.length > 0 && dailyFiveDoneCount >= dailyFiveProspects.length
+                ? isAr
+                  ? 'يعطيك الصحة! راسلت 5 عملاء جدد اليوم'
+                  : 'Bravo ! Vos 5 contacts du jour sont faits'
+                : isAr
+                  ? '5 عملاء جدد جاهزين تراسلهم اليوم'
+                  : '5 nouveaux clients prêts à contacter aujourd’hui'}
+            </h3>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleRotateDailyFive}
+              className="h-8 px-3 rounded-lg border border-[#CBD5E1] dark:border-white/[0.15] bg-white dark:bg-[#242424] hover:border-[#0067C0] text-[11px] font-bold text-[#1B1B1B] dark:text-white inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Shuffle className="w-3.5 h-3.5 shrink-0" />
+              <span>{isAr ? 'بدّل بـ 5 آخرين' : 'Changer les 5'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onJumpToTab('outreach_ai')}
+              className="h-8 px-3 rounded-lg text-[11px] font-bold text-[#0067C0] dark:text-[#4CC2FF] hover:bg-[#0067C0]/10 inline-flex items-center gap-1 cursor-pointer"
+            >
+              <span>{isAr ? 'كل القائمة' : 'Voir tout'}</span>
+              <ArrowIcon className="w-3.5 h-3.5 shrink-0" />
+            </button>
+          </div>
+        </div>
+
+        <div className="h-1.5 w-full rounded-full bg-black/[0.06] dark:bg-white/[0.08] overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all duration-300 ${
+              dailyFiveProspects.length > 0 && dailyFiveDoneCount >= dailyFiveProspects.length
+                ? 'bg-[#0F7B0F] dark:bg-[#6CCB5F]'
+                : 'bg-[#0067C0] dark:bg-[#4CC2FF]'
+            }`}
+            style={{ width: `${dailyFiveProgressPct}%` }}
+          />
+        </div>
+
+        {dailyFiveProspects.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-[#CBD5E1] dark:border-white/[0.15] p-4 text-center space-y-2">
+            <p className="text-xs text-[#5C5C5C] dark:text-[#A3A3A3]">
+              {isAr
+                ? 'ما فماش عملاء جدد غير مراسلين حالياً. أضف أرقام جديدة أو اسحب مسجّلي تليغرام.'
+                : 'Aucun nouveau contact non contacté pour le moment.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => onJumpToTab('outreach_ai')}
+              className="h-9 px-4 rounded-xl bg-[#0067C0] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>{isAr ? 'افتح قائمة العملاء لإضافة أرقام' : 'Ajouter des contacts'}</span>
+            </button>
+          </div>
+        ) : (
+          <div className="divide-y divide-[#E2E8F0] dark:divide-white/[0.08] rounded-xl border border-[#E2E8F0] dark:border-white/[0.08] overflow-hidden">
+            {dailyFiveProspects.map((p, idx) => {
+              const cat: ProspectCategory = p.category || 'ferraille';
+              const isDone = dailyFiveContactedSet.has(p.id);
+              const tpl = getCategoryTemplateVariant(outreachSnap, cat, idx);
+              const waHref = buildProspectWhatsAppUrl(p, tpl);
+              const telDigits = p.phone.replace(/\D/g, '');
+              const telHref = `tel:${telDigits.length === 8 ? `+216${telDigits}` : p.phone.replace(/\s+/g, '')}`;
+              const isStarter = isPreloadedLeadId(p.id);
+
+              return (
+                <div
+                  key={p.id}
+                  className={`px-3.5 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 transition-colors ${
+                    isDone
+                      ? 'bg-[#0F7B0F]/[0.04]'
+                      : 'bg-white dark:bg-[#1E1E20] hover:bg-black/[0.015] dark:hover:bg-white/[0.02]'
+                  }`}
+                >
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs font-mono-tabular font-bold text-[#0067C0] dark:text-[#4CC2FF]">
+                        {idx + 1}.
+                      </span>
+                      <span className="text-sm font-bold text-[#1B1B1B] dark:text-white truncate">
+                        {p.name}
+                      </span>
+                      {isDone && (
+                        <span className="text-[10px] font-bold text-[#0F7B0F] dark:text-[#6CCB5F]">
+                          {isAr ? 'تمّ ✓' : 'Fait ✓'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#5C5C5C] dark:text-[#A3A3A3]">
+                      <span>{categoryBadgeLabel(cat, isAr)}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{p.governorate}</span>
+                      <span aria-hidden="true">·</span>
+                      <span dir="ltr" className="font-mono-tabular font-semibold text-[#1B1B1B] dark:text-[#D4D4D4]">
+                        {p.phone}
+                      </span>
+                      {isStarter && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-[#9A6700] dark:text-[#FCD34D]">
+                            {isAr ? 'دليل مبدئي' : 'Annuaire initial'}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Small circular contact actions */}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <a
+                      href={waHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => markDailyProspectContacted(p, true)}
+                      title={isAr ? 'مراسلة واتساب' : 'WhatsApp'}
+                      aria-label={isAr ? `واتساب ${p.name}` : `WhatsApp ${p.name}`}
+                      className="h-8 w-8 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white inline-flex items-center justify-center transition-transform hover:scale-105"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenVoiceForDailyProspect(p.id)}
+                      title={isAr ? 'رسالة صوتية باسمه' : 'Note vocale IA'}
+                      aria-label={isAr ? `رسالة صوتية ${p.name}` : `Note vocale ${p.name}`}
+                      className="h-8 w-8 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white inline-flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
+                    >
+                      <Mic className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyDailyMessage(p, idx)}
+                      title={isAr ? 'نسخ الرسالة' : 'Copier le message'}
+                      aria-label={isAr ? `نسخ رسالة ${p.name}` : `Copier message ${p.name}`}
+                      className="h-8 w-8 rounded-full border border-[#CBD5E1] dark:border-white/[0.15] bg-white dark:bg-[#242424] hover:border-[#0067C0] text-[#475569] dark:text-[#CBD5E1] inline-flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
+                    >
+                      {copiedDailyId === p.id ? (
+                        <Check className="w-3.5 h-3.5 text-[#0F7B0F]" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                    <a
+                      href={telHref}
+                      target="_top"
+                      onClick={() => markDailyProspectContacted(p, true)}
+                      title={isAr ? 'اتصال هاتفي' : 'Appeler'}
+                      aria-label={isAr ? `اتصال ${p.name}` : `Appeler ${p.name}`}
+                      className="h-8 w-8 rounded-full border border-[#0067C0]/35 bg-[#0067C0]/10 hover:bg-[#0067C0]/15 text-[#0067C0] dark:text-[#4CC2FF] inline-flex items-center justify-center transition-transform hover:scale-105"
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => markDailyProspectContacted(p, false)}
+                      disabled={isDone}
+                      title={isDone ? (isAr ? 'تمت المراسلة' : 'Déjà fait') : isAr ? 'علّم كتمّ' : 'Marquer fait'}
+                      aria-label={isAr ? `تعليم ${p.name} كتمّ` : `Marquer ${p.name} fait`}
+                      className={`h-8 w-8 rounded-full border inline-flex items-center justify-center transition-colors ${
+                        isDone
+                          ? 'border-[#0F7B0F] bg-[#0F7B0F] text-white'
+                          : 'border-[#CBD5E1] dark:border-white/[0.15] bg-white dark:bg-[#242424] hover:border-[#0F7B0F] text-[#5C5C5C] dark:text-[#CBD5E1] cursor-pointer'
+                      }`}
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <p className="text-[11px] leading-relaxed text-[#5C5C5C] dark:text-[#A3A3A3]">
+          {dailyFiveHasPreloaded
+            ? isAr
+              ? 'النظام يبدأ بأرقامك الحقيقية ومسجّلي تليغرام أولاً، ويكمّل الباقي من الدليل المبدئي (ثبّت الرقم قبل ما تتوقّع رد). كل يوم تتجدد القائمة تلقائياً.'
+              : 'Les contacts réels et inscrits Telegram passent en premier, puis l’annuaire initial complète les 5 places.'
+            : isAr
+              ? 'كل الـ 5 عملاء اليوم من أرقامك المضافة أو مسجّلي المنصة وتليغرام.'
+              : 'Les 5 contacts du jour proviennent de vos ajouts, du site ou de Telegram.'}
+        </p>
+      </section>
 
       {/* 1-Button-Per-Task Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

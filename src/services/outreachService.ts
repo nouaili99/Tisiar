@@ -986,10 +986,18 @@ export function getCategoryTemplateVariant(
 }
 
 export function buildProspectWhatsAppUrl(prospect: ProspectRecord, template: string): string {
-  const cleanDigits = prospect.phone.replace(/\D/g, '');
-  const intlPhone = cleanDigits.startsWith('216') ? cleanDigits : `216${cleanDigits}`;
+  let cleanDigits = prospect.phone.replace(/\D/g, '');
+  if (cleanDigits.startsWith('00')) cleanDigits = cleanDigits.slice(2);
+  const intlPhone =
+    cleanDigits.length === 8
+      ? `216${cleanDigits}`
+      : cleanDigits.length >= 9
+        ? cleanDigits
+        : '';
   const msg = renderInviteTemplate(template, prospect);
-  return `https://wa.me/${intlPhone}?text=${encodeURIComponent(msg)}`;
+  return intlPhone
+    ? `https://wa.me/${intlPhone}?text=${encodeURIComponent(msg)}`
+    : `https://wa.me/?text=${encodeURIComponent(msg)}`;
 }
 
 export async function getWhatsAppApiStatus(): Promise<{
