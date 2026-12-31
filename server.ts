@@ -3535,6 +3535,338 @@ ${step2Line}
     res.json({ ok: true, ...next });
   });
 
+  // ── Daily AI Promo Copy & Optional Facebook Page Auto-Publisher ──
+  const PROMO_MOODS = new Set([
+    'celebration',
+    'friday',
+    'weekend',
+    'winter',
+    'summer',
+    'rain',
+    'focus',
+  ]);
+
+  function getTunisPromoDateContext() {
+    const now = new Date();
+    const fmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Tunis',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      weekday: 'short',
+    });
+    const parts = fmt.formatToParts(now);
+    const get = (type: string) => parts.find((p) => p.type === type)?.value || '';
+    const year = Number(get('year')) || now.getUTCFullYear();
+    const month = Number(get('month')) || now.getUTCMonth() + 1;
+    const day = Number(get('day')) || now.getUTCDate();
+    const weekdayEn = get('weekday');
+    const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const arabicDate = new Intl.DateTimeFormat('ar-TN', {
+      timeZone: 'Africa/Tunis',
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(now);
+
+    let defaultMood: 'celebration' | 'friday' | 'weekend' | 'winter' | 'summer' | 'rain' | 'focus' =
+      'focus';
+    let occasionHint = 'يوم عمل جديد لخدمة سائقي تونس ومحلات قطع الغيار';
+    if ((month === 12 && day === 31) || (month === 1 && day === 1)) {
+      defaultMood = 'celebration';
+      occasionHint =
+        month === 12
+          ? 'ليلة رأس السنة الميلادية — بداية سنة جديدة وسلامة على الطريق'
+          : 'أول يوم في السنة الجديدة — انطلاقة جديدة وكرهبتك جاهزة';
+    } else if (month === 3 && day === 20) {
+      defaultMood = 'celebration';
+      occasionHint = 'عيد الاستقلال في تونس — فرحة الوطن وسلامة السفر بين الولايات';
+    } else if (month === 5 && day === 1) {
+      defaultMood = 'celebration';
+      occasionHint = 'عيد الشغل — تحية لكل حرفيي الميكانيك وتجار قطع الغيار في تونس';
+    } else if (weekdayEn === 'Fri') {
+      defaultMood = 'friday';
+      occasionHint = 'يوم الجمعة المبارك — راحة بال وبركة وكرهبتك ديما حاضرة';
+    } else if (weekdayEn === 'Sat' || weekdayEn === 'Sun') {
+      defaultMood = 'weekend';
+      occasionHint = 'عطلة نهاية الأسبوع — تحضير الكرهبة للخرجات والسفر بين الولايات';
+    } else if (month === 12 || month === 1 || month === 2) {
+      defaultMood = 'winter';
+      occasionHint = 'أيام الشتاء والبرد — تفقد البطارية والفرامل والماسحات مهم';
+    } else if (month === 6 || month === 7 || month === 8) {
+      defaultMood = 'summer';
+      occasionHint = 'موسم الصيف والسفر — التبريد والمكيف وفحص الكرهبة قبل الطريق';
+    } else if (month === 10 || month === 11) {
+      defaultMood = 'rain';
+      occasionHint = 'موسم الأمطار والخريف — السلامة على الطريق وتفقد الأضواء والفرامل';
+    }
+
+    return { dateStr, arabicDate, month, day, weekdayEn, defaultMood, occasionHint };
+  }
+
+  function buildFallbackDailyPromo(
+    ctx: ReturnType<typeof getTunisPromoDateContext>,
+    audience: 'all' | 'merchants' | 'mechanics' | 'buyers',
+    shortUrl: string,
+    daysRemaining: number
+  ) {
+    const freeNote =
+      daysRemaining > 0
+        ? `التسجيل مجاني تماماً خلال فترة الإطلاق (باقي ${daysRemaining} يوم).`
+        : 'مقارنة شفافة بين تجار موثّقين في 24 ولاية تونسية.';
+    const audienceLine =
+      audience === 'merchants'
+        ? 'أصحاب محلات قطع الغيار والفيراي: توصلك الطلبات مباشرة بالصورة ورقم الشاسي بلا وسيط.'
+        : audience === 'mechanics'
+          ? 'ورشات الميكانيك: الحرفاء يلقاو ورشتك بسهولة وتطلب أي قطعة في ثواني.'
+          : 'صوّر القطعة ولا سجّل صوت المحرك، وتلقى التشخيص المبدئي وأفضل عروض المحلات الموثّقة في 24 ولاية.';
+
+    const byMood: Record<string, { headline: string; subline: string }> = {
+      celebration: {
+        headline: 'سنة جديدة وطريقك ديما سالمة',
+        subline: 'منصة تاكسيار تربطك بكل محلات قطع الغيار في تونس',
+      },
+      friday: {
+        headline: 'جمعة مباركة وكرهبتك في أمان',
+        subline: 'تشخيص ذكي بالصورة والصوت وعروض من 24 ولاية',
+      },
+      weekend: {
+        headline: 'قبل خرجة الويكاند… ثبّت كرهبتك',
+        subline: 'القطعة الصحيحة بأحسن سعر من تجار موثّقين',
+      },
+      winter: {
+        headline: 'في الشتاء والبرد… ما تتعطّلش',
+        subline: 'بطارية، فرامل ولا أي قطعة في دقائق عبر تاكسيار',
+      },
+      summer: {
+        headline: 'سافر في الصيف وانت مطمئن',
+        subline: 'كل قطع الغيار وميكانيكيي تونس في جيبك',
+      },
+      rain: {
+        headline: 'طريق مبلولة؟ سلامتك أولاً',
+        subline: 'اطلب قطعتك بالصورة وقارن الأسعار بلا ما تتعب',
+      },
+      focus: {
+        headline: 'كرهبتك عاطلة؟ الحل في ثواني',
+        subline: 'صوّر القطعة ولا سجّل الصوت وخلّي تاكسيار يعاونك',
+      },
+    };
+    const visual = byMood[ctx.defaultMood] || byMood.focus;
+    const postCopy = `${ctx.occasionHint} 🚗✨\n\n${visual.headline}\n${audienceLine}\n${freeNote}\n\n🔗 ادخل مباشرة من هنا: ${shortUrl}`;
+    const hashtags = ['#تاكسيار', '#قطع_غيار_تونس', '#فيراي_تونس', '#ميكانيك_تونس'];
+    return {
+      source: 'template' as const,
+      dateStr: ctx.dateStr,
+      arabicDate: ctx.arabicDate,
+      occasionLabel: ctx.occasionHint,
+      headline: visual.headline,
+      subline: visual.subline,
+      postCopy,
+      hashtags,
+      themeMood: ctx.defaultMood,
+      shortUrl,
+    };
+  }
+
+  function readFacebookPageCreds() {
+    const pageId = (process.env.FACEBOOK_PAGE_ID || '').trim();
+    const pageToken = (process.env.FACEBOOK_PAGE_ACCESS_TOKEN || '').trim();
+    return {
+      pageId,
+      pageToken,
+      configured: Boolean(/^\d{5,30}$/.test(pageId) && pageToken.length > 20),
+    };
+  }
+
+  app.get('/api/owner/facebook-status', (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    const { configured } = readFacebookPageCreds();
+    res.json({ ok: true, configured });
+  });
+
+  app.post('/api/owner/daily-promo', async (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    const rawAudience = typeof req.body?.audience === 'string' ? req.body.audience : 'all';
+    const audience: 'all' | 'merchants' | 'mechanics' | 'buyers' =
+      rawAudience === 'merchants' || rawAudience === 'mechanics' || rawAudience === 'buyers'
+        ? rawAudience
+        : 'all';
+    const daysRemaining =
+      typeof req.body?.daysRemaining === 'number' && Number.isFinite(req.body.daysRemaining)
+        ? Math.max(0, Math.min(60, Math.floor(req.body.daysRemaining)))
+        : 60;
+    const variationSeed =
+      typeof req.body?.variation === 'number' && Number.isFinite(req.body.variation)
+        ? Math.floor(req.body.variation)
+        : 0;
+    const shortUrl =
+      externalShortCache.get(`${PUBLIC_SHARE_ORIGIN}/`) || DEFAULT_PLATFORM_SHORT_URL;
+    const ctx = getTunisPromoDateContext();
+
+    if (!aiClient) {
+      res.json({
+        ok: true,
+        promo: buildFallbackDailyPromo(ctx, audience, shortUrl, daysRemaining),
+      });
+      return;
+    }
+
+    const audienceText =
+      audience === 'merchants'
+        ? 'تجار الفيراي ومحلات قطع الغيار'
+        : audience === 'mechanics'
+          ? 'أصحاب ورشات الميكانيك والتشخيص'
+          : audience === 'buyers'
+            ? 'أصحاب السيارات في تونس'
+            : 'أصحاب السيارات والتجار والورشات في تونس';
+
+    try {
+      const interaction = await aiClient.interactions.create({
+        model: 'gemini-helium',
+        system_instruction:
+          'أنت خبير تسويق تونسي لمنصة تاكسيار (تشخيص أعطال السيارات بالصورة أو صوت المحرك وربط السائقين بتجار قطع الغيار والفيراي والورشات الموثقة في 24 ولاية تونسية). اكتب محتوى إشهاري جذاب بلهجة تونسية مهذبة ومفهومة ومناسبة لصفحة فيسبوك وحالة واتساب. التزم بإرجاع كائن مطابق للبنية المطلوبة فقط.',
+        input: `تاريخ اليوم في تونس: ${ctx.arabicDate} (${ctx.dateStr}).\nالطابع المميز لليوم: ${ctx.occasionHint}.\nالجمهور المستهدف: ${audienceText}.\nالمتبقي من فترة التسجيل المجانية (60 يوم): ${daysRemaining} يوم.\nالرابط الرسمي المختصر الذي يجب تضمينه: ${shortUrl}.\nرقم التنويع لإعطاء فكرة مختلفة: ${variationSeed}.\n\nولّد نصاً إشهارياً يومياً جذاباً يعكس أجواء هذا اليوم بالذات، مع عنوان قصير وقوي للبوستر الصوري (4 إلى 7 كلمات) وجملة فرعية قصيرة (6 إلى 11 كلمة).`,
+        store: false,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              occasionLabel: { type: 'string' },
+              headline: { type: 'string' },
+              subline: { type: 'string' },
+              postCopy: { type: 'string' },
+              themeMood: {
+                type: 'string',
+                enum: ['celebration', 'friday', 'weekend', 'winter', 'summer', 'rain', 'focus'],
+              },
+              hashtags: {
+                type: 'array',
+                items: { type: 'string' },
+              },
+            },
+            required: ['occasionLabel', 'headline', 'subline', 'postCopy', 'themeMood', 'hashtags'],
+          },
+        },
+      });
+
+      const rawText = interaction.output_text?.trim() || '';
+      const parsed = JSON.parse(rawText) as {
+        occasionLabel?: string;
+        headline?: string;
+        subline?: string;
+        postCopy?: string;
+        themeMood?: string;
+        hashtags?: string[];
+      };
+      const mood =
+        parsed.themeMood && PROMO_MOODS.has(parsed.themeMood)
+          ? (parsed.themeMood as ReturnType<typeof getTunisPromoDateContext>['defaultMood'])
+          : ctx.defaultMood;
+      const postCopyRaw = (parsed.postCopy || '').trim();
+      if (!postCopyRaw) throw new Error('EMPTY_PROMO_COPY');
+      const postCopy = postCopyRaw.includes(shortUrl)
+        ? postCopyRaw
+        : `${postCopyRaw}\n\n🔗 ${shortUrl}`;
+      const hashtags = Array.isArray(parsed.hashtags)
+        ? parsed.hashtags
+            .filter((h): h is string => typeof h === 'string' && h.trim().length > 1)
+            .slice(0, 5)
+        : ['#تاكسيار', '#قطع_غيار_تونس'];
+
+      aiAcquisitionMetrics.aiDraftsGenerated += 1;
+      res.json({
+        ok: true,
+        promo: {
+          source: 'gemini',
+          dateStr: ctx.dateStr,
+          arabicDate: ctx.arabicDate,
+          occasionLabel: (parsed.occasionLabel || ctx.occasionHint).trim().slice(0, 120),
+          headline: (parsed.headline || 'حلّ كرهبتك في ثواني').trim().slice(0, 90),
+          subline: (parsed.subline || 'منصة تاكسيار في 24 ولاية تونسية').trim().slice(0, 140),
+          postCopy: postCopy.slice(0, 1500),
+          hashtags,
+          themeMood: mood,
+          shortUrl,
+        },
+      });
+    } catch {
+      res.json({
+        ok: true,
+        promo: buildFallbackDailyPromo(ctx, audience, shortUrl, daysRemaining),
+      });
+    }
+  });
+
+  app.post('/api/owner/facebook-publish', async (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    const { pageId, pageToken, configured } = readFacebookPageCreds();
+    if (!configured) {
+      res.status(503).json({ ok: false, error: 'FACEBOOK_PAGE_NOT_CONFIGURED' });
+      return;
+    }
+
+    const caption =
+      typeof req.body?.caption === 'string' ? req.body.caption.trim().slice(0, 2200) : '';
+    const imageBase64 =
+      typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64.trim() : '';
+    const mimeType = req.body?.mimeType === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+
+    if (!caption || !imageBase64) {
+      res.status(400).json({ ok: false, error: 'CAPTION_AND_IMAGE_REQUIRED' });
+      return;
+    }
+
+    const imgBuf = Buffer.from(imageBase64, 'base64');
+    if (imgBuf.length === 0 || imgBuf.length > 6 * 1024 * 1024) {
+      res.status(400).json({ ok: false, error: 'INVALID_IMAGE_SIZE' });
+      return;
+    }
+
+    try {
+      const form = new FormData();
+      form.append(
+        'source',
+        new Blob([imgBuf], { type: mimeType }),
+        mimeType === 'image/jpeg' ? 'texiar-daily.jpg' : 'texiar-daily.png'
+      );
+      form.append('caption', caption);
+      form.append('access_token', pageToken);
+
+      const fbRes = await fetch(
+        `https://graph.facebook.com/v21.0/${encodeURIComponent(pageId)}/photos`,
+        {
+          method: 'POST',
+          body: form,
+        }
+      );
+      const fbData = (await fbRes.json().catch(() => ({}))) as {
+        id?: string;
+        post_id?: string;
+        error?: { message?: string };
+      };
+      if (!fbRes.ok || (!fbData.id && !fbData.post_id)) {
+        res.status(502).json({
+          ok: false,
+          error: fbData.error?.message || `FACEBOOK_HTTP_${fbRes.status}`,
+        });
+        return;
+      }
+      res.json({
+        ok: true,
+        photoId: fbData.id || null,
+        postId: fbData.post_id || fbData.id || null,
+      });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'FACEBOOK_PUBLISH_FAILED',
+      });
+    }
+  });
+
   // ── Built-In Zero-Setup Automation Engine (with optional Make / n8n auto-relay) ──
   const AUTOMATION_CONFIG_FILE = path.join(process.cwd(), '.data', 'automation-config.json');
   const AUTOMATION_EVENTS_FILE = path.join(process.cwd(), '.data', 'automation-events.json');

@@ -42,6 +42,7 @@ import {
 } from '../services/outreachService';
 import { getPlatformShortUrl } from '../services/shortLinkService';
 import { Language } from '../types/marketplace';
+import { AdminDailyPromoCard } from './AdminDailyPromoCard';
 import {
   CURATED_TUNISIA_FB_TARGETS,
   CuratedGroupTarget,
@@ -346,7 +347,7 @@ export const AdminSimpleDailyMode: React.FC<AdminSimpleDailyModeProps> = ({
     ]);
     let picked = pickDailyFiveIds(outreachSnap.prospects, exclude, DAILY_FIVE_GOAL - keptIds.length);
     let nextSkipped = dailyFiveState.skippedIds;
-    if (keptIds.length === 0 && picked.length === 0) {
+    if (keptIds.length === 0 && picked.length === 0 && dailyFiveState.skippedIds.length > 0) {
       // Pool exhausted under skippedIds: reset skip history and pick fresh new prospects if any exist
       const freshExclude = new Set(isSameDay ? dailyFiveState.contactedIds : []);
       picked = pickDailyFiveIds(outreachSnap.prospects, freshExclude, DAILY_FIVE_GOAL);
@@ -357,7 +358,7 @@ export const AdminSimpleDailyMode: React.FC<AdminSimpleDailyModeProps> = ({
       !isSameDay ||
       nextIds.length !== dailyFiveState.ids.length ||
       nextIds.some((id, idx) => id !== dailyFiveState.ids[idx]) ||
-      nextSkipped !== dailyFiveState.skippedIds;
+      nextSkipped.length !== dailyFiveState.skippedIds.length;
     if (changed) {
       setDailyFiveState({
         date: today,
@@ -965,6 +966,14 @@ export const AdminSimpleDailyMode: React.FC<AdminSimpleDailyModeProps> = ({
           </button>
         </div>
       )}
+
+      {/* Daily AI Promo Poster & Copy Studio */}
+      <AdminDailyPromoCard
+        lang={lang}
+        daysRemaining={daysRemaining}
+        baseShortUrl={baseShortUrl}
+        adminToken={adminToken}
+      />
 
       {/* Daily 5 New Customers to Contact */}
       <section className="fluent-card rounded-2xl p-5 space-y-4 border border-[#0067C0]/20">
