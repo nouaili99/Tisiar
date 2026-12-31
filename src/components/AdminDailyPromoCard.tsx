@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Bell,
   Check,
   Copy,
   Download,
@@ -560,6 +561,7 @@ export const AdminDailyPromoCard: React.FC<AdminDailyPromoCardProps> = ({
   const [variation, setVariation] = useState(0);
   const [generating, setGenerating] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [sendingNotify, setSendingNotify] = useState(false);
   const [fbConfigured, setFbConfigured] = useState(false);
   const [copied, setCopied] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -770,6 +772,51 @@ export const AdminDailyPromoCard: React.FC<AdminDailyPromoCardProps> = ({
     }
   };
 
+  const handleNotifyOwner = async () => {
+    if (!adminToken) {
+      flash(
+        isAr
+          ? 'سجّل دخول الإدارة أولاً لإرسال الإشعار.'
+          : 'Connectez-vous en admin pour envoyer l’alerte.',
+        false
+      );
+      return;
+    }
+    setSendingNotify(true);
+    try {
+      const res = await fetch('/api/owner/daily-promo-notify', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({
+          headline: promo.headline,
+          occasionLabel: promo.occasionLabel,
+          postCopy: fullCaption,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        telegramOk?: boolean;
+        ntfyOk?: boolean;
+      };
+      if (data.telegramOk && data.ntfyOk) {
+        flash(isAr ? 'تبعتلك إشعار «إشهار اليوم حاضر للنشر» على تليغرام وعلى الهاتف بنجاح!' : 'Alerte envoyée sur Telegram et ntfy !');
+      } else if (data.ntfyOk) {
+        flash(isAr ? 'وصلك إشعار الهاتف بنجاح (تليغرام غير مربوط حالياً).' : 'Alerte ntfy envoyée (Telegram non configuré).');
+      } else if (data.telegramOk) {
+        flash(isAr ? 'وصلك إشعار تليغرام بنجاح (إشعار الهاتف تعذّر).' : 'Alerte Telegram envoyée (ntfy indisponible).');
+      } else {
+        flash(isAr ? 'تعذّر إرسال الإشعار حالياً — ثبت إعدادات الإشعارات.' : 'Échec d’envoi de l’alerte.', false);
+      }
+    } catch {
+      flash(isAr ? 'تعذّر الاتصال بالخادم لإرسال الإشعار.' : 'Erreur réseau.', false);
+    } finally {
+      setSendingNotify(false);
+    }
+  };
+
   const palette = MOOD_PALETTES[promo.themeMood] || MOOD_PALETTES.focus;
 
   return (
@@ -900,40 +947,60 @@ export const AdminDailyPromoCard: React.FC<AdminDailyPromoCardProps> = ({
             </button>
           </div>
 
-          <button
-            type="button"
-            disabled={!fbConfigured || publishing}
-            onClick={() => void handlePublishFacebook()}
-            className={`h-10 px-4 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors ${
-              fbConfigured
-                ? 'bg-[#1877F2] hover:bg-[#166FE5] text-white cursor-pointer disabled:opacity-60'
-                : 'border border-dashed border-[#CBD5E1] dark:border-white/[0.15] bg-black/[0.02] dark:bg-white/[0.03] text-[#5C5C5C] dark:text-[#A3A3A3] cursor-not-allowed'
-            }`}
-          >
-            {publishing ? (
-              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-            ) : (
-              <Send className="w-4 h-4 shrink-0" />
-            )}
-            <span>
-              {fbConfigured
-                ? isAr
-                  ? 'انشر الصورة والنص الآن على صفحتي في فيسبوك'
-                  : 'Publier sur ma page Facebook'
-                : isAr
-                  ? 'النشر التلقائي على صفحتك في فيسبوك (غير مربوط بعد)'
-                  : 'Publication auto Facebook (non configurée)'}
-            </span>
-          </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={sendingNotify}
+              onClick={() => void handleNotifyOwner()}
+              className="h-10 px-4 rounded-xl border border-[#0067C0]/35 bg-[#0067C0]/10 hover:bg-[#0067C0]/15 text-[#0067C0] dark:text-[#4CC2FF] text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              {sendingNotify ? (
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              ) : (
+                <Bell className="w-4 h-4 shrink-0" />
+              )}
+              <span>
+                {isAr
+                  ? 'أرسل إشعار «حاضر للنشر» (تليغرام + هاتف)'
+                  : 'M’alerter (Telegram + ntfy)'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!fbConfigured || publishing}
+              onClick={() => void handlePublishFacebook()}
+              className={`h-10 px-4 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors ${
+                fbConfigured
+                  ? 'bg-[#1877F2] hover:bg-[#166FE5] text-white cursor-pointer disabled:opacity-60'
+                  : 'border border-dashed border-[#CBD5E1] dark:border-white/[0.15] bg-black/[0.02] dark:bg-white/[0.03] text-[#5C5C5C] dark:text-[#A3A3A3] cursor-not-allowed'
+              }`}
+            >
+              {publishing ? (
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              ) : (
+                <Send className="w-4 h-4 shrink-0" />
+              )}
+              <span>
+                {fbConfigured
+                  ? isAr
+                    ? 'انشر الآن على صفحتي في فيسبوك'
+                    : 'Publier sur Facebook'
+                  : isAr
+                    ? 'النشر التلقائي على فيسبوك (غير مربوط)'
+                    : 'Auto-publication FB (off)'}
+              </span>
+            </button>
+          </div>
 
           <p className="text-[11px] leading-relaxed text-[#5C5C5C] dark:text-[#A3A3A3]">
             {fbConfigured
               ? isAr
-                ? 'صفحتك مربوطة وجاهزة — ضغطة وحدة تنشر الصورة مع النص مباشرة.'
-                : 'Votre page Facebook est connectée et prête.'
+                ? 'صفحتك مربوطة وجاهزة — وتنجم توصلك تنبيهات الصباح تلقائياً على تليغرام والهاتف الساعة التاسعة.'
+                : 'Votre page Facebook est connectée et les rappels quotidiens sont actifs.'
               : isAr
-                ? 'حالياً التصميم وتوليد النص مجانيين بالكامل ويعملوا فوراً. باش يولي ينشر وحدو في صفحتك على فيسبوك يلزم إضافة معرّف الصفحة ورمز الصلاحية في إعدادات الخادم السرية.'
-                : 'La génération du texte et du visuel est gratuite. Pour publier automatiquement sur Facebook, configurez les identifiants de la page côté serveur.'}
+                ? 'الإشعار اليومي الصباحي مفعّل تلقائياً على تليغرام وعلى تطبيق التنبيهات بالهاتف الساعة التاسعة صباحاً. وللنشر المباشر في فيسبوك يلزم إضافة بيانات الصفحة في إعدادات الخادم السرية.'
+                : 'Les rappels quotidiens sont envoyés sur Telegram et ntfy chaque matin à 9h00.'}
           </p>
         </div>
       </div>

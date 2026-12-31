@@ -3458,13 +3458,17 @@ async function startServer() {
     const pendingMerchants = snap?.pendingMerchants ?? 0;
     const pendingMechanics = snap?.pendingMechanics ?? 0;
     const pendingTotal = pendingMerchants + pendingMechanics;
+    const promoCtx = getTunisPromoDateContext();
 
     const step2Line =
       pendingTotal > 0
         ? `2️⃣ وافق على ${pendingTotal} حساب معلّق (${pendingMerchants} فيراي · ${pendingMechanics} ورشة).`
         : '2️⃣ ما فما حتى حساب معلّق توا ✓';
 
-    return `☀️ صباح الخير — ملخّص Texiar اليومي
+    return `☀️ صباح الخير — ملخّص تاكسيار اليومي
+
+📣 إشهار اليوم وصورته حاضرين للنشر!
+🗓️ طابع اليوم: ${promoCtx.occasionHint}
 
 📊 أرقامك الآن:
 • تجار موثّقين: ${verifiedMerchants}
@@ -3472,25 +3476,76 @@ async function startServer() {
 • طلبات مفتوحة: ${openReqs}
 • مسجّلي تليغرام: ${tgLeads}
 
-✅ 3 خطوات بسيطة لليوم:
-1️⃣ انشر في 3 مجموعات فيسبوك (العداد جاهز).
+✅ خطوات بسيطة لليوم:
+1️⃣ افتح استوديو الإشهار: انسخ النص وحمّل صورة اليوم أو انشرها.
+2️⃣ انشر في 3 مجموعات فيسبوك (العداد جاهز).
 ${step2Line}
-3️⃣ اسحب مسجّلي تليغرام الجدد وابعث لـ 3 تجار عرض الـ 60 يوم مجاني.
+3️⃣ راسل الـ 5 عملاء الجدد في صفحتك اليومية.
 
 🔗 افتح مساحتك اليومية: ${PUBLIC_SHARE_ORIGIN}`;
+  }
+  async function dispatchDailyPromoAlerts(opts?: {
+    headline?: string;
+    occasionLabel?: string;
+    postCopy?: string;
+  }): Promise<{
+    telegramOk: boolean;
+    ntfyOk: boolean;
+    ntfyTopic: string;
+    telegramError?: string;
+    ntfyError?: string;
+  }> {
+    const promoCtx = getTunisPromoDateContext();
+    const occasion = (opts?.occasionLabel || promoCtx.occasionHint).trim().slice(0, 140);
+    const headline = (opts?.headline || '').trim().slice(0, 100);
+    const copyPreview = (opts?.postCopy || '').trim().slice(0, 900);
+
+    const tgText = headline || copyPreview
+      ? `📣 إشهار تاكسيار اليوم حاضر للنشر!\n🗓️ ${occasion}${headline ? `\n✨ ${headline}` : ''}${copyPreview ? `\n\n${copyPreview}` : ''}\n\n🔗 افتح الاستوديو لتحميل الصورة والنشر: ${PUBLIC_SHARE_ORIGIN}`
+      : buildDailyMorningReminderText();
+
+    const ntfyMessage = headline
+      ? `${headline} — ${occasion}\nافتح مساحتك اليومية لنسخ النص وتحميل الصورة.`
+      : `${occasion}\nإشهار اليوم وصورته والـ 5 عملاء الجدد حاضرين في مساحتك اليومية.`;
+
+    const [tgRes, ntfyRes] = await Promise.all([
+      sendTelegramBotMessage(tgText),
+      sendServerNtfyAlert({
+        title: 'إشهار تاكسيار اليوم حاضر للنشر',
+        message: ntfyMessage,
+        priority: 4,
+        tags: ['mega', 'car'],
+        topic: getDefaultNtfyTopic(),
+        clickUrl: PUBLIC_SHARE_ORIGIN,
+      }),
+    ]);
+
+    return {
+      telegramOk: tgRes.ok,
+      ntfyOk: ntfyRes.ok,
+      ntfyTopic: ntfyRes.topic,
+      telegramError: tgRes.ok ? undefined : tgRes.error,
+      ntfyError: ntfyRes.ok ? undefined : ntfyRes.error,
+    };
   }
   async function maybeSendScheduledDailyReminder(): Promise<void> {
     const state = readDailyReminderState();
     if (!state.enabled) return;
     const { dateStr, hour } = getTunisNowParts();
     if (state.lastSentDate === dateStr || hour < state.hour) return;
-    const sent = await sendTelegramBotMessage(buildDailyMorningReminderText());
-    if (sent.ok) {
+    const result = await dispatchDailyPromoAlerts();
+    if (result.telegramOk || result.ntfyOk) {
       writeDailyReminderState({ ...state, lastSentDate: dateStr });
-      void emitAutomationEvent('daily_morning_reminder', 'تم إرسال التذكير اليومي (9:00 ص) على تليغرام', {
-        date: dateStr,
-        leadsCount: readTelegramLeads().length,
-      });
+      void emitAutomationEvent(
+        'daily_morning_reminder',
+        'تم إرسال إشعار إشهار اليوم والتذكير الصباحي (تيليغرام + ntfy)',
+        {
+          date: dateStr,
+          telegramOk: result.telegramOk,
+          ntfyOk: result.ntfyOk,
+          leadsCount: readTelegramLeads().length,
+        }
+      );
     }
   }
   function startDailyOwnerReminderScheduler(): void {
@@ -3522,17 +3577,39 @@ ${step2Line}
     writeDailyReminderState(next);
 
     if (req.body?.sendNow === true) {
-      const sent = await sendTelegramBotMessage(buildDailyMorningReminderText());
-      if (sent.ok) {
+      const result = await dispatchDailyPromoAlerts();
+      const sentOk = result.telegramOk || result.ntfyOk;
+      if (sentOk) {
         const { dateStr } = getTunisNowParts();
         next.lastSentDate = dateStr;
         writeDailyReminderState(next);
       }
-      res.json({ ok: sent.ok, sentNow: true, error: sent.error, ...next });
+      res.json({
+        ok: sentOk,
+        sentNow: true,
+        telegramOk: result.telegramOk,
+        ntfyOk: result.ntfyOk,
+        ntfyTopic: result.ntfyTopic,
+        error: sentOk ? undefined : result.telegramError || result.ntfyError,
+        ...next,
+      });
       return;
     }
 
     res.json({ ok: true, ...next });
+  });
+
+  app.post('/api/owner/daily-promo-notify', async (req, res) => {
+    if (!requireAdminAuth(req, res)) return;
+    const headline = typeof req.body?.headline === 'string' ? req.body.headline.trim() : '';
+    const occasionLabel =
+      typeof req.body?.occasionLabel === 'string' ? req.body.occasionLabel.trim() : '';
+    const postCopy = typeof req.body?.postCopy === 'string' ? req.body.postCopy.trim() : '';
+    const result = await dispatchDailyPromoAlerts({ headline, occasionLabel, postCopy });
+    res.json({
+      ok: result.telegramOk || result.ntfyOk,
+      ...result,
+    });
   });
 
   // ── Daily AI Promo Copy & Optional Facebook Page Auto-Publisher ──
