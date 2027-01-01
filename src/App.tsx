@@ -829,7 +829,10 @@ export function App() {
             onConnectGoogleAdmin={handleConnectGoogleAdmin}
             onCreateMerchant={handleCreateMerchant}
             onCreateMechanic={(input) =>
-              handleCreateMechanic({ ...input, verificationStatus: 'verified' })
+              handleCreateMechanic({
+                ...input,
+                verificationStatus: input.verificationStatus || 'verified',
+              })
             }
             onUpdateMechanicVerification={handleUpdateMechanicVerification}
             onAddAdCampaign={handleAddAdCampaign}

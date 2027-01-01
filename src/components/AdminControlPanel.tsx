@@ -2644,6 +2644,8 @@ export const AdminControlPanel: React.FC<AdminControlPanelProps> = ({
           isFirebaseAdmin={isFirebaseAdmin}
           adminToken={adminToken}
           onConnectGoogleAdmin={onConnectGoogleAdmin}
+          onCreateMerchant={onCreateMerchant}
+          onCreateMechanic={onCreateMechanic}
         />
       )}
 

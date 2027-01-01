@@ -319,7 +319,7 @@ service cloud.firestore {
       && data.keys().hasOnly([
         'id', 'name', 'shopName', 'phone', 'governorate', 'specialtyBrands',
         'category', 'status', 'notes', 'source', 'nextFollowUpDate',
-        'lastContactedAt', 'createdAtIso', 'createdAt', 'updatedAt'
+        'lastContactedAt', 'verifiedChannel', 'createdAtIso', 'createdAt', 'updatedAt'
       ])
       && isValidId(data.id)
       && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
@@ -333,6 +333,7 @@ service cloud.firestore {
       && (!('source' in data) || (data.source is string && data.source.size() <= 160))
       && (!('nextFollowUpDate' in data) || (data.nextFollowUpDate is string && data.nextFollowUpDate.size() <= 20))
       && (!('lastContactedAt' in data) || (data.lastContactedAt is string && data.lastContactedAt.size() <= 40))
+      && (!('verifiedChannel' in data) || data.verifiedChannel in ['whatsapp_ok', 'call_ok', 'telegram_ok', 'sms_ok', 'bad_number'])
       && (!('createdAtIso' in data) || (data.createdAtIso is string && data.createdAtIso.size() <= 40))
       && data.createdAt is timestamp
       && (!('updatedAt' in data) || data.updatedAt is timestamp);

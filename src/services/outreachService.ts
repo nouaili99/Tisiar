@@ -1,6 +1,7 @@
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -40,6 +41,13 @@ export type ProspectStatus =
   | 'do_not_contact';
 export type ProspectCategory = 'ferraille' | 'dealer' | 'mechanic' | 'buyer' | 'facebook_group';
 
+export type VerifiedContactChannel =
+  | 'whatsapp_ok'
+  | 'call_ok'
+  | 'telegram_ok'
+  | 'sms_ok'
+  | 'bad_number';
+
 export interface ProspectRecord {
   id: string;
   name: string;
@@ -53,6 +61,7 @@ export interface ProspectRecord {
   source?: string;
   nextFollowUpDate?: string;
   lastContactedAt?: string;
+  verifiedChannel?: VerifiedContactChannel;
   createdAt: string;
 }
 
@@ -386,6 +395,9 @@ function buildFirestorePayload(record: ProspectRecord) {
   if (record.lastContactedAt && record.lastContactedAt.trim()) {
     payload.lastContactedAt = record.lastContactedAt.trim().slice(0, 40);
   }
+  if (record.verifiedChannel) {
+    payload.verifiedChannel = record.verifiedChannel;
+  }
   return { safeId, payload };
 }
 
@@ -400,10 +412,14 @@ async function upsertProspectInFirestore(record: ProspectRecord): Promise<void> 
   try {
     const snap = await getDoc(ref);
     if (snap.exists()) {
-      await updateDoc(ref, {
+      const updatePayload: Record<string, unknown> = {
         ...payload,
         updatedAt: serverTimestamp(),
-      });
+      };
+      if (!record.verifiedChannel) {
+        updatePayload.verifiedChannel = deleteField();
+      }
+      await updateDoc(ref, updatePayload);
     } else {
       await setDoc(ref, {
         ...payload,
@@ -466,6 +482,14 @@ export async function loadProspectsFromFirestore(): Promise<{
         nextFollowUpDate:
           typeof d.nextFollowUpDate === 'string' ? d.nextFollowUpDate : undefined,
         lastContactedAt: typeof d.lastContactedAt === 'string' ? d.lastContactedAt : undefined,
+        verifiedChannel:
+          d.verifiedChannel === 'whatsapp_ok' ||
+          d.verifiedChannel === 'call_ok' ||
+          d.verifiedChannel === 'telegram_ok' ||
+          d.verifiedChannel === 'sms_ok' ||
+          d.verifiedChannel === 'bad_number'
+            ? (d.verifiedChannel as VerifiedContactChannel)
+            : undefined,
         createdAt:
           typeof d.createdAtIso === 'string' ? d.createdAtIso : new Date().toISOString(),
       });
@@ -713,7 +737,13 @@ export function updateProspectFields(
   patch: Partial<
     Pick<
       ProspectRecord,
-      'status' | 'notes' | 'category' | 'source' | 'nextFollowUpDate' | 'lastContactedAt'
+      | 'status'
+      | 'notes'
+      | 'category'
+      | 'source'
+      | 'nextFollowUpDate'
+      | 'lastContactedAt'
+      | 'verifiedChannel'
     >
   >
 ): void {
@@ -730,6 +760,9 @@ export function updateProspectFields(
     }
     if (patch.nextFollowUpDate !== undefined) {
       merged.nextFollowUpDate = patch.nextFollowUpDate.trim() || undefined;
+    }
+    if (patch.verifiedChannel !== undefined) {
+      merged.verifiedChannel = patch.verifiedChannel || undefined;
     }
     if (patch.status === 'invited' || patch.status === 'replied') {
       merged.lastContactedAt = patch.lastContactedAt ?? new Date().toISOString();
@@ -772,6 +805,178 @@ export function updateProspectSource(id: string, source: string): void {
 
 export function updateProspectFollowUp(id: string, dateStr: string): void {
   updateProspectFields(id, { nextFollowUpDate: dateStr });
+}
+
+export function updateProspectVerifiedChannel(
+  id: string,
+  channel: VerifiedContactChannel | ''
+): void {
+  updateProspectFields(id, {
+    verifiedChannel: channel ? channel : undefined,
+  });
+}
+
+export interface ChannelReliabilityAssessment {
+  kind:
+    | 'whatsapp_ok'
+    | 'call_ok'
+    | 'telegram_ok'
+    | 'sms_ok'
+    | 'bad_number'
+    | 'telegram_auto'
+    | 'starter_unverified'
+    | 'landline_auto'
+    | 'mobile_auto'
+    | 'no_phone';
+  labelAr: string;
+  labelFr: string;
+  hintAr: string;
+  hintFr: string;
+  toneClass: string;
+  isVerified: boolean;
+}
+
+export const VERIFIED_CHANNEL_OPTIONS: Array<{
+  value: VerifiedContactChannel;
+  labelAr: string;
+  labelFr: string;
+}> = [
+  { value: 'whatsapp_ok', labelAr: 'واتساب شغّال ✓', labelFr: 'WhatsApp OK ✓' },
+  { value: 'call_ok', labelAr: 'مكالمة فقط ✓', labelFr: 'Appel seul ✓' },
+  { value: 'telegram_ok', labelAr: 'تليغرام شغّال ✓', labelFr: 'Telegram OK ✓' },
+  { value: 'sms_ok', labelAr: 'رسالة قصيرة ✓', labelFr: 'SMS OK ✓' },
+  { value: 'bad_number', labelAr: 'رقم خاطئ', labelFr: 'Numéro invalide' },
+];
+
+export function assessProspectContactChannel(
+  p: Pick<ProspectRecord, 'id' | 'phone' | 'source' | 'verifiedChannel'>
+): ChannelReliabilityAssessment {
+  if (p.verifiedChannel === 'whatsapp_ok') {
+    return {
+      kind: 'whatsapp_ok',
+      labelAr: 'واتساب موثّق',
+      labelFr: 'WhatsApp vérifié',
+      hintAr: 'مجرّب ومؤكّد على واتساب',
+      hintFr: 'Confirmé fonctionnel sur WhatsApp',
+      toneClass: 'text-[#0F7B0F] dark:text-[#6CCB5F]',
+      isVerified: true,
+    };
+  }
+  if (p.verifiedChannel === 'telegram_ok') {
+    return {
+      kind: 'telegram_ok',
+      labelAr: 'تليغرام موثّق',
+      labelFr: 'Telegram vérifié',
+      hintAr: 'مجرّب ومؤكّد على تليغرام',
+      hintFr: 'Confirmé fonctionnel sur Telegram',
+      toneClass: 'text-[#0284C7] dark:text-[#7DD3FC]',
+      isVerified: true,
+    };
+  }
+  if (p.verifiedChannel === 'call_ok') {
+    return {
+      kind: 'call_ok',
+      labelAr: 'مكالمة فقط',
+      labelFr: 'Appel seul',
+      hintAr: 'يجاوب على الاتصال الهاتفي فقط',
+      hintFr: 'Répond par appel téléphonique',
+      toneClass: 'text-[#0067C0] dark:text-[#4CC2FF]',
+      isVerified: true,
+    };
+  }
+  if (p.verifiedChannel === 'sms_ok') {
+    return {
+      kind: 'sms_ok',
+      labelAr: 'رسالة قصيرة موثّقة',
+      labelFr: 'SMS vérifié',
+      hintAr: 'مجرّب ومؤكّد عبر رسالة قصيرة',
+      hintFr: 'Confirmé joignable par SMS',
+      toneClass: 'text-[#0E7490] dark:text-[#67E8F9]',
+      isVerified: true,
+    };
+  }
+  if (p.verifiedChannel === 'bad_number') {
+    return {
+      kind: 'bad_number',
+      labelAr: 'رقم خاطئ',
+      labelFr: 'Numéro erroné',
+      hintAr: 'الرقم لا يعمل أو ليس لصاحب المحل',
+      hintFr: 'Numéro hors service ou erroné',
+      toneClass: 'text-[#B91C1C] dark:text-[#FCA5A5]',
+      isVerified: true,
+    };
+  }
+
+  const src = (p.source || '').toLowerCase();
+  const isTelegramLead =
+    p.id.startsWith('tg_') ||
+    src.includes('telegram') ||
+    src.includes('تيليغرام') ||
+    src.includes('تليغرام');
+  if (isTelegramLead) {
+    return {
+      kind: 'telegram_auto',
+      labelAr: 'تليغرام موثوق',
+      labelFr: 'Telegram fiable',
+      hintAr: 'تواصل معنا من قبل عبر تليغرام',
+      hintFr: 'A déjà interagi via Telegram',
+      toneClass: 'text-[#0284C7] dark:text-[#7DD3FC]',
+      isVerified: false,
+    };
+  }
+
+  const isStarter = p.id.startsWith('lead_fer_') || p.id.startsWith('lead_mech_');
+  if (isStarter) {
+    return {
+      kind: 'starter_unverified',
+      labelAr: 'غير متثبّت منه',
+      labelFr: 'À vérifier',
+      hintAr: 'من الدليل المبدئي — جرّب الرقم قبل ما تعتمد عليه',
+      hintFr: 'Annuaire de départ — à tester avant usage',
+      toneClass: 'text-[#B45309] dark:text-[#FCD34D]',
+      isVerified: false,
+    };
+  }
+
+  let digits = (p.phone || '').replace(/\D/g, '');
+  if (digits.startsWith('00216')) digits = digits.slice(5);
+  else if (digits.startsWith('216') && digits.length >= 11) digits = digits.slice(3);
+
+  if (digits.length >= 8) {
+    const first = digits.slice(-8)[0];
+    if (first === '7') {
+      return {
+        kind: 'landline_auto',
+        labelAr: 'هاتف قار (مكالمة)',
+        labelFr: 'Fixe (appel)',
+        hintAr: 'رقم قار تونسي — للاتصال المباشر فقط',
+        hintFr: 'Ligne fixe tunisienne — appel direct uniquement',
+        toneClass: 'text-[#0369A1] dark:text-[#7DD3FC]',
+        isVerified: false,
+      };
+    }
+    if (first === '2' || first === '4' || first === '5' || first === '9') {
+      return {
+        kind: 'mobile_auto',
+        labelAr: 'جوّال (غير مجرّب)',
+        labelFr: 'Mobile (non testé)',
+        hintAr: 'رقم جوّال تونسي — مكالمة أو رسالة وغالباً واتساب',
+        hintFr: 'Mobile tunisien — appel, SMS ou WhatsApp probable',
+        toneClass: 'text-[#475569] dark:text-[#CBD5E1]',
+        isVerified: false,
+      };
+    }
+  }
+
+  return {
+    kind: 'no_phone',
+    labelAr: 'بلا رقم صالح',
+    labelFr: 'Sans n° valide',
+    hintAr: 'لا يوجد رقم هاتف تونسي صالح (8 أرقام)',
+    hintFr: 'Aucun numéro tunisien valide (8 chiffres)',
+    toneClass: 'text-[#94A3B8] dark:text-[#9CA3AF]',
+    isVerified: false,
+  };
 }
 
 export function syncPlatformAudienceToProspects(params: {

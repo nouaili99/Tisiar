@@ -31,7 +31,10 @@ import {
   OutreachSnapshot,
   ProspectCategory,
   ProspectRecord,
+  VERIFIED_CHANNEL_OPTIONS,
+  VerifiedContactChannel,
   addProspect,
+  assessProspectContactChannel,
   buildProspectWhatsAppUrl,
   getCategoryTemplateVariant,
   getOutreachSnapshot,
@@ -39,6 +42,7 @@ import {
   renderInviteTemplate,
   subscribeOutreach,
   updateProspectStatus,
+  updateProspectVerifiedChannel,
 } from '../services/outreachService';
 import { getPlatformShortUrl } from '../services/shortLinkService';
 import { Language } from '../types/marketplace';
@@ -1079,7 +1083,7 @@ export const AdminSimpleDailyMode: React.FC<AdminSimpleDailyModeProps> = ({
                         </span>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#5C5C5C] dark:text-[#A3A3A3]">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#5C5C5C] dark:text-[#A3A3A3]">
                       <span>{categoryBadgeLabel(cat, isAr)}</span>
                       <span aria-hidden="true">·</span>
                       <span>{p.governorate}</span>
@@ -1087,7 +1091,47 @@ export const AdminSimpleDailyMode: React.FC<AdminSimpleDailyModeProps> = ({
                       <span dir="ltr" className="font-mono-tabular font-semibold text-[#1B1B1B] dark:text-[#D4D4D4]">
                         {p.phone}
                       </span>
-                      {isStarter && (
+                      {(() => {
+                        const ch = assessProspectContactChannel(p);
+                        return (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span
+                              title={isAr ? ch.hintAr : ch.hintFr}
+                              className={`font-bold inline-flex items-center gap-1 ${ch.toneClass}`}
+                            >
+                              <span
+                                className="w-1.5 h-1.5 rounded-full bg-current shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>{isAr ? ch.labelAr : ch.labelFr}</span>
+                            </span>
+                            <select
+                              value={p.verifiedChannel || ''}
+                              onChange={(e) =>
+                                updateProspectVerifiedChannel(
+                                  p.id,
+                                  e.target.value as VerifiedContactChannel | ''
+                                )
+                              }
+                              aria-label={
+                                isAr ? 'تسجيل نتيجة الاتصال' : 'Résultat du canal'
+                              }
+                              className="h-5 px-1 rounded border border-[#E2E8F0] dark:border-white/[0.12] bg-white dark:bg-[#242424] text-[10px] text-[#334155] dark:text-[#CBD5E1] cursor-pointer"
+                            >
+                              <option value="">
+                                {isAr ? 'سجّل النتيجة...' : 'Résultat...'}
+                              </option>
+                              {VERIFIED_CHANNEL_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {isAr ? opt.labelAr : opt.labelFr}
+                                </option>
+                              ))}
+                            </select>
+                          </>
+                        );
+                      })()}
+                      {isStarter && !p.verifiedChannel && (
                         <>
                           <span aria-hidden="true">·</span>
                           <span className="text-[#9A6700] dark:text-[#FCD34D]">

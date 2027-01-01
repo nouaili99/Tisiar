@@ -4,6 +4,8 @@ import {
   Check,
   Copy,
   Download,
+  Film,
+  Image as ImageIcon,
   Loader2,
   RefreshCw,
   Send,
@@ -11,6 +13,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Language } from '../types/marketplace';
+import { AdminPromoVideoBoard } from './AdminPromoVideoBoard';
 
 export type PromoMood =
   | 'celebration'
@@ -559,6 +562,7 @@ export const AdminDailyPromoCard: React.FC<AdminDailyPromoCardProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [audience, setAudience] = useState<'all' | 'merchants' | 'mechanics' | 'buyers'>('all');
   const [variation, setVariation] = useState(0);
+  const [boardMode, setBoardMode] = useState<'video' | 'poster'>('video');
   const [generating, setGenerating] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [sendingNotify, setSendingNotify] = useState(false);
@@ -858,8 +862,48 @@ export const AdminDailyPromoCard: React.FC<AdminDailyPromoCardProps> = ({
         </button>
       </div>
 
-      {/* Audience selector */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      {/* Mode switcher: animated video board with voiceover vs daily static poster */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#E2E8F0] dark:border-white/[0.08] pb-3">
+        <button
+          type="button"
+          onClick={() => setBoardMode('video')}
+          className={`h-8 px-3.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border cursor-pointer transition-colors ${
+            boardMode === 'video'
+              ? 'bg-[#0B1F44] text-white border-[#0B1F44] dark:bg-[#4CC2FF] dark:text-[#0B192C] dark:border-[#4CC2FF]'
+              : 'border-[#D4DBE4] dark:border-white/[0.14] text-[#475569] dark:text-[#CBD5E1] hover:border-[#0067C0]'
+          }`}
+        >
+          <Film className="w-3.5 h-3.5 shrink-0" />
+          <span>{isAr ? 'لوحة فيديو مع بيان صوتي' : 'Vidéo avec voix off'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setBoardMode('poster')}
+          className={`h-8 px-3.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border cursor-pointer transition-colors ${
+            boardMode === 'poster'
+              ? 'bg-[#0067C0] text-white border-[#0067C0]'
+              : 'border-[#D4DBE4] dark:border-white/[0.14] text-[#475569] dark:text-[#CBD5E1] hover:border-[#0067C0]'
+          }`}
+        >
+          <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+          <span>{isAr ? 'صورة يومية ثابتة' : 'Image du jour'}</span>
+        </button>
+      </div>
+
+      {boardMode === 'video' ? (
+        <AdminPromoVideoBoard
+          lang={lang}
+          initialBrandTitle="منصة تاكسيار"
+          initialAnnouncement={promo.headline}
+          initialWebsiteText="qit-a-tn.ai.studio"
+          dateStr={promo.dateStr}
+          daysRemaining={daysRemaining}
+          adminToken={adminToken}
+        />
+      ) : (
+        <>
+          {/* Audience selector */}
+          <div className="flex flex-wrap items-center gap-1.5">
         {(
           [
             { id: 'all', ar: 'الكل', fr: 'Tous' },
@@ -1004,6 +1048,8 @@ export const AdminDailyPromoCard: React.FC<AdminDailyPromoCardProps> = ({
           </p>
         </div>
       </div>
+        </>
+      )}
 
       {statusMsg && (
         <div

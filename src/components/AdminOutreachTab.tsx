@@ -33,6 +33,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  UserPlus,
   Users,
   Volume2,
   Webhook,
@@ -40,7 +41,8 @@ import {
 } from 'lucide-react';
 import { OUTREACH_AI_SYSTEM_PROMPT } from '../config/appConfig';
 import { getTelegramUrl, getWhatsAppUrl, useAppSettings } from '../context/SettingsContext';
-import { TUNISIA_GOVERNORATES, getGovernorateLabel } from '../data/tunisiaCatalog';
+import { CAR_BRANDS, TUNISIA_GOVERNORATES, getGovernorateLabel } from '../data/tunisiaCatalog';
+import { CreateMerchantInput } from '../services/marketplaceRepository';
 import {
   DEFAULT_CATEGORY_TEMPLATES,
   DEFAULT_FAQ_RULES,
@@ -48,10 +50,14 @@ import {
   OutreachFaqRule,
   OutreachSnapshot,
   ProspectCategory,
+  ProspectRecord,
   ProspectStatus,
+  VERIFIED_CHANNEL_OPTIONS,
+  VerifiedContactChannel,
   addDaysDateStr,
   addProspect,
   askOutreachAiAssistant,
+  assessProspectContactChannel,
   buildProspectWhatsAppUrl,
   buildProspectsCsv,
   buildTrackedCampaignUrl,
@@ -75,6 +81,7 @@ import {
   updateProspectNotes,
   updateProspectSource,
   updateProspectStatus,
+  updateProspectVerifiedChannel,
 } from '../services/outreachService';
 import {
   ShortLinkCache,
@@ -85,7 +92,13 @@ import {
   shortenPromoUrl,
   subscribeShortLinks,
 } from '../services/shortLinkService';
-import { Language, MechanicWorkshop, Merchant, PartRequest } from '../types/marketplace';
+import {
+  CreateMechanicInput,
+  Language,
+  MechanicWorkshop,
+  Merchant,
+  PartRequest,
+} from '../types/marketplace';
 import { QrInviteCardModal } from './QrInviteCardModal';
 
 interface AdminOutreachTabProps {
@@ -96,6 +109,8 @@ interface AdminOutreachTabProps {
   isFirebaseAdmin?: boolean;
   adminToken?: string | null;
   onConnectGoogleAdmin?: () => void;
+  onCreateMerchant?: (input: CreateMerchantInput) => void;
+  onCreateMechanic?: (input: CreateMechanicInput) => void;
 }
 
 interface ChatMessage {
@@ -255,6 +270,37 @@ const base64ToBlob = (base64: string, mimeType: string): Blob => {
   return new Blob([bytes], { type: mimeType || 'audio/wav' });
 };
 
+const normalizePhone8 = (raw: string): string => {
+  const digits = (raw || '').replace(/\D/g, '');
+  if (digits.length < 8) return '';
+  return digits.slice(-8);
+};
+
+const resolveGovernorateId = (raw: string): string => {
+  const q = (raw || '').trim().toLowerCase();
+  if (!q) return 'tunis';
+  const match = TUNISIA_GOVERNORATES.find(
+    (g) =>
+      g.id === q ||
+      g.ar.toLowerCase() === q ||
+      g.fr.toLowerCase() === q ||
+      q.includes(g.ar.toLowerCase()) ||
+      q.includes(g.fr.toLowerCase())
+  );
+  return match?.id || 'tunis';
+};
+
+const resolveSpecialtyBrandIds = (raw: string): string[] => {
+  const q = (raw || '').trim().toLowerCase();
+  if (!q) return [];
+  return CAR_BRANDS.filter(
+    (b) =>
+      q.includes(b.id.toLowerCase()) ||
+      q.includes(b.name.toLowerCase()) ||
+      q.includes(b.arName.toLowerCase())
+  ).map((b) => b.id);
+};
+
 export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
   lang,
   merchants = [],
@@ -263,6 +309,8 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
   isFirebaseAdmin = false,
   adminToken = null,
   onConnectGoogleAdmin,
+  onCreateMerchant,
+  onCreateMechanic,
 }) => {
   const { settings: liveSettings } = useAppSettings();
   const [snap, setSnap] = useState<OutreachSnapshot>(() => getOutreachSnapshot());
@@ -628,9 +676,145 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
     }
   };
 
+  const [claimBanner, setClaimBanner] = useState<{
+    name: string;
+    shopName: string;
+    phone: string;
+    waUrl: string;
+    kindLabel: string;
+    isStarterEntry: boolean;
+  } | null>(null);
+
+  const registeredPhoneSet = useMemo(() => {
+    const set = new Set<string>();
+    for (const m of merchants) {
+      const p1 = normalizePhone8(m.phone);
+      const p2 = normalizePhone8(m.whatsapp);
+      if (p1) set.add(p1);
+      if (p2) set.add(p2);
+    }
+    for (const w of mechanics) {
+      const p1 = normalizePhone8(w.phone);
+      const p2 = normalizePhone8(w.whatsapp);
+      if (p1) set.add(p1);
+      if (p2) set.add(p2);
+    }
+    return set;
+  }, [merchants, mechanics]);
+
   const flashCrmNotice = (text: string, ok = true) => {
     setCrmNotice({ ok, text });
     window.setTimeout(() => setCrmNotice((prev) => (prev?.text === text ? null : prev)), 4500);
+  };
+
+  const handlePreRegisterProspect = (p: ProspectRecord) => {
+    const pCat: ProspectCategory = p.category || 'ferraille';
+    if (pCat !== 'ferraille' && pCat !== 'dealer' && pCat !== 'mechanic') return;
+
+    const phone8 = normalizePhone8(p.phone);
+    if (!phone8) {
+      flashCrmNotice(
+        lang === 'ar'
+          ? 'هذا السجل لا يحتوي على رقم هاتف صالح (8 أرقام على الأقل).'
+          : 'Numéro de téléphone invalide (8 chiffres requis).',
+        false
+      );
+      return;
+    }
+
+    if (registeredPhoneSet.has(phone8)) {
+      flashCrmNotice(
+        lang === 'ar'
+          ? 'هذا المحل موجود مسبقاً في المنصة بنفس رقم الهاتف.'
+          : 'Ce professionnel est déjà présent sur la plateforme.',
+        false
+      );
+      return;
+    }
+
+    const cleanShop = (p.shopName || p.name || '').trim() || (pCat === 'mechanic' ? 'ورشة ميكانيك' : 'محل قطع غيار');
+    const cleanName = (p.name || '').trim();
+    const isPhoneOnlyName = !cleanName || /^[\d+\s\-().]{6,}$/.test(cleanName);
+    const greetName = isPhoneOnlyName ? cleanShop : cleanName.split(/\s+/)[0] || cleanShop;
+    const govId = resolveGovernorateId(p.governorate);
+    const district = (p.source || p.governorate || '').trim() || p.governorate;
+    const brandIds = resolveSpecialtyBrandIds(p.specialtyBrands);
+    const isStarterEntry = p.id.startsWith('lead_fer_') || p.id.startsWith('lead_mech_');
+
+    if (pCat === 'mechanic') {
+      if (!onCreateMechanic) return;
+      onCreateMechanic({
+        workshopNameAr: cleanShop,
+        workshopNameFr: cleanShop,
+        governorateId: govId,
+        districtAr: district,
+        districtFr: district,
+        specialtyBrands: brandIds,
+        services: ['general_mechanics'],
+        phone: p.phone,
+        whatsapp: p.phone,
+        matriculeFiscal: '',
+        hasDiagnosticTool: false,
+        emergencyRoadside: false,
+        verificationStatus: 'pending',
+      });
+    } else {
+      if (!onCreateMerchant) return;
+      onCreateMerchant({
+        nameAr: cleanShop,
+        nameFr: cleanShop,
+        type: pCat === 'dealer' ? 'dealer' : 'ferraille',
+        governorateId: govId,
+        districtAr: district,
+        districtFr: district,
+        specialties: brandIds,
+        phone: p.phone,
+        whatsapp: p.phone,
+        matriculeFiscal: '',
+        verificationStatus: 'pending',
+        tier: 'standard',
+      });
+    }
+
+    if (p.status === 'new') {
+      updateProspectStatus(p.id, 'invited');
+    }
+    const markerNote = 'سُجّل مبدئياً بانتظار موافقة صاحبه';
+    const existingNotes = (p.notes || '').trim();
+    if (!existingNotes.includes(markerNote)) {
+      const nextNotes = existingNotes ? `${existingNotes} · ${markerNote}` : markerNote;
+      updateProspectNotes(p.id, nextNotes);
+    }
+
+    const platformUrl = getPlatformShortUrl(liveSettings.custom_promo_url);
+    const claimMsg = `عسلامة ${greetName}، جهّزنا لمحلك «${cleanShop}» صفحة مجانية شهرين في منصة تاكسيار (بانتظار موافقتك قبل النشر للعموم).\nإذا تحب نفعّلوها ونصلحو المعلومات أو نزيدو صور المحل، جاوبنا «نعم» أو ادخل للرابط:\n${platformUrl}\nوإذا ما تحبش، قولنا نفسخوها فوراً.`;
+    const waUrl = getWhatsAppUrl(p.phone, claimMsg);
+    const kindLabel =
+      pCat === 'mechanic'
+        ? lang === 'ar'
+          ? 'ورشة ميكانيك'
+          : 'Atelier'
+        : pCat === 'dealer'
+          ? lang === 'ar'
+            ? 'بائع قطع جديدة'
+            : 'Pièces neuves'
+          : lang === 'ar'
+            ? 'محل فراي'
+            : 'Ferraille';
+
+    setClaimBanner({
+      name: greetName,
+      shopName: cleanShop,
+      phone: p.phone,
+      waUrl,
+      kindLabel,
+      isStarterEntry,
+    });
+    flashCrmNotice(
+      lang === 'ar'
+        ? `تم تسجيل «${cleanShop}» مبدئياً بانتظار موافقة صاحبه. ابعثله رسالة التأكيد على واتساب.`
+        : `« ${cleanShop} » enregistré en brouillon (en attente). Envoyez l'invitation WhatsApp.`
+    );
   };
 
   const filteredProspects = useMemo(() => {
@@ -1470,6 +1654,52 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
             </div>
           )}
 
+          {claimBanner && (
+            <div className="px-4 py-3 rounded-xl border border-[#0067C0]/30 dark:border-[#4CC2FF]/30 bg-[#0067C0]/[0.06] dark:bg-[#4CC2FF]/[0.08] flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5 text-xs">
+                <div className="font-bold text-[#1B1B1B] dark:text-white flex items-center gap-1.5">
+                  <UserPlus className="w-4 h-4 text-[#0067C0] dark:text-[#4CC2FF] shrink-0" />
+                  <span>
+                    {lang === 'ar'
+                      ? `تم تجهيز مسوّدة «${claimBanner.shopName}» (${claimBanner.kindLabel}) — بانتظار موافقة صاحبه`
+                      : `Brouillon prêt pour « ${claimBanner.shopName} » (${claimBanner.kindLabel}) — en attente`}
+                  </span>
+                </div>
+                {claimBanner.isStarterEntry && (
+                  <p className="text-[11px] text-[#B45309] dark:text-[#FCD34D]">
+                    {lang === 'ar'
+                      ? 'تنبيه: هذا السجل من الدليل المبدئي، تثبّت من الرقم مع صاحبه قبل الموافقة على نشره.'
+                      : "Note : fiche issue de l'annuaire de départ, vérifiez le numéro avant publication."}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href={claimBanner.waUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackManualSend()}
+                  className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold shadow-xs transition-colors"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {lang === 'ar'
+                      ? 'إبلاغ صاحب المحل على واتساب'
+                      : 'Prévenir sur WhatsApp'}
+                  </span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setClaimBanner(null)}
+                  aria-label={lang === 'ar' ? 'إغلاق' : 'Fermer'}
+                  className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#D4DBE4] dark:border-white/[0.14] text-[#5C5C5C] dark:text-[#A3A3A3] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {showAddForm && (
             <form
               onSubmit={handleAddProspect}
@@ -1756,6 +1986,12 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
                   const isDue = isDueFollowUp(p);
                   const noteVal = notesDrafts[p.id] ?? p.notes ?? '';
                   const sourceVal = sourceDrafts[p.id] ?? p.source ?? '';
+                  const canPreRegister =
+                    (pCat === 'ferraille' || pCat === 'dealer' || pCat === 'mechanic') &&
+                    cleanDigits.length >= 8 &&
+                    (pCat === 'mechanic' ? Boolean(onCreateMechanic) : Boolean(onCreateMerchant));
+                  const phone8 = normalizePhone8(p.phone);
+                  const isAlreadyListed = Boolean(phone8 && registeredPhoneSet.has(phone8));
                   return (
                     <tr
                       key={p.id}
@@ -1804,13 +2040,54 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
                           className="w-full h-6 px-2 rounded border border-[#E2E8F0] dark:border-white/[0.08] bg-transparent text-[10px] text-[#475569] dark:text-[#CBD5E1]"
                         />
                       </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
+                      <td className="py-3 px-3 whitespace-nowrap space-y-1">
                         <div className="font-mono-tabular font-semibold" dir="ltr">
                           {p.phone}
                         </div>
                         <div className="text-[11px] text-[#5C5C5C] dark:text-[#A3A3A3]">
                           {p.governorate}
                         </div>
+                        {(() => {
+                          const ch = assessProspectContactChannel(p);
+                          return (
+                            <div className="space-y-1 pt-0.5">
+                              <div
+                                title={lang === 'ar' ? ch.hintAr : ch.hintFr}
+                                className={`text-[10px] font-bold flex items-center gap-1 ${ch.toneClass}`}
+                              >
+                                <span
+                                  className="w-1.5 h-1.5 rounded-full bg-current shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span>{lang === 'ar' ? ch.labelAr : ch.labelFr}</span>
+                              </div>
+                              <select
+                                value={p.verifiedChannel || ''}
+                                onChange={(e) =>
+                                  updateProspectVerifiedChannel(
+                                    p.id,
+                                    e.target.value as VerifiedContactChannel | ''
+                                  )
+                                }
+                                aria-label={
+                                  lang === 'ar'
+                                    ? 'تسجيل نتيجة وسيلة الاتصال'
+                                    : 'Résultat du canal'
+                                }
+                                className="h-6 px-1.5 rounded border border-[#E2E8F0] dark:border-white/[0.1] bg-white dark:bg-[#1E1E20] text-[10px] text-[#334155] dark:text-[#CBD5E1] cursor-pointer"
+                              >
+                                <option value="">
+                                  {lang === 'ar' ? 'تلقائي (غير مجرّب)' : 'Auto (non testé)'}
+                                </option>
+                                {VERIFIED_CHANNEL_OPTIONS.map((opt) => (
+                                  <option key={opt.value} value={opt.value}>
+                                    {lang === 'ar' ? opt.labelAr : opt.labelFr}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap space-y-1">
                         <input
@@ -1889,6 +2166,42 @@ export const AdminOutreachTab: React.FC<AdminOutreachTabProps> = ({
                             </span>
                           ) : (
                             <>
+                              {canPreRegister && (
+                                <button
+                                  type="button"
+                                  disabled={isAlreadyListed}
+                                  onClick={() => handlePreRegisterProspect(p)}
+                                  aria-label={
+                                    isAlreadyListed
+                                      ? lang === 'ar'
+                                        ? 'مسجّل مسبقاً'
+                                        : 'Déjà enregistré'
+                                      : lang === 'ar'
+                                        ? 'تسجيل مبدئي بانتظار موافقة صاحبه'
+                                        : 'Pré-inscrire en attente'
+                                  }
+                                  title={
+                                    isAlreadyListed
+                                      ? lang === 'ar'
+                                        ? 'موجود مسبقاً في المنصة بنفس الرقم'
+                                        : 'Déjà présent sur la plateforme'
+                                      : lang === 'ar'
+                                        ? 'تسجيل مبدئي في المنصة (بانتظار موافقة صاحبه)'
+                                        : 'Pré-inscrire en brouillon (en attente)'
+                                  }
+                                  className={`h-7 w-7 inline-flex items-center justify-center rounded-full border transition-transform ${
+                                    isAlreadyListed
+                                      ? 'border-[#16A34A]/35 bg-[#16A34A]/10 text-[#16A34A] cursor-default'
+                                      : 'border-[#0067C0]/40 bg-[#0067C0]/10 text-[#0067C0] dark:text-[#4CC2FF] hover:bg-[#0067C0]/20 cursor-pointer hover:scale-105'
+                                  }`}
+                                >
+                                  {isAlreadyListed ? (
+                                    <Check className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <UserPlus className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              )}
                               {canCall && (
                                 <a
                                   href={waHref}
